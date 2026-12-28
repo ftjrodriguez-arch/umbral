@@ -5,6 +5,7 @@ import { armaEnNivel } from '../nucleo/armas.js';
 import { jefePara, vidaJefe } from '../nucleo/jefe.js';
 import { icono, mapaSvg, TIPO_ARMA } from './iconos.js';
 import { tiempoTxt } from './hud.js';
+import { qrSvg } from '../nucleo/qr.js';
 
 const NOMBRE_SUP = { asfalto: 'asfalto', mojado: 'mojado', nieve: 'nieve', arena: 'arena', ceniza: 'ceniza', fondo: 'fondo marino', luna: 'polvo lunar' };
 const NOMBRE_HUECO = { frontal: 'Frontal', techo: 'Techo', trasero: 'Trasero' };
@@ -63,7 +64,7 @@ export function crearMenu(raiz, op) {
   const conTeclado = matchMedia('(any-pointer: fine)').matches, conDedos = matchMedia('(any-pointer: coarse)').matches; // dos jugadores necesitan teclado o mandos
   E.enQue = conDedos ? 'movil' : 'pc';
   // Jugar juntos: yo 0 = aún sin conexión; codigo '' = todavía en ninguna sala
-  const S = { salas: [], gente: [], yo: 0, codigo: '', aviso: '', coche: perfil.coche, nombre: '' }; try { S.nombre = localStorage.getItem('umbral.nombre') || ''; } catch { /* sin almacenamiento */ }
+  const S = { salas: [], gente: [], yo: 0, codigo: '', aviso: '', coche: perfil.coche, nombre: '', invita: op.sala?.invita || '' }; try { S.nombre = localStorage.getItem('umbral.nombre') || ''; } catch { /* sin almacenamiento */ }
   const mapas = {}, almacen = hayAlmacen();
   // Los módulos de copa y retos son opcionales: sin ellos, sus pantallas lo dicen y el resto funciona
   let copa = null, retos = null, pendiente = null, pide = null; // pide: la pregunta del jefe que está en pantalla
@@ -131,7 +132,7 @@ export function crearMenu(raiz, op) {
     salas() {
       const lista = S.salas.map((x) => `<div class="fila"><div class="nombre"><b>Sala de ${esc(x.nombre)}</b><small>${x.n === 1 ? '1 jugador' : x.n + ' jugadores'} · código ${esc(x.c)}</small></div>${boton('unirse', 'Entrar', { v: x.c, off: x.n >= 8, etiqueta: `Entrar en la sala de ${x.nombre}` })}</div>`).join('');
       return `${cabecera('Jugar juntos')}<div class="panel lista"><label class="opc"><span>Tu nombre</span><input type="text" data-a="nombre" data-v="" maxlength="12" autocomplete="off" enterkeyhint="done" value="${esc(S.nombre)}" placeholder="Escríbelo"></label>
-        ${S.aviso ? `<p class="nota" role="alert">${esc(S.aviso)}</p>` : ''}${!S.yo ? '<p class="nota">Conectando… Puede tardar hasta un minuto.</p>' : `${boton('crearSala', 'Crear una sala', { clase: 'grande' })}
+        ${S.aviso ? `<p class="nota" role="alert">${esc(S.aviso)}</p>` : ''}${!S.yo ? '<p class="nota">Conectando… Puede tardar hasta un minuto.</p>' : `${S.invita ? `<p class="nota">Te han invitado. Escribe tu nombre y entra.</p>${boton('unirse', `Entrar en la sala ${S.invita}`, { v: S.invita, clase: 'grande' })}` : ''}${boton('crearSala', 'Crear una sala', { clase: S.invita ? '' : 'grande' })}
         <h2>Salas en tu red</h2>${lista || '<p class="nota">Ninguna todavía. Cuando alguien de tu misma wifi cree una, saldrá aquí sola.</p>'}
         <div class="opc"><span>¿No sale? Entra con su código</span><div><input type="text" data-a="codigo" data-v="" maxlength="4" size="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de la sala" value="${esc(S.escrito || '')}">${boton('conCodigo', 'Entrar')}</div></div>`}</div>`;
     },
@@ -140,11 +141,12 @@ export function crearMenu(raiz, op) {
       const pasa = (acc, texto, que) => `<div>${boton(acc, '‹', { v: -1, etiqueta: que + ' anterior' })}<b class="pasa">${texto}</b>${boton(acc, '›', { v: 1, etiqueta: que + ' siguiente' })}</div>`, cab = cabecera(S.jefe ? `Sala de ${esc(S.jefe)}` : 'Sala');
       if (!S.yo || !S.gente.length) return `${cab}<div class="panel lista"><p class="nota">Se ha cortado la conexión. Volviendo a la sala…</p></div>`;
       const jefe = S.gente[0], manda = jefe.id === S.yo;
-      return `${cab}<div class="panel lista"><h2>${S.gente.length === 1 ? '1 jugador' : S.gente.length + ' jugadores'} · código <b class="cod">${esc(S.codigo)}</b></h2>
+      const invita = S.gente.length < 8 ? `<div class="fila invita">${qrSvg(op.sala.invitacion(S.codigo), 'Código QR para entrar en esta sala')}<div class="nombre"><b>Invita con el QR</b><small>Que apunten aquí con la cámara de su teléfono y abran el enlace: entran directos en esta sala.</small></div></div>` : '';
+      return `${cab}<div class="panel lista"><h2>${S.gente.length === 1 ? '1 jugador' : S.gente.length + ' jugadores'} · código <b class="cod">${esc(S.codigo)}</b></h2>${manda ? invita : ''}
         ${S.gente.map((g, i) => { const c = D.coches.find((x) => x.id === g.coche) || D.coches[0]; return `<div class="fila${g.id === S.yo ? ' sel' : ''}"><i class="gota" style="background:${c.colores[i % c.colores.length]}"></i><div class="nombre"><b>${esc(g.nombre)}${g.id === S.yo ? ' <i>tú</i>' : ''}</b><small>${c.nombre}</small></div></div>`; }).join('')}
         <div class="opc"><span>Tu vehículo</span>${pasa('miCoche', nombreDe(D.coches, S.coche), 'Vehículo')}</div>${opciones('Cámara', 'vista', CAMARAS, perfil.ajustes.imagen.vista)}
         ${manda ? `<div class="opc"><span>Pista</span>${pasa('otraPista', nombreDe(D.pistas, E.pista), 'Pista')}</div>${opciones('Vueltas', 'vueltas', [1, 2, 3, 5].map((v) => [v, v]), E.vueltas)}${opciones('Rivales', 'rivales', [0, 3, 5, 7].map((v) => [v, v]), E.rivales)}${opciones('Dificultad', 'dificultad', [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], E.dificultad)}${conmutador('cruce', '', 'Cruzar de mundo', 'El túnel cambia el escenario', E.cruce)}
-          ${boton('empezarSala', S.gente.length > 1 ? 'Empezar' : 'Empezar (estás solo)', { clase: 'grande' })}` : `<p class="nota">Cuando estéis todos, ${esc(jefe.nombre)} empieza la carrera.</p>`}
+          ${boton('empezarSala', S.gente.length > 1 ? 'Empezar' : 'Empezar (estás solo)', { clase: 'grande' })}` : `<p class="nota">Cuando estéis todos, ${esc(jefe.nombre)} empieza la carrera.</p>${invita}`}
         <p class="nota">Todos corren con las mismas mejoras y armas. Sin premio, récord ni retos.</p></div>`;
     },
 
@@ -362,7 +364,7 @@ export function crearMenu(raiz, op) {
     else if (pantalla === 'jefe') { if (pide.trasCarrera) op.alSalir?.(); abrir(pide.volver); }
     else if (pantalla === 'pistas' && E.probar) abrir('garaje');
     else if (['pistas', 'garaje', 'copas', 'crono', 'retos', 'instalar'].includes(pantalla)) abrir('inicio');
-    else if (pantalla === 'salas') { op.sala.cierra(); abrir('inicio'); }
+    else if (pantalla === 'salas') { S.invita = ''; op.sala.cierra(); abrir('inicio'); }
     else if (pantalla === 'sala') { op.sala.deja(); S.codigo = ''; abrir('salas'); }
     else if (pantalla === 'pausa') { cerrar(); op.alReanudar?.(); }
   }
@@ -531,7 +533,7 @@ export function crearMenu(raiz, op) {
 
   avisarAjustes();
   function sala(o) {
-    Object.assign(S, o); if (o.gente) S.jefe = o.gente[0]?.nombre;
+    Object.assign(S, o); if (o.codigo || o.aviso) S.invita = ''; if (o.yo && S.invita && S.nombre.trim()) unirse('entra', S.invita); if (o.gente) S.jefe = o.gente[0]?.nombre;
     if (pantalla === 'salas' && S.codigo) abrir('sala'); else if (pantalla === 'sala' && !S.codigo) abrir('salas'); else if (pantalla === 'sala' || pantalla === 'salas') { pintar(); vitrina(); }
   }
   return { abrir, cerrar, sala, get abierta() { return !!pantalla; }, get pantalla() { return pantalla; } };

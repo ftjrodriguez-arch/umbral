@@ -221,6 +221,10 @@ const combateDispara = (c, h) => { if (C.combate.disparar(c, h, C.todos) && C.re
 // ───────── Jugar juntos ─────────
 // Dónde está el servidor de las salas: en casa, el mismo que sirve la página (?wifi); en la web publicada y en la app, el de internet. Dentro de un marco no se puede
 const NUBE = 'umbral-salas.onrender.com', SERVIDOR = Q.has('wifi') ? location.host : window.top === window ? NUBE : '';
+// El QR de la sala lleva a esta misma página con ?sala=CÓDIGO. Quien lo abre entra una vez; al recargar ya no
+const invita = /^[A-Z]{4}$/i.test(Q.get('sala') || '') && SERVIDOR ? Q.get('sala').toUpperCase() : ''; if (Q.has('sala')) history.replaceState(null, '', aqui((q) => q.delete('sala')));
+function aqui(cambia) { const u = new URL(location.href); cambia(u.searchParams); return u; }
+function invitacion(codigo) { const u = aqui((q) => { q.delete('qa'); q.set('sala', codigo); }); if (red.casa && /^(localhost|127\.)/.test(u.hostname)) u.host = red.casa; return u.href; } // «localhost» solo vale en este ordenador
 // Quién mueve cada coche: el suyo cada uno; rivales, tráfico y los que se han ido, el jefe (el primero que sigue en carrera con la pantalla encendida)
 function repartir() {
   const k = C.red, yo = C.jug.humano; k.jefe = [...k.dentro].filter((i) => !k.dormidos.has(i)).sort((a, b) => a - b)[0] ?? yo; k.mando = k.jefe === yo;
@@ -527,7 +531,7 @@ const menu = crearMenu($('menu'), { datos, perfil,
   alAjustes(n) { for (const k in n) Object.assign(aj[k], n[k]); perfil.ajustes = aj; C?.restos.ver(aj.efectos.destrozos); if (C && C.vs.length < 2 && C.vista !== aj.imagen.vista) { C.vista = aj.imagen.vista; C.camIni = false; } sonido.ajustar(aj); controles.acomodar(); ritmo = crearRitmo(); talla(); if (!QA) guardado.poner(perfil); },
   alColocar: (al) => controles.editar(al),
   alVitrina: (o) => estudio.poner(o), alReanudar: () => ponerPausa(false), alReiniciar: (cambia) => { sonido.silencio(false); correr({ ...ultimaCfg, ...cambia, directo: true }).catch(fallo); }, alSalir: () => { sonido.silencio(false); const juntos = !!C?.red; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; pausa = false; menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); },
-  sala: red && { abre: () => red.abre(), cierra: () => red.cierra(), deja: () => red.deja(), ficha: (nombre, coche) => { red.ficha = { nombre, coche }; }, presenta: () => red.manda({ t: 'soy', ...red.ficha }), entra: (t, c) => red.entra(t, c), empieza: (cfg) => red.manda({ t: 'correr', cfg: { ...cfg, semilla: Math.floor(Math.random() * 1e6) } }) } });
+  sala: red && { invita, invitacion, abre: () => red.abre(), cierra: () => red.cierra(), deja: () => red.deja(), ficha: (nombre, coche) => { red.ficha = { nombre, coche }; }, presenta: () => red.manda({ t: 'soy', ...red.ficha }), entra: (t, c) => red.entra(t, c), empieza: (cfg) => red.manda({ t: 'correr', cfg: { ...cfg, semilla: Math.floor(Math.random() * 1e6) } }) } });
 function fallo(e) { console.error(e); const juntos = ultimaCfg?.modo === 'wifi'; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; carga(1, ''); menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); }
 
 addEventListener('resize', talla); talla();
@@ -543,7 +547,7 @@ function bucle(ahora) {
 }
 const api = { estudio, red, get perfil() { return perfil; }, ponPerfil(p) { perfil = p; }, datos, copa: { empezarCopa, carreraDeCopa }, get C() { return C; }, get ritmo() { return ritmo; }, get estado() { return estado; }, D, get cam() { return cam; }, aj, menu, correr, ms: [], congelado: false, avanza(dt) { carrera(dt); }, pinta: () => pintaTodo(0), U, THREE }; if (QA) window.__umbral = api;
 carga(1, '');
-if (Q.get('pista')) { await correr({ pista: Q.get('pista'), vueltas: +(Q.get('vueltas') || 2), rivales: +(Q.get('rivales') || 5), dificultad: Q.get('dif') || 'normal', cruce: Q.get('cruce') !== '0', jefe: Q.has('jefe') }).catch(fallo); if (C && Q.has('auto')) C.auto = true; } else { menu.abrir(Q.has('wifi') ? 'salas' : 'inicio', { perfil }); }
+if (Q.get('pista')) { await correr({ pista: Q.get('pista'), vueltas: +(Q.get('vueltas') || 2), rivales: +(Q.get('rivales') || 5), dificultad: Q.get('dif') || 'normal', cruce: Q.get('cruce') !== '0', jefe: Q.has('jefe') }).catch(fallo); if (C && Q.has('auto')) C.auto = true; } else { menu.abrir(Q.has('wifi') || invita ? 'salas' : 'inicio', { perfil }); }
 requestAnimationFrame(bucle);
 // Los demás vehículos llegan de uno en uno y solo con el menú abierto: prepararlos en plena carrera daría tirones
 for (const c of coches) { while (estado !== 'menu') await new Promise((r) => setTimeout(r, 500)); await cargarModelos([c.modelo]); }

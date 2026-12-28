@@ -136,7 +136,7 @@ i, em { font-style: italic; }
 #fondo img.on { opacity: 1; }
 .menu button { font: inherit; font-stretch: condensed; color: var(--texto); background: var(--fila); border: 0; cursor: pointer; padding: .55em 1em; min-height: 44px; font-weight: 700;
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
-.menu button:hover:not(:disabled) { background: rgba(255,255,255,.22); }
+.menu button:hover:not(:disabled, [aria-pressed=true]) { background: rgba(255,255,255,.22); }
 /* el recorte se come el contorno: el foco va por dentro */
 .menu button:focus-visible, .menu input:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
 .menu button:disabled { cursor: default; opacity: .5; }
@@ -417,6 +417,7 @@ i, em { font-style: italic; }
 .menu input[type=text] { font: inherit; color: var(--tinta); background: #f5f1ea; border: 0; padding: 0 12px; min-width: 0; }
 [data-p=sala] .grande { position: sticky; bottom: -10px; } /* en el teléfono la lista es larga: empezar, siempre a mano */
 .cod { letter-spacing: .15em; color: var(--ambar); }
+.invita { gap: 14px; } .qr { flex: none; width: min(190px, 44vw, 45vh); display: block; }
 [data-a=codigo] { text-transform: uppercase; letter-spacing: .15em; width: 6.5em; }
 .pasos { display: grid; gap: .6em; padding-left: 1.4em; font-size: 1.1em; }
 /* ── Elegir cámara ── */
@@ -428,8 +429,9 @@ i, em { font-style: italic; }
 @media (orientation: landscape) and (max-height: 500px) {
   .lema, .pistas .resumen, .pistas .ficha small:last-child { display: none; }
 }
-/* Seis cámaras: en la pausa y con el teléfono de pie, en dos filas de tres */
+/* Seis cámaras: en la pausa, en la sala y con el teléfono de pie, en dos filas de tres */
 .centro .opc > div:has([data-a=vista]) { display: grid; grid-template-columns: repeat(3, 1fr); }
+[data-p=sala] .opc > div:has([data-a=vista]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1; } .menu[data-p=sala] .opc [data-a=vista] { min-width: 0; padding: .3em .2em; text-align: center; }
 @media (orientation: portrait) {
   .opc > div:has([data-a=vista]), .previa .opc:has([data-a=vista]) > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; flex: 1 1 100%; }
   .menu .opc [data-a=vista] { min-width: 0; padding: .3em .2em; text-align: center; }

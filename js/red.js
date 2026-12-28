@@ -62,7 +62,7 @@ export function crearRed(al, servidor) {
       if (w !== ws) return; const m = JSON.parse(ev.data);
       if (m.t === 'p') { R.viaje = Math.min(0.25, 0.02 + (performance.now() - tP) / 1000); return; }
       if (m.t === 'rtc') { presenta(m); return; }
-      if (m.t === 'hola') { R.yo = m.id; if (R.codigo) envia({ t: 'entra', c: R.codigo, otra: 1, ...R.ficha }); late(); }
+      if (m.t === 'hola') { R.yo = m.id; R.casa = m.casa; if (R.codigo) envia({ t: 'entra', c: R.codigo, otra: 1, ...R.ficha }); late(); }
       if (m.t === 'sala') { R.codigo = m.c; const otros = m.gente.map((g) => g.id).filter((i) => i !== R.yo); suelta(otros); for (const i of otros) if (!pares.has(i)) par(i); }
       if (Object.hasOwn(al, m.t)) al[m.t](m, R.viaje);
     };
