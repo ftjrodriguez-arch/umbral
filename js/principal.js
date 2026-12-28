@@ -151,6 +151,8 @@ function ponerMundo(i, callado) {
 }
 
 const fuego = { frontal: 0, techo: 0, trasero: 0 };
+// Un golpe quita blindaje y, si lo agota, destruye. Al jefe solo lo tumban las armas, y al coche de otro teléfono lo decide el suyo
+const abolla = (c, dano, de) => { c.vida -= dano; if (c.vida > 0) return; if (c.ajeno || c.jefe) c.vida = 1; else C.combate.destruir(c, 'choque', de); };
 function paso(dt) { // un paso fijo de física y reglas
   const { t, jug, lista, trafico, todos, clima } = C, corre = C.cuenta <= 0; if (corre) { C.T += dt; if (!C.fin) cada(() => { C.tVuelta += dt; }); }
   const primero = (l) => l.reduce((a, c) => c.avance > a.avance ? c : a, l[0]), lider = primero(C.red ? lista.filter((c) => c.humano) : C.vs.map((v) => v.jug)); // los rivales miden su ritmo con el que va delante
@@ -165,7 +167,7 @@ function paso(dt) { // un paso fijo de física y reglas
     } else { c.piloto ||= crearPiloto('normal', C.az, 0); const u = pensar(c, c.piloto, t, clima, todos, c.mando ? null : lider, dt); if (u && corre && C.T > 5) combateDispara(c, u); if (c.piloto.atasco > 2.5) { colocar2(c); c.piloto.atasco = 0; } }
     if (!corre) { c.entrada.acel = 0; c.entrada.freno = 1; c.entrada.nitro = false; if (Math.abs(c.vel) < 0.5) { c.vx = c.vz = 0; } }
     pasoCoche(c, t, clima, dt, C.T); if (c.ajeno) { desliza(c, dt); continue; }
-    if (c.choque > 10 && c.escudo <= 0) c.vida = Math.max(1, c.vida - (c.choque - 9) * 0.9);
+    if (c.choque > 10 && c.escudo <= 0) abolla(c, (c.choque - 9) * 0.9, c.id);
     if (c.eraDestruido && c.destruido <= 0) { colocar2(c, 16); C.restos.limpia(c); } c.eraDestruido = c.destruido > 0;
     if (c.mando && !c.llego) con(c.id, () => { if (c.vuelta > C.vMax) vueltaHecha(); C.crono?.graba?.paso(C.tVuelta, c); });
     if (c.vuelta >= C.cfg.vueltas && !c.llego) { c.llego = C.red ? (performance.now() - C.red.t0) / 1000 : C.T; C.llegados.push(c); if (C.red) { di({ t: 'meta', c: c.id, T: c.llego }); if (c.mando) llegaWifi(c); } else if (c.mando) { if (C.cfg.modo === 'duelo') llegaDuelo(c); else meta(); if (C.fin?.f) return; } }
@@ -174,7 +176,7 @@ function paso(dt) { // un paso fijo de física y reglas
   if (C.jefe && !C.fin) pasoJefe(dt, primero(lista.filter((c) => (C.red ? C.red.dentro.has(c.humano) : c.mando) && !c.llego)) || lider); // quien ya cruzó la meta deja de ser su presa
   for (let i = 0; i < todos.length; i++) for (let j = i + 1; j < todos.length; j++) {
     const a = todos[i], b = todos[j]; if (a.trafico && b.trafico || a.destruido > 0 || b.destruido > 0 || Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > 11) continue; const f = chocar(a, b); if (f < 1) continue;
-    for (const [q, w] of [[a, b], [b, a]]) { if (q.trafico) { q.golpe = 1.6; q.velGiro = (C.az() - 0.5) * f * 0.35; } else if (f > 7 && q.escudo <= 0) q.vida = Math.max(1, q.vida - (f - 6) * 0.5); }
+    for (const [q, w] of [[a, b], [b, a]]) { if (q.trafico) { q.golpe = 1.6; q.velGiro = (C.az() - 0.5) * f * 0.35; } else if (f > 7 && q.escudo <= 0) abolla(q, (f - 6) * 0.5, w.trafico ? q.id : w.id); }
     for (const q of [a, b]) if (q.mando) q.topa = Math.max(q.topa || 0, f); if (f > 3) C.ef.chispas((a.x + b.x) / 2, a.y + 0.6, (a.z + b.z) / 2, a.vx * 0.5, 0, a.vz * 0.5, 14);
   }
   C.combate.paso(dt, todos); C.peligros.paso(dt, corre && C.mundos[C.iM].p.rocas, todos, C.red ? jug : lider); if (corre && !C.fin) cada(() => { if (!C.jug.llego) C.puntos.paso(dt, C.jug, todos, t); });
@@ -351,7 +353,7 @@ function sucesos(dt) { // sonido y chispas de lo que ha pasado en este fotograma
     else if (e.tipo === 'rayo') { ef.rayo(e); if (!e.a) { const q = t.cercano(e.x2, e.z2); if (Math.abs(q.d) > t.medio) { restos.muro(q.s, Math.sign(q.d), C.mundos[C.iM].pared, 0.55); ef.chispas(e.x2, e.y2, e.z2, 0, 3, 0, 16, [2, 4, 6]); } } } else if (e.tipo === 'pulso') ef.pulso(e); else if (e.tipo === 'llama') ef.llama(e, c?.vx || 0, c?.vz || 0);
     else if (e.tipo === 'bloqueado') { ef.chispas(e.x, e.y + 0.8, e.z, 0, 0, 0, 10, [0.6, 3, 5]); sonido.efecto('bloqueado', v, pa); }
     else if (e.tipo === 'impacto') { const o = C.todos.find((x) => x.id === e.a); if (o && c && ['ametralladora', 'riel', 'enjambre'].includes(e.arma)) { const h = Math.hypot(o.x - c.x, o.z - c.z) || 1; for (let i = e.arma === 'riel' ? 4 : 1; i > 0; i--) restos.bala(o, (o.x - c.x) / h, (o.z - c.z) / h); } if (o?.trafico) { o.golpe = 1.4; o.velGiro = (C.az() - 0.5) * 3; } ef.chispas(e.x, e.y + 0.7, e.z, o?.vx * 0.6 || 0, 1, o?.vz * 0.6 || 0, 8); sonido.efecto('impacto', v * 0.8, pa); con(e.a, () => { C.sacude = Math.max(C.sacude, 0.4); }); }
-    else if (e.tipo === 'destruido') { if (C.red && !e.red) di({ t: 'roto', e }); ef.explosion(e.x, e.y, e.z, 1.1); const roto = C.todos.find((x) => x.id === e.a); if (roto?.vista) { restos.revienta(roto, C.clima.gravedad); restos.calzada(roto.x, roto.y, roto.z, 6, 2); } sonido.efecto('destruido', v, pa); if (roto?.jefe) { caeJefe(e.de); continue; } con(e.de, () => { if (e.a !== e.de) C.res.destruidos++; C.hud.aviso('DESTRUIDO', C.todos.find((x) => x.id === e.a)?.nombre || '', 'arma'); }); con(e.a, () => C.hud.aviso('COCHE DESTRUIDO', 'Reapareces en 2 s', 'malo')); }
+    else if (e.tipo === 'destruido') { if (C.red && !e.red) di({ t: 'roto', e }); ef.explosion(e.x, e.y, e.z, 1.1); const roto = C.todos.find((x) => x.id === e.a); if (roto?.vista) { restos.revienta(roto, C.clima.gravedad); restos.calzada(roto.x, roto.y, roto.z, 6, 2); } sonido.efecto('destruido', v, pa); if (roto?.jefe) { caeJefe(e.de); continue; } if (e.a !== e.de) con(e.de, () => { C.res.destruidos++; C.hud.aviso('DESTRUIDO', C.todos.find((x) => x.id === e.a)?.nombre || '', 'arma'); }); con(e.a, () => C.hud.aviso('COCHE DESTRUIDO', 'Reapareces en 2 s', 'malo')); }
   }
   for (const c of C.todos) if (!(c.destruido > 0)) restos.choca(c, (o) => { ef.chispas(o.x, o.y + 0.4, o.z, c.vx * 0.6, 2, c.vz * 0.6, 5, [2, 1.4, 0.8]); sonido.efecto('choque', vol(o) * (o.tipo === 'cono' ? 0.18 : 0.4), pan(o)); con(c.id, () => { C.sacude = Math.max(C.sacude, o.tipo === 'cono' ? 0.2 : 0.4); }); });
   restos.paso(dt, C.vs.map((v) => v.jug));
@@ -367,7 +369,9 @@ function sucesos(dt) { // sonido y chispas de lo que ha pasado en este fotograma
     const suelto = p.nieve || ['desierto', 'volcan', 'galaxia', 'luna', 'abismo'].includes(C.mundos[C.iM].clave), agua = C.tor ? C.tor.agua * (t.enTunel(c.s) ? 0.15 : 1) : 0, mojado = agua > 0.3; let f = c.derrape * 1.1 + (c.entrada.mano && ve > 8 ? 0.4 : 0) + (suelto && ve > 14 ? 0.3 : 0) ; if (c.enAire) f = 0;
     if (mojado && ve > 7 && !c.enAire) { const k = lim((ve - 5) / 45, 0, 1) * agua; if (c.parche > 0.45) { ef.charco(c.x + sx * 0.9, c.y, c.z + cz * 0.9, c.vx, c.vz, rx, rz, lim(ve / 40, 0.25, 1) * (c.enCharco ? 1 : 1.6), c.enCharco ? dt : dt * 4); if (!c.enCharco) sonido.efecto('salpica', vol(c) * lim(ve / 35, 0.3, 1), pan(c)); cada(() => { const { jug } = C; if (c === jug || Math.hypot(c.x - jug.x, c.z - jug.z) < 11) C.moja = Math.max(C.moja, c === jug ? 0.75 : 0.95); }); } c.enCharco = c.parche > 0.45; for (const [l, b] of c.vista.huellas.length ? c.vista.huellas : FLOTA) ef.estela(c.x - sx * (b + 0.3) + rx * l, c.y, c.z - cz * (b + 0.3) + rz * l, c.vx, c.vz, k, dt); }
     if (c.stats.flota && ve > 8 && !c.enAire && Math.random() < 30 * dt) ef.polvo(c.x - sx * 1.8, c.y, c.z - cz * 1.8, c.vx, c.vz, 0.35, p.polvo, 0.8);
-    for (const [l, b] of c.vista.huellas) { const x = c.x - sx * b + rx * l, z = c.z - cz * b + rz * l; if (f > 0.15 && !C.fin?.f && Math.random() < Math.min(1, f * 60 * dt)) ef[p.vacio ? 'regolito' : 'polvo'](x, c.y, z, c.vx, c.vz, Math.min(1, f), p.polvo, mojado ? 0.8 : 1); C.t.punto(c.s, c.d, P); ef.huella(c.id + l, x, c.y, z, rx, rz, c.enAire ? 0 : Math.max(c.derrape, c.entrada.mano && ve > 6 ? 0.6 : 0, suelto && ve > 4 ? 0.3 : 0)); }
+    for (const [l, b] of c.vista.huellas) { const x = c.x - sx * b + rx * l, z = c.z - cz * b + rz * l; if (f > 0.15 && !C.fin?.f && Math.random() < Math.min(1, f * 60 * dt)) ef[p.vacio ? 'regolito' : 'polvo'](x, c.y, z, c.vx, c.vz, Math.min(1, f), p.polvo, mojado ? 0.8 : 1); C.t.punto(c.s, c.d, P); ef.huella(c.id + l, x, c.y, z, rx, rz, c.enAire ? 0 : Math.max(c.derrape, c.entrada.mano && ve > 6 ? 0.6 : 0, c.vel > 8 ? c.entrada.freno * 0.55 : 0, suelto && ve > 4 ? 0.3 : 0)); }
+    { const k = c.vel > 8 && !c.enAire && !(c.aturdido > 0) ? c.entrada.freno * lim((ve - 6) / 22, 0.25, 1) * (mojado ? 0.5 : 1) : 0; // frenada: humo de las cuatro ruedas
+      if (k > 0.05) for (const [l, b0] of c.vista.huellas.length ? c.vista.huellas : FLOTA) for (let n = k * 95 * dt; n > Math.random(); n--) { const b = Math.random() < 0.65 ? b0 : -b0, x = c.x - sx * b + rx * l, z = c.z - cz * b + rz * l; if (p.vacio) ef.regolito(x, c.y, z, c.vx, c.vz, k, p.polvo); else ef.frenada(x, c.y, z, c.vx, c.vz, rx * Math.sign(l), rz * Math.sign(l), p.polvo, k); } }
     if (c.usaNitro) for (const q of ['escape_i', 'escape_d']) ef.nitro(c.vista.punto(q, v1), c.vx, c.vz, sx, cz, c.vista.grupo.quaternion);
     if (c.vida < c.stats.vidaMax * 0.35 && Math.random() < 0.4) ef.polvo(c.x + sx, c.y + 0.7, c.z + cz, c.vx, c.vz, 1.2, '#26221f', 1);
     if (c.saltoS > 0.35) { for (let i = 0; i < 8; i++) ef[p.vacio ? 'regolito' : 'polvo'](c.x, c.y, c.z, c.vx, c.vz, 1, p.polvo, 1.3); con(c.id, () => { C.sacude = Math.max(C.sacude, 0.5); sonido.efecto('choque', 0.35); }); } c.saltoS = 0;

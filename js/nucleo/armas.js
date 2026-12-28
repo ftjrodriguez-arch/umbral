@@ -3,7 +3,7 @@
 import { lim } from './util.js';
 import { HUECOS } from './garaje.js';
 
-export const ATURDE_MAX = 1.2, INMUNE = 1.5, DESTRUIDO = 2.5, ESCUDO_REAPARECE = 2;
+export const ATURDE_MAX = 1.2, INMUNE = 1.5, DESTRUIDO = 2, ESCUDO_REAPARECE = 2;
 const medioLargo = (c) => ((c.medidas || c.stats)?.largo || 4.44) / 2 + 0.2, medioAncho = (c) => ((c.medidas || c.stats)?.ancho || 2) / 2 + 0.1; // para el contacto
 
 // Valores del arma en un nivel: la base más los cambios de cada nivel alcanzado
@@ -56,8 +56,13 @@ export function crearCombate({ armas, trazado, azar }) {
     aturdir(c, aturde);
     if (autor !== c) autor.danoHecho = (autor.danoHecho || 0) + Math.min(dano, c.vida);
     c.vida -= dano;
-    if (c.vida <= 0) { c.vida = 0; c.destruido = DESTRUIDO; c.vx = c.vz = 0; c.aturdido = c.resbala = 0; ev('destruido', a.id, de, c.id, c); }
+    if (c.vida <= 0) destruir(c, a.id, de);
     return true;
+  }
+  // Sin blindaje: fuera de la carrera DESTRUIDO segundos. También lo llaman los golpes (principal.js), con arma 'choque'
+  function destruir(c, arma, de) {
+    if (!vivo(c)) return;
+    c.vida = 0; c.destruido = DESTRUIDO; c.vx = c.vz = 0; c.aturdido = c.resbala = 0; ev('destruido', arma, de, c.id, c);
   }
 
   // El tiro recto del rayo no atraviesa muros: se corta donde la línea sale de la calzada
@@ -210,5 +215,5 @@ export function crearCombate({ armas, trazado, azar }) {
     }
   }
 
-  return { proyectiles, trampas, eventos, disparar, paso, quitarEventos: () => eventos.splice(0) };
+  return { proyectiles, trampas, eventos, disparar, destruir, paso, quitarEventos: () => eventos.splice(0) };
 }
