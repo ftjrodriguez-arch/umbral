@@ -6,6 +6,9 @@ const P = {
   bala: 'M3 8h9M3 12h13M3 16h9M16 8h2a4 4 0 0 1 0 8h-2', rayo: 'M2 12h20M5 8l4 8M11 8l4 8M17 9l3 6', llama: 'M12 2c1 5 7 7 7 12a7 7 0 0 1-14 0c0-3 2-5 3-6 0 3 2 4 3 4 1-4-1-6 1-10z',
   guiado: 'M20 4c-6 0-10 3-13 9l4 4c6-3 9-7 9-13zM7 13l-4 1 3-5 4-1M11 17l-1 4 5-3 1-4M5 19l-2 2', pulso: 'M12 10a2 2 0 1 0 .1 0M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a12 12 0 0 0 0 16M20 4a12 12 0 0 1 0 16',
   escudo: 'M12 2l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5z', mina: 'M12 7a6 6 0 1 0 .1 0M12 2v5M12 19v3M2 13h4M18 13h4M5 6l3 3M19 6l-3 3', mancha: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11zM4 21h16',
+  correr: 'M5 21V4M5 4c5-3 8 3 14 0v9c-6 3-9-3-14 0', copa: 'M7 4h10v6a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 15v4M8 20h8', crono: 'M12 6a7.500 7.500 0 1 0 .1 0M12 9v5l3 2M9 2h6', retos: 'M12 3a9 9 0 1 0 .1 0M12 7.500a4.500 4.500 0 1 0 .1 0M12 11.500v1',
+  rueda: 'M12 3a9 9 0 1 0 .1 0M12 8a4 4 0 1 0 .1 0M12 3v5M12 16v5M3.500 9.500l4.700 1.500M15.800 13l4.700 1.500', pintura: 'M4 4h13v6H4zM17 7h3v6h-9v3M9.500 16h3v5h-3z', mejoras: 'M13 21 21 13M14 4a5 5 0 0 0-5 7l-6 6 3 3 6-6a5 5 0 0 0 7-5l-3 2-3-1-1-3z',
+  garaje: 'M3 20V9l9-5 9 5v11M7 20v-8h10v8M7 16h10', juntos: 'M9 5a3 3 0 1 0 .1 0M3 20c0-8 12-8 12 0M16.500 6a2.500 2.500 0 1 1 0 5M18 14c2.500 1 3 3 3 6', controles: 'M8 7h8c4 0 6 11 3 11-2 0-2-3-4-3H9c-2 0-2 3-4 3-3 0-1-11 3-11zM8 10v3M6.500 11.500h3M15.500 11.500h1', ajustes: 'M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h9M17 17h3M15 15v4', instalar: 'M12 3v11M7 10l5 5 5-5M4 20h16',
   dinero: 'M12 2 21 12 12 22 3 12zM12 8v8M9 12h6'
 };
 export const icono = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${P[n] || P.bala}"/></svg>`;

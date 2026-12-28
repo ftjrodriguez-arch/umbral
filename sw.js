@@ -4,14 +4,15 @@ const de = (dir, ext, nombres) => nombres.split(' ').map((n) => `${dir}/${n}.${e
 const ARCHIVOS = ['index.html', 'manifest.webmanifest', 'icono.svg', 'css/estilos.css',
   ...de('iconos', 'png', '180 192 512 recortable'),
   ...de('js', 'js', 'principal coches sonido'),
-  ...de('js/mundo', 'js', 'cielo dibujo efectos geometria materiales mundo nubes post restos temas'),
-  ...de('js/nucleo', 'js', 'armas copa fantasma festejo fisica garaje jefe peligros piloto puntos qr retos ritmo tormenta trazado util vuelo'),
+  ...de('js/mundo', 'js', 'cielo dibujo efectos escaparate geometria materiales mundo nubes post restos taller temas'),
+  ...de('js/nucleo', 'js', 'armas copa fantasma festejo fisica garaje jefe peligros piloto puntos qr retos ritmo tormenta trailer trazado util vuelo'),
   'js/red.js',
   ...de('js/ui', 'js', 'controles hud iconos menu'),
   ...de('datos', 'json', 'armas coches copas jefes mejoras pistas retos temas'),
   ...de('modelos', 'glb', 'armas aro cabina cabra camion coloso cuna dardo filo jefe furgoneta jabali levita musculo rally tridente turismo voltio'),
   ...de('texturas', 'jpg', 'color relieve tierra'),
   ...de('fotos', 'jpg', 'costa ciudad nieve desierto volcan abismo galaxia luna puerto').flatMap((f) => [f, f.replace('.jpg', '_mini.jpg')]),
+  ...de('fotos', 'jpg', 'aro cabra coloso cuna dardo filo jabali levita musculo rally tridente voltio').map((f) => f.replace('fotos/', 'fotos/coche_')),
   ...de('libs/three/build', 'js', 'three.core three.module'),
   ...de('libs/three/addons', 'js', 'loaders/GLTFLoader postprocessing/Pass postprocessing/UnrealBloomPass shaders/CopyShader shaders/LuminosityHighPassShader utils/BufferGeometryUtils utils/SkeletonUtils')];
 const PRE = 'umbral-', SELLO = 'copia-completa';

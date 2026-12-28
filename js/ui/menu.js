@@ -8,6 +8,7 @@ import { tiempoTxt } from './hud.js';
 import { qrSvg } from '../nucleo/qr.js';
 
 const NOMBRE_SUP = { asfalto: 'asfalto', mojado: 'mojado', nieve: 'nieve', arena: 'arena', ceniza: 'ceniza', fondo: 'fondo marino', luna: 'polvo lunar' };
+const TIPO_COCHE = { coche: 'Coche', moto: 'Moto', tres: 'Tres ruedas', futuro: 'Futurista' };
 const NOMBRE_HUECO = { frontal: 'Frontal', techo: 'Techo', trasero: 'Trasero' };
 const TXT_EFECTOS = {
   ruido: ['Ruido procedural', 'Manchas y grano: el suelo deja de ser liso'],
@@ -71,6 +72,17 @@ export function crearMenu(raiz, op) {
  
   const cargaModulo = (n) => import(`../nucleo/${n}.js`).catch(() => null);
   Promise.all([cargaModulo('copa'), cargaModulo('retos')]).then(([c, r]) => { copa = c; retos = r; if (pantalla === 'copas' || pantalla === 'retos') pintar(); });
+  // Fuera del menú, para que repintar no los corte: la cortina de cada cambio de pantalla y el rótulo del coche del tráiler
+  const cortina = document.createElement('div'), cartel = document.createElement('div'); cortina.id = 'cortina'; cortina.innerHTML = '<i></i><i></i><i></i>'; cartel.id = 'cartel'; for (const q of [cortina, cartel]) { q.setAttribute('aria-hidden', 'true'); raiz.after(q); }
+  if (op.estrella) cartel.innerHTML = `<small>El más rápido</small><b>${esc(op.estrella.nombre)}</b><span><u>0</u> km/h</span>`;
+  const corre = () => { cortina.className = ''; void cortina.offsetWidth; cortina.className = 'va'; };
+  let conCartel = false, tMapa = 0, asoma = false;
+  function plano(b, repite) {
+    conCartel = b; if (repite && pantalla === 'inicio' && !asoma) paisaje(); b &&= pantalla === 'inicio' && !asoma && !!op.estrella; if (cartel.classList.contains('on') === b) return; cartel.classList.toggle('on', b); if (!b) return;
+    const u = cartel.querySelector('u'), t0 = performance.now(), sube = () => { const k = reducido() ? 1 : Math.min(1, (performance.now() - t0) / 1100); u.textContent = Math.round(op.estrella.kmh * (1 - (1 - k) ** 3)); if (k < 1 && cartel.classList.contains('on')) requestAnimationFrame(sube); }; sube();
+  }
+  // La portada: el paisaje del mapa elegido unos segundos, luego el tráiler entero, y vuelta a empezar
+  function paisaje() { clearTimeout(tMapa); asoma = true; plano(false); ponerFondo(); tMapa = setTimeout(() => { asoma = false; if (pantalla === 'inicio') { corre(); op.alTrailer?.(); ponerFondo(); } }, 7000); }
   const voz = document.createElement('p');
   voz.className = 'sr'; voz.setAttribute('aria-live', 'polite'); raiz.after(voz);
   const mapa = (p) => mapas[p.id] ||= mapaSvg(crearTrazado(p));
@@ -86,9 +98,10 @@ export function crearMenu(raiz, op) {
   };
   function vitrina() {
     if (pantalla === 'jefe') { op.alVitrina?.({ jefe: pide.def }); return; }
-    if (pantalla === 'sala') { const c = D.coches.find((x) => x.id === S.coche), i = Math.max(0, S.gente.findIndex((g) => g.id === S.yo)); op.alVitrina?.({ cocheId: c.id, color: c.colores[i % c.colores.length], huecos: { frontal: 'ametralladora', techo: 'misil', trasero: 'mina' } }); return; }
+    if (pantalla === 'sala' && S.gente.length) { const L = S.gente.map((g, i) => { const c = D.coches.find((x) => x.id === g.coche) || D.coches[0]; return { cocheId: c.id, color: c.colores[i % c.colores.length], nombre: g.nombre, huecos: { frontal: 'ametralladora', techo: 'misil', trasero: 'mina' }, yo: g.id === S.yo }; }); op.alVitrina?.({ lista: L.sort((a, b) => b.yo - a.yo) }); return; } // el tuyo, delante
+    if (pantalla !== 'garaje') { op.alVitrina?.({ trailer: 1 }); return; }
     const id = pantalla === 'garaje' ? E.coche : perfil.coche, c = perfil.coches[id];
-    op.alVitrina?.({ cocheId: id, color: G.colorDe(perfil, id, D), huecos: c ? { ...c.huecos } : { frontal: null, techo: null, trasero: null } });
+    op.alVitrina?.({ taller: 1, cocheId: id, color: G.colorDe(perfil, id, D), huecos: c ? { ...c.huecos } : { frontal: null, techo: null, trasero: null } });
   }
   function transaccion(r) {
     if (r.ok) { perfil = r.perfil; aviso = ''; guardar(); vitrina(); } else aviso = r.motivo;
@@ -105,7 +118,7 @@ export function crearMenu(raiz, op) {
   // La foto del mapa elegido llena el fondo. Vive fuera del menú para que repintar no la haga parpadear
   const fondo = document.createElement('div'); fondo.id = 'fondo'; fondo.hidden = true; raiz.before(fondo);
   function ponerFondo() {
-    fondo.hidden = !['inicio', 'pistas', 'crono'].includes(pantalla); if (fondo.hidden) return;
+    fondo.hidden = !(['pistas', 'crono'].includes(pantalla) || asoma && pantalla === 'inicio'); if (fondo.hidden) return;
     let im = fondo.querySelector(`[data-v="${E.pista}"]`);
     if (!im) { im = new Image(); im.alt = ''; im.dataset.v = E.pista; im.src = `fotos/${E.pista}.jpg`; fondo.append(im); }
     im.decode().catch(() => {}).then(() => { for (const x of fondo.children) x.classList.toggle('on', x.dataset.v === E.pista); });
@@ -123,7 +136,7 @@ export function crearMenu(raiz, op) {
     inicio() {
       const p = D.pistas.find((q) => q.id === E.pista), r = perfil.records[p.id];
       return `<div class="inicio"><h1 class="logo"><span>UMBRAL</span></h1><p class="lema">Cruza el túnel. La carretera sigue; el mundo, no.</p>
-      <nav class="principal">${boton('ir', `Correr<small>${p.nombre}</small>`, { v: 'pistas', clase: 'grande' })}<div class="modos">${boton('ir', 'Campeonato', { v: 'copas' })}${boton('ir', 'Contrarreloj', { v: 'crono' })}${boton('ir', 'Retos', { v: 'retos' })}${boton('ir', 'Garaje', { v: 'garaje' })}${op.sala ? boton('ir', 'Jugar juntos', { v: 'salas' }) : ''}${boton('ir', 'Controles', { v: 'controles' })}${boton('ir', 'Ajustes', { v: 'ajustes' })}${op.instalable?.() ? boton('instalar', 'Instalar la app') : ''}</div></nav>
+      <nav class="principal">${boton('ir', `Correr<small>${p.nombre}</small>`, { v: 'pistas', clase: 'grande' })}<div class="modos">${op.sala ? boton('ir', icono('juntos') + 'Jugar juntos', { v: 'salas', clase: 'juntos' }) : ''}${[['copas', 'copa', 'Campeonato'], ['crono', 'crono', 'Contrarreloj'], ['garaje', 'garaje', 'Garaje'], ['retos', 'retos', 'Retos'], ['controles', 'controles', 'Controles'], ['ajustes', 'ajustes', 'Ajustes']].map(([v, i, n]) => boton('ir', icono(i) + n, { v })).join('')}${op.instalable?.() ? boton('instalar', icono('instalar') + 'Instalar la app') : ''}</div></nav>
       ${almacen ? '' : '<p class="nota">Este navegador no deja guardar: la partida se perderá al cerrar.</p>'}${saldo()}</div>
       <section class="mapas t-${p.tema}" aria-label="Mapas"><div class="elegido">${trazo(p)}<div><h2>${p.nombre}</h2><b>${p.condicion}</b><p>${p.resumen}</p><small>${r?.vuelta ? 'Mejor vuelta ' + tiempoTxt(r.vuelta) : 'Sin marca'}</small></div></div>
         <div class="tira">${D.pistas.map((q) => `<button type="button" class="t-${q.tema}" data-a="pista" data-v="${q.id}" aria-pressed="${q.id === E.pista}"><img src="fotos/${q.id}_mini.jpg" alt="" width="320" height="180"><span>${q.nombre}</span></button>`).join('')}</div></section>`;
@@ -133,7 +146,7 @@ export function crearMenu(raiz, op) {
       const lista = S.salas.map((x) => `<div class="fila"><div class="nombre"><b>Sala de ${esc(x.nombre)}</b><small>${x.n === 1 ? '1 jugador' : x.n + ' jugadores'} · código ${esc(x.c)}</small></div>${boton('unirse', 'Entrar', { v: x.c, off: x.n >= 8, etiqueta: `Entrar en la sala de ${x.nombre}` })}</div>`).join('');
       return `${cabecera('Jugar juntos')}<div class="panel lista"><label class="opc"><span>Tu nombre</span><input type="text" data-a="nombre" data-v="" maxlength="12" autocomplete="off" enterkeyhint="done" value="${esc(S.nombre)}" placeholder="Escríbelo"></label>
         ${S.aviso ? `<p class="nota" role="alert">${esc(S.aviso)}</p>` : ''}${!S.yo ? '<p class="nota">Conectando… Puede tardar hasta un minuto.</p>' : `${S.invita ? `<p class="nota">Te han invitado. Escribe tu nombre y entra.</p>${boton('unirse', `Entrar en la sala ${S.invita}`, { v: S.invita, clase: 'grande' })}` : ''}${boton('crearSala', 'Crear una sala', { clase: S.invita ? '' : 'grande' })}
-        <h2>Salas en tu red</h2>${lista || '<p class="nota">Ninguna todavía. Cuando alguien de tu misma wifi cree una, saldrá aquí sola.</p>'}
+        <h2>Salas en tu red</h2>${lista || '<p class="nota busca"><i class="radar"></i>Ninguna todavía. Cuando alguien de tu misma wifi cree una, saldrá aquí sola.</p>'}
         <div class="opc"><span>¿No sale? Entra con su código</span><div><input type="text" data-a="codigo" data-v="" maxlength="4" size="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de la sala" value="${esc(S.escrito || '')}">${boton('conCodigo', 'Entrar')}</div></div>`}</div>`;
     },
 
@@ -143,7 +156,7 @@ export function crearMenu(raiz, op) {
       const jefe = S.gente[0], manda = jefe.id === S.yo;
       const invita = S.gente.length < 8 ? `<div class="fila invita">${qrSvg(op.sala.invitacion(S.codigo), 'Código QR para entrar en esta sala')}<div class="nombre"><b>Invita con el QR</b><small>Que apunten aquí con la cámara de su teléfono y abran el enlace: entran directos en esta sala.</small></div></div>` : '';
       return `${cab}<div class="panel lista"><h2>${S.gente.length === 1 ? '1 jugador' : S.gente.length + ' jugadores'} · código <b class="cod">${esc(S.codigo)}</b></h2>${manda ? invita : ''}
-        ${S.gente.map((g, i) => { const c = D.coches.find((x) => x.id === g.coche) || D.coches[0]; return `<div class="fila${g.id === S.yo ? ' sel' : ''}"><i class="gota" style="background:${c.colores[i % c.colores.length]}"></i><div class="nombre"><b>${esc(g.nombre)}${g.id === S.yo ? ' <i>tú</i>' : ''}</b><small>${c.nombre}</small></div></div>`; }).join('')}
+        <div class="pilotos">${S.gente.map((g, i) => { const c = D.coches.find((x) => x.id === g.coche) || D.coches[0]; return `<div class="fila piloto${g.id === S.yo ? ' sel' : ''}" style="--c:${c.colores[i % c.colores.length]}"><em>${i + 1}</em><div class="nombre"><b>${esc(g.nombre)}${g.id === S.yo ? ' <i>tú</i>' : ''}</b><small>${c.nombre}</small></div></div>`; }).join('')}${S.gente.length < 8 ? `<div class="fila piloto libre"><em>${S.gente.length + 1}</em><div class="nombre"><b>Esperando<i>.</i><i>.</i><i>.</i></b><small>Sitio libre</small></div></div>` : ''}</div>
         <div class="opc"><span>Tu vehículo</span>${pasa('miCoche', nombreDe(D.coches, S.coche), 'Vehículo')}</div>${opciones('Cámara', 'vista', CAMARAS, perfil.ajustes.imagen.vista)}
         ${manda ? `<div class="opc"><span>Pista</span>${pasa('otraPista', nombreDe(D.pistas, E.pista), 'Pista')}</div>${opciones('Vueltas', 'vueltas', [1, 2, 3, 5].map((v) => [v, v]), E.vueltas)}${opciones('Rivales', 'rivales', [0, 3, 5, 7].map((v) => [v, v]), E.rivales)}${opciones('Dificultad', 'dificultad', [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], E.dificultad)}${conmutador('cruce', '', 'Cruzar de mundo', 'El túnel cambia el escenario', E.cruce)}
           ${boton('empezarSala', S.gente.length > 1 ? 'Empezar' : 'Empezar (estás solo)', { clase: 'grande' })}` : `<p class="nota">Cuando estéis todos, ${esc(jefe.nombre)} empieza la carrera.</p>${invita}`}
@@ -218,8 +231,9 @@ export function crearMenu(raiz, op) {
       const p = D.pistas.find((q) => q.id === E.pista), sup = G.SUPERFICIE_DE[p.tema], mio = perfil.coches[perfil.coche].neumatico;
       const n = D.mejoras.neumaticos.find((x) => x.id === mio);
       const prueba = E.probar && D.coches.find((x) => x.id === E.probar), duo = conTeclado && !prueba && E.jugadores === 2;
-      return `${cabecera(prueba ? 'Probar' : 'Pistas', true, saldo())}<div class="panel pistas">${prueba ? `<p class="nota">Prueba libre con ${prueba.nombre}: de serie, sin premio, récord ni retos.</p>` : duo ? '<p class="nota">Dos jugadores en pantalla partida, con las mismas mejoras y armas. Sin premio, récord ni retos. Los mandos de cada uno están en Ajustes › Controles.</p>' : ''}<div class="fichas">${fichas}</div>
-        <p class="resumen">${p.resumen} ${prueba ? '' : `<span>Llevas neumáticos de ${n.nombre.toLowerCase()}: agarre ${Math.round(n.superficie[sup] * 100)} % aquí.</span>`}</p>
+      const goma = prueba ? '' : `Llevas neumáticos de ${n.nombre.toLowerCase()}: agarre ${Math.round(n.superficie[sup] * 100)} % aquí.`; // en el teléfono acostado va en la cabecera: abajo no cabe
+      return `${cabecera(prueba ? 'Probar' : 'Pistas', true, (goma && `<p class="goma${n.superficie[sup] < 0.9 ? ' floja' : ''}">${goma}</p>`) + saldo())}<div class="panel pistas">${prueba ? `<p class="nota">Prueba libre con ${prueba.nombre}: de serie, sin premio, récord ni retos.</p>` : duo ? '<p class="nota">Dos jugadores en pantalla partida, con las mismas mejoras y armas. Sin premio, récord ni retos. Los mandos de cada uno están en Ajustes › Controles.</p>' : ''}<div class="fichas">${fichas}</div>
+        <p class="resumen">${p.resumen} <span>${goma}</span></p>
         <div class="previa">${conTeclado && !prueba ? opciones('Jugadores', 'jugadores', [[1, 1], [2, 2]], E.jugadores) : ''}${opciones('Vueltas', 'vueltas', [1, 2, 3, 5].map((v) => [v, v]), E.vueltas)}
           ${opciones('Rivales', 'rivales', [0, 3, 5, 7].map((v) => [v, v]), E.rivales)}
           ${opciones('Dificultad', 'dificultad', [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], E.dificultad)}
@@ -241,15 +255,10 @@ export function crearMenu(raiz, op) {
       const ya = stats(perfil);
       // las barras muestran lo que pasaría con la fila enfocada (data-prevista)
       const previa = (cambio) => { const p = structuredClone(perfil); p.coches[E.coche] ||= { mejoras: {}, neumatico: 'calle' }; cambio(p.coches[E.coche]); return encodeURIComponent(barras(ya, stats(p))); };
-      let cuerpo = '';
+      const T = { todos: 'Todos', coche: 'Coches', moto: 'Motos', tres: '3 ruedas', futuro: 'Futuristas' }, usa = D.coches.find((x) => x.id === perfil.coche); let cuerpo = '', filtro = '';
       if (E.garaje === 'coches') {
-        const T = { todos: 'Todos', coche: 'Coches', moto: 'Motos', tres: '3 ruedas', futuro: 'Futuristas' }, usa = D.coches.find((x) => x.id === perfil.coche);
-        cuerpo = `<div class="sub">${Object.entries(T).map(([k, n]) => boton('tipo', n, { v: k, pulsado: k === E.tipo })).join('')}</div>` + (c.id === usa.id ? '' : `<p class="nota">Barras: ${c.nombre} comparado con tu ${usa.nombre}.</p>`) + D.coches.filter((x) => E.tipo === 'todos' || x.tipo === E.tipo).map((x) => {
-          const tengo = perfil.coches[x.id];
-          return `<div class="fila${x.id === E.coche ? ' sel' : ''}">${boton('ver', `<b>${x.nombre}</b><small>${x.descripcion}</small>`, { v: x.id, clase: 'nombre', pulsado: x.id === E.coche })}
-            <div class="acc">${tengo ? boton('elegir', perfil.coche === x.id ? 'En uso' : 'Usar', { v: x.id, off: perfil.coche === x.id }) : boton('comprarCoche', din(x.precio), { v: x.id, off: perfil.dinero < x.precio, clase: 'compra', etiqueta: `Comprar ${x.nombre} por ${x.precio}` })}
-            ${boton('probar', 'Probar', { v: x.id, etiqueta: `Probar ${x.nombre}` })}</div></div>`;
-        }).join('');
+        filtro = Object.entries(T).map(([k, n]) => boton('tipo', n, { v: k, pulsado: k === E.tipo })).join('');
+        cuerpo = D.coches.filter((x) => E.tipo === 'todos' || x.tipo === E.tipo).map((x) => boton('ver', `<img src="fotos/coche_${x.id}.jpg" alt="" width="320" height="180"><b>${x.nombre}</b><small>${perfil.coche === x.id ? 'En uso' : perfil.coches[x.id] ? 'Tuyo' : din(x.precio)}</small>`, { v: x.id, clase: 'carta' + (x.id === E.coche ? ' sel' : '') + (perfil.coches[x.id] ? '' : ' ajeno'), pulsado: x.id === E.coche })).join('');
       } else if (!mio) {
         cuerpo = `<p class="nota">Compra ${c.nombre} para prepararlo.</p>`;
       } else if (E.garaje === 'mejoras') {
@@ -266,8 +275,8 @@ export function crearMenu(raiz, op) {
             ${boton('neumatico', puesto ? 'Montado' : tengo ? 'Montar' : din(n.precio), { v: n.id, off: puesto || (!tengo && perfil.dinero < n.precio), clase: tengo ? '' : 'compra' })}</div>`;
         }).join('');
       } else if (E.garaje === 'armas') {
-        cuerpo = `<div class="sub">${G.HUECOS.map((h) => boton('hueco', NOMBRE_HUECO[h], { v: h, pulsado: h === E.hueco })).join('')}</div>` +
-          D.armas.filter((a) => a.hueco === E.hueco).map((a) => {
+        filtro = G.HUECOS.map((h) => boton('hueco', NOMBRE_HUECO[h], { v: h, pulsado: h === E.hueco })).join('');
+        cuerpo = D.armas.filter((a) => a.hueco === E.hueco).map((a) => {
             const n = perfil.armas[a.id] || 0, puesta = mio.huecos[E.hueco] === a.id, x = armaEnNivel(a, n || 1), sig = n && a.niveles[n];
             const datos = a.tipo === 'escudo' ? `Dura ${x.duracion} s · recarga ${x.recarga} s` : a.tipo === 'mancha' ? `${x.municion} cargas · recarga ${x.recarga} s` : `Daño ${x.dano}${x.cantidad > 1 ? ' ×' + x.cantidad : ''} · munición ${x.municion} · recarga ${x.recarga} s`;
             return `<div class="fila arma${puesta ? ' sel' : ''}"><span class="ico">${icono(a.tipo)}</span><div class="nombre"><b>${a.nombre}${n ? ` <i>Nv ${n}</i>` : ''}</b><small>${a.descripcion}</small><small>${datos}</small>${sig ? `<small class="sig">Siguiente: ${sig.texto}</small>` : ''}</div>
@@ -277,8 +286,12 @@ export function crearMenu(raiz, op) {
       } else {
         cuerpo = `<div class="colores">${c.colores.map((col, i) => boton('pintar', `<i style="background:${col}"></i>`, { v: col, pulsado: G.colorDe(perfil, c.id, D) === col, etiqueta: `Color ${i + 1}` })).join('')}</div>`;
       }
-      return `${cabecera('Garaje', true, saldo())}${pestanas('garaje', [['coches', 'Vehículos'], ['mejoras', 'Mejoras'], ['neumaticos', 'Neumáticos'], ['armas', 'Armas'], ['pintura', 'Pintura']], E.garaje)}
-        <div class="panel lista"><h2>${c.nombre}</h2>${aviso ? `<p class="nota" role="alert">${esc(aviso)}</p>` : ''}${cuerpo}<div id="barras">${E.garaje === 'coches' && E.coche !== perfil.coche ? barras(G.statsDe(perfil, perfil.coche, D), ya) : barras(ya)}</div></div>`;
+      const otro = E.garaje === 'coches' && c.id !== usa.id, P = [['coches', 'garaje', 'Vehículos'], ['mejoras', 'mejoras', 'Mejoras'], ['neumaticos', 'rueda', 'Neumáticos'], ['armas', 'frontal', 'Armas'], ['pintura', 'pintura', 'Pintura']];
+      return `${cabecera('Garaje', true, saldo())}${pestanas('garaje', P.map(([id, i, n]) => [id, icono(i) + `<span>${n}</span>`]), E.garaje)}
+        <div class="taller"><section class="dato panel"><small>${TIPO_COCHE[c.tipo]} · ${perfil.coche === c.id ? 'en uso' : mio ? 'tuyo' : 'en venta'}</small><h2>${c.nombre}</h2><p>${c.descripcion}</p>${aviso ? `<p class="nota" role="alert">${esc(aviso)}</p>` : ''}
+          <div id="barras">${otro ? barras(G.statsDe(perfil, perfil.coche, D), ya) : barras(ya)}</div>${otro ? `<small>Comparado con tu ${usa.nombre}</small>` : ''}
+          <div class="acc">${perfil.coche === c.id ? '' : mio ? boton('elegir', 'Usar', { v: c.id, clase: 'grande' }) : boton('comprarCoche', 'Comprar ' + din(c.precio), { v: c.id, off: perfil.dinero < c.precio, clase: 'compra grande', etiqueta: `Comprar ${c.nombre} por ${c.precio}` })}${boton('probar', 'Probar', { v: c.id, etiqueta: `Probar ${c.nombre}` })}</div></section>
+        <section class="gama">${filtro ? `<div class="sub">${filtro}</div>` : ''}<div class="cartas">${cuerpo}</div></section></div>`;
     },
 
     ajustes() {
@@ -331,15 +344,15 @@ export function crearMenu(raiz, op) {
 
   function pintar() {
     const f = document.activeElement, clave = f && raiz.contains(f) ? [f.dataset.a || f.dataset.r, f.dataset.v] : null;
-    const rollo = raiz.querySelector('.panel')?.scrollTop || 0, tira = raiz.querySelector('.fichas, .tira')?.scrollLeft || 0, misma = raiz.dataset.p === pantalla;
+    const rollo = raiz.querySelector('.panel')?.scrollTop || 0, tira = raiz.querySelector('.fichas, .tira, .cartas')?.scrollLeft || 0, misma = raiz.dataset.p === pantalla;
     raiz.dataset.p = pantalla;
-    raiz.innerHTML = PANT[pantalla](); ponerFondo();
+    raiz.classList.toggle('entra', !misma); raiz.innerHTML = PANT[pantalla](); ponerFondo(); if (!misma) { corre(); clearTimeout(tMapa); asoma = false; if (pantalla === 'inicio') paisaje(); else { ponerFondo(); plano(false); } }
     const titulo = raiz.querySelector('h1')?.textContent || 'Umbral';
     raiz.setAttribute('aria-label', titulo);
-    if (!misma) { voz.textContent = titulo; raiz.querySelector('.fichas [aria-pressed=true], .tira [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+    if (!misma) { voz.textContent = titulo; raiz.querySelector('.fichas [aria-pressed=true], .tira [aria-pressed=true], .cartas .sel')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
     const panel = raiz.querySelector('.panel');
     if (panel && misma) panel.scrollTop = rollo;
-    if (misma && tira) raiz.querySelector('.fichas, .tira').scrollLeft = tira;
+    if (misma && tira) raiz.querySelector('.fichas, .tira, .cartas').scrollLeft = tira;
     let n = clave && [...raiz.querySelectorAll('[data-a],[data-r]')].find((x) => (x.dataset.a || x.dataset.r) === clave[0] && x.dataset.v === clave[1] && !x.disabled);
     for (const q of ['.grande:not([disabled])', '.pest [aria-pressed=true]', '.panel button:not([disabled])', 'button']) n ||= raiz.querySelector(q); // en este orden: «Volver» solo si no hay otra cosa
     n?.focus({ preventScroll: true }); if (n?.type === 'text') n.setSelectionRange(99, 99);
@@ -358,7 +371,7 @@ export function crearMenu(raiz, op) {
     raiz.hidden = false;
     pintar(); vitrina(); sondear();
   }
-  function cerrar() { raiz.hidden = fondo.hidden = true; pantalla = null; raiz.innerHTML = ''; raiz.dataset.p = ''; voz.textContent = ''; }
+  function cerrar() { raiz.hidden = fondo.hidden = true; pantalla = null; plano(false); raiz.innerHTML = ''; raiz.dataset.p = ''; voz.textContent = ''; }
   function atras() {
     if (pantalla === 'ajustes') abrir(E.volverA, { ...info, perfil: undefined }); // la pausa recuerda si es de una carrera compartida
     else if (pantalla === 'jefe') { if (pide.trasCarrera) op.alSalir?.(); abrir(pide.volver); }
@@ -403,19 +416,19 @@ export function crearMenu(raiz, op) {
     pegarCopia: () => proponer(raiz.querySelector('#copia').value),
     sustituir: () => { perfil = pendiente.copia; pendiente = null; E.coche = perfil.coche; guardar(); avisarAjustes(); vitrina(); aviso = 'Partida recuperada.'; pintar(); },
     noSustituir: () => { pendiente = null; pintar(); },
-    pista: (v) => { E.pista = v; pintar(); },
+    pista: (v) => { E.pista = v; pintar(); if (pantalla === 'inicio') paisaje(); },
     vueltas: (v) => { E.vueltas = +v; pintar(); }, rivales: (v) => { E.rivales = +v; pintar(); }, dificultad: (v) => { E.dificultad = v; pintar(); },
     jugadores: (v) => { E.jugadores = +v; pintar(); }, coche2: () => { const l = D.coches; E.coche2 = l[(l.findIndex((c) => c.id === E.coche2) + 1) % l.length].id; pintar(); },
     cruce: () => { E.cruce = !E.cruce; pintar(); },
     correr: () => { const o = { modo: E.probar ? 'prueba' : 'carrera', pista: E.pista, vueltas: E.vueltas, rivales: E.rivales, dificultad: E.dificultad, cruce: E.cruce }; if (E.probar) o.coche = E.probar; else if (conTeclado && E.jugadores === 2) Object.assign(o, { modo: 'duelo', coche2: E.coche2, cruce: false }); const va = (jefe) => { cerrar(); op.alCorrer?.({ ...o, jefe }); }; if (o.modo === 'prueba') va(false); else preguntarJefe({ duo: o.modo === 'duelo' }, va); },
-    garaje: (v) => { E.garaje = v; aviso = ''; pintar(); },
+    garaje: (v) => { E.garaje = v; aviso = ''; pintar(); alInicio(); },
     ver: (v) => { E.coche = v; aviso = ''; vitrina(); pintar(); },
-    tipo: (v) => { E.tipo = v; const l = D.coches.filter((x) => v === 'todos' || x.tipo === v); if (!l.some((x) => x.id === E.coche)) { E.coche = l[0].id; aviso = ''; vitrina(); } pintar(); },
+    tipo: (v) => { E.tipo = v; const l = D.coches.filter((x) => v === 'todos' || x.tipo === v); if (!l.some((x) => x.id === E.coche)) { E.coche = l[0].id; aviso = ''; vitrina(); } pintar(); alInicio(); },
     elegir: (v) => { E.coche = v; transaccion(G.elegirCoche(perfil, v)); },
     comprarCoche: (v) => { E.coche = v; transaccion(G.comprarCoche(perfil, v, D)); },
     mejorar: (v) => transaccion(G.mejorarCoche(perfil, E.coche, v, D)),
     neumatico: (v) => transaccion(G.comprarNeumatico(perfil, E.coche, v, D)),
-    hueco: (v) => { E.hueco = v; pintar(); },
+    hueco: (v) => { E.hueco = v; pintar(); alInicio(); },
     comprarArma: (v) => { const r = G.comprarArma(perfil, v, D); transaccion(r.ok ? G.equiparArma(r.perfil, E.coche, E.hueco, v, D) : r); }, // se compra y se monta
     mejorarArma: (v) => transaccion(G.mejorarArma(perfil, v, D)),
     equipar: (v) => transaccion(G.equiparArma(perfil, E.coche, E.hueco, v || null, D)),
@@ -442,6 +455,7 @@ export function crearMenu(raiz, op) {
     if (S.aviso) { pintar(); raiz.querySelector(S.nombre.trim() ? '[data-a=codigo]' : '[data-a=nombre]')?.focus(); return; }
     op.sala.ficha(S.nombre, S.coche); op.sala.entra(t, codigo);
   }
+  const alInicio = () => { const q = raiz.querySelector('.cartas'); if (q) q.scrollLeft = 0; };
   function cambia(fn) { fn(perfil.ajustes); guardar(); avisarAjustes(); pintar(); }
   function proponer(texto) {
     const copia = leerCopia(texto, D);
@@ -449,6 +463,8 @@ export function crearMenu(raiz, op) {
     aviso = copia ? '' : 'Eso no es una copia de Umbral. Tu partida no ha cambiado.';
     pintar();
   }
+  // En el garaje, arrastrar donde no hay botones gira el vehículo
+  let agarra = 0; raiz.addEventListener('pointerdown', (ev) => { if (pantalla === 'garaje' && ev.target === raiz) { agarra = ev.clientX; raiz.setPointerCapture(ev.pointerId); } }); raiz.addEventListener('pointermove', (ev) => { if (agarra) { op.alGirar?.((ev.clientX - agarra) * 0.009); agarra = ev.clientX; } }); for (const e of ['pointerup', 'pointercancel']) raiz.addEventListener(e, () => { agarra = 0; });
   raiz.addEventListener('change', async (ev) => { if (ev.target.id === 'archivo' && ev.target.files[0]) { const f = ev.target.files[0]; proponer(f.size < 1e6 ? await f.text() : ''); } });
 
   raiz.addEventListener('click', (ev) => {
@@ -536,5 +552,5 @@ export function crearMenu(raiz, op) {
     Object.assign(S, o); if (o.codigo || o.aviso) S.invita = ''; if (o.yo && S.invita && S.nombre.trim()) unirse('entra', S.invita); if (o.gente) S.jefe = o.gente[0]?.nombre;
     if (pantalla === 'salas' && S.codigo) abrir('sala'); else if (pantalla === 'sala' && !S.codigo) abrir('salas'); else if (pantalla === 'sala' || pantalla === 'salas') { pintar(); vitrina(); }
   }
-  return { abrir, cerrar, sala, get abierta() { return !!pantalla; }, get pantalla() { return pantalla; } };
+  return { abrir, cerrar, sala, plano, get abierta() { return !!pantalla; }, get pantalla() { return pantalla; }, get pista() { return E.pista; }, get tapado() { return !fondo.hidden && !!fondo.querySelector('.on'); } };
 }

@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { U, iniciarMateriales, material, cargarTexturas } from './mundo/materiales.js';
 import { crearDibujo } from './mundo/dibujo.js';
 import { crearMundo } from './mundo/mundo.js';
-import { crearEntorno, crearCielo } from './mundo/cielo.js';
 import { TEMAS } from './mundo/temas.js';
 import { crearEfectos } from './mundo/efectos.js';
 import { crearRestos } from './mundo/restos.js';
@@ -24,6 +23,7 @@ import * as GA from './nucleo/garaje.js';
 import { crearAzar, lim, mezcla, acercar, ladoMuro } from './nucleo/util.js';
 import { crearHud, tiempoTxt } from './ui/hud.js';
 import { crearMenu } from './ui/menu.js';
+import { crearEscaparate } from './mundo/escaparate.js';
 import { crearControles } from './ui/controles.js';
 import { crearSonido } from './sonido.js';
 import { STATS_JEFE, jefePara, vidaJefe, entraJefe, sitioJefe, furioso, cobrarJefe } from './nucleo/jefe.js';
@@ -51,18 +51,16 @@ carga(0.08, 'Cargando coches'); const modeloDe = (id) => coches.find((c) => c.id
 const VISTAS = { 1: ['Primera persona', 'A los mandos'], 0: ['Tercera persona', 'Detrás del coche'], 3: ['Vista aérea', 'Alta y por detrás'], 5: ['Satélite', 'Desde arriba del todo'], 2: ['De perfil', 'Desde un lado'], 4: ['Capó', 'Sobre el morro'] }, SIGUE = { 0: 3, 3: 5, 5: 2, 2: 1, 1: 4, 4: 0 };
 const controles = crearControles(aj), sonido = crearSonido(aj); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => sonido.despertar());
 
-// ───────── Estudio: el coche girando detrás de los menús ─────────
-const estudio = (() => {
-  const esc = new THREE.Scene(), p = { sol: { dir: [0.5, 0.5, 0.4], color: '#ffb27a' }, cielo: { cenit: '#241624', medio: '#4a2a34', horizonte: '#c9794a', nubes: 0, suelo: '#1a1214', sol: 0.6, disco: 1.1 }, entorno: [['#ffd9b0', 9, 0.6, 14, 24, 3], ['#ffb070', 6, 2.6, 8, 5, 22], ['#8fb4ff', 5, 4.2, 10, 16, 4], ['#fff2e0', 8, 5.4, 18, 10, 6]] };
-  const { malla } = crearCielo(p); esc.add(malla); esc.environment = crearEntorno(D.r, p); esc.environmentIntensity = 1.9;
-  const s = new THREE.DirectionalLight('#ffd2a4', 3.4); s.position.set(5, 8, 4); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.camera.left = s.shadow.camera.bottom = -5; s.shadow.camera.right = s.shadow.camera.top = 5; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.02; s.shadow.radius = 5; esc.add(s); const f = new THREE.DirectionalLight('#bcd0ff', 1.6); f.position.set(-6, 3, 6); esc.add(f);
-  const piso = new THREE.Mesh(new THREE.CircleGeometry(40, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a1d20', roughness: 0.34, metalness: 0.3 })); piso.receiveShadow = true; esc.add(piso);
-  for (let i = 0; i < 7; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.1 + (i % 3) * 0.9, 30, 0.4), new THREE.MeshStandardMaterial({ color: ['#c8824c', '#6a3b46', '#e0a45c'][i % 3], roughness: 0.6 })); b.position.set(-15 + i * 5.2, 5, -13 - (i % 2) * 3); b.rotation.z = -0.42; esc.add(b); }
-  let v = null, clave = '', ult = null, lejos = 1;
-  return { esc, sol: new THREE.Vector3(0.5, 0.5, 0.4), malla: () => v?.grupo, get lejos() { return lejos; }, poner(o) { if (o.jefe) o = { ...o.jefe, modelo: 'jefe', stats: STATS_JEFE }; ult = o; const c = o.modelo ? o : coches.find((x) => x.id === o.cocheId), k = c.modelo; if (!hay(k)) { cargarModelos([k]).then(() => ult === o && hay(k) && estudio.poner(o)); return; } if (k !== clave) { v?.soltar(); v = crearVista({ modelo: k, color: o.color, huecos: o.huecos, stats: c.stats }); lejos = c.stats.largo > 6 ? 1.35 : 0.45 + 0.55 * Math.min(1, c.stats.largo / 4.44); esc.add(v.grupo); clave = k; } else { v.pintar(o.color); v.montar(o.huecos); } } };
-})();
-const vitrinaDe = (p) => ({ cocheId: p.coche, color: GA.colorDe(p, p.coche, datos), huecos: p.coches[p.coche].huecos }); estudio.poner(vitrinaDe(perfil));
-const GRADO_E = { exposicion: 1.0, contraste: 0.3, saturacion: 1.08, vineta: 0.5, umbral: 1.4, resplandor: 0.25, sombras: '#f4eaff', luces: '#fff4e8' };
+// ───────── Lo que se ve detrás de los menús ─────────
+const escaparate = crearEscaparate(D, { baja: aj.imagen.calidad === 'baja', rotulo, armas: armas.map((a) => a.id) }), veloz = coches.reduce((a, c) => c.stats.velMax > a.stats.velMax ? c : a);
+const vitrinaDe = (p) => ({ cocheId: p.coche, color: GA.colorDe(p, p.coche, datos), huecos: p.coches[p.coche].huecos });
+// o: { cocheId, color, huecos } · { jefe } · { lista: […] } (la sala) · { trailer: 1 }. Lo que aún no ha llegado se pide, y mientras se ve lo anterior
+let pedida = null;
+function alVitrina(o) {
+  pedida = o; const uno = (q) => q.jefe ? { ...q.jefe, modelo: 'jefe', stats: STATS_JEFE } : (({ modelo, stats }) => ({ modelo, stats, color: q.color, huecos: q.huecos, nombre: q.nombre }))(coches.find((c) => c.id === q.cocheId));
+  const modo = o.trailer ? 'trailer' : o.taller ? 'taller' : 'calle', L = o.trailer ? [{ ...uno({ cocheId: veloz.id, color: veloz.colores[0], huecos: { frontal: 'ametralladora', techo: 'misil', trasero: null } }) }] : (o.lista || [o]).map(uno), faltan = L.map((q) => q.modelo).filter((m) => !hay(m));
+  if (faltan.length) { cargarModelos(faltan).then(() => pedida === o && L.every((q) => hay(q.modelo)) && escaparate.poner(L, modo)); if (!escaparate.coches.length || modo === 'taller') escaparate.poner([uno(vitrinaDe(perfil))], modo); } else escaparate.poner(L, modo);
+}
 
 // ───────── Carrera ─────────
 let C = null, estado = 'menu', pausa = false, ultimaCfg = null, menuFin = null;
@@ -454,7 +452,7 @@ function despeja() {
   const c = C.foco; if (!C.prim) for (const o of C.todos) { if (o === c) continue; const dx = cam.position.x - o.x, dz = cam.position.z - o.z, so = Math.sin(o.rumbo), co = Math.cos(o.rumbo), lg = (o.trafico ? o.largo || 1.4 : 1) * 2.4 + 1.3; if (Math.abs(dx * so + dz * co) < lg && Math.abs(dx * co - dz * so) < 1.9 && Math.abs(cam.position.y - o.y) < 3.2) o.vista.grupo.visible = false; }
 }
 
-let ritmo = crearRitmo(); const talla = () => D.tam({ ...aj.imagen, escala: aj.imagen.escala * ritmo.escala }), fxLigero = { reflejo: false, oclusion: false, causticas: false, profundidad: false };
+let ritmo = crearRitmo(); const talla = () => D.tam({ ...aj.imagen, escala: aj.imagen.escala * (estado === 'menu' ? ritmoMenu : ritmo).escala }), fxLigero = { reflejo: false, oclusion: false, causticas: false, profundidad: false };
 const plano = { p: new THREE.Vector3(), n: new THREE.Vector3(0, 1, 0) }, onda = new THREE.Vector3(), hazCol = new THREE.Color();
 function pinta(dt) {
   const { t, foco: c, luces } = C, m = C.mundos[C.iM], p = m.p, dentro = t.enTunel(c.s) ? 1 : 0; C.tunel += (dentro - C.tunel) * Math.min(1, dt * 5); U.uTiempo.value = C.T;
@@ -514,23 +512,22 @@ function ponerPausa(b) { if (b && C?.fin) return; /* ya anotada: ni pausa ni «R
   if (C.red) { C.enMenu = b; if (b) menu.abrir('pausa', { perfil, wifi: true }); else menu.cerrar(); controles.tactil(!b); return; } // los demás siguen corriendo
   pausa = b; sonido.silencio(b); if (b) { controles.tactil(false); menu.abrir('pausa', { perfil, duo: C.vs.length > 1 }); } else { menu.cerrar(); controles.tactil(C.vs.length < 2); ultimo = performance.now(); } }
 
-let nMenu = 0, giroE = 0.6, lejE = 0, cercaE = 1;
+let nMenu = 0, ritmoMenu = crearRitmo(), destello = 0;
 $('lienzo').addEventListener('webglcontextlost', () => { pausa = true; sonido.silencio(true); }); // el aviso lo pone index.html
-function vitrina(dt, T) {
-  giroE += dt * 0.28; lejE += ((['garaje', 'jefe'].includes(menu.pantalla) ? 1 : 0) - lejE) * Math.min(1, dt * 6); // en el garaje el coche se aparta del panel
-  const g = estudio.malla(); if (g) g.rotation.y = giroE; const vert = innerHeight > innerWidth; U.uTiempo.value = T; U.nPar.value.set(0.0001, 0, 0.01, 0.1); U.uCauFuerza.value = 0; U.uNieve.value = 0; U.uLavaL.value.y = 0; U.uLluvia.value.set(0, 0, 0, 0); U.uPerlas.value = 0; D.post.uf.gotas.value.x = 0; U.uSolDir.value.set(0.5, 0.5, 0.4).normalize(); U.uSolCol.value.set('#ffc79a'); U.uCielo.value.set('#7a4a44');
-  cam.near = 0.3; cam.fov = 34; cam.aspect = innerWidth / innerHeight; cercaE += (estudio.lejos - cercaE) * Math.min(1, dt * 6); cam.position.set(0, 2.0 * cercaE, vert ? 13 * (0.5 + 0.5 * cercaE) : (8.6 + lejE * 2.6) * cercaE); cam.lookAt(0, vert ? -1.6 + (1 - cercaE) * 2.5 : 0.75, 0); if (!vert) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * (0.235 + lejE * 0.07), 0, innerWidth, innerHeight); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); D.post.uf.onda.value.set(0, 0, 0); D.post.uf.dest.value.set(0, 0, 0, 0);
-  D.cuadro({ foco: [cam.position.z * 0.62, cam.position.z * 1.15 + 1.5, 5, 0.018], esc: estudio.esc, cam, fx: aj.efectos, grado: GRADO_E, solDir: estudio.sol, rayos: 0, desenfoque: 0, tiempo: T, espejo: null, ocultarEspejo: [], retro: null }); cam.clearViewOffset();
+function vitrina(dt) {
+  const lig = ritmoMenu.ligero;
+  escaparate.paso(dt, cam, { aparta: ['garaje', 'jefe'].includes(menu.pantalla) ? 1 : 0, aj: aj.imagen, fx: lig ? { ...aj.efectos, ...fxLigero } : aj.efectos, suave: aj.imagen.suavizar, rayos: aj.efectos.tormenta, foto: `fotos/${menu.pista}.jpg`, trueno: (d) => sonido.efecto(d < 600 ? 'trueno' : 'truenoLejos', 0.4), corte: (g) => menu.plano(g.cartel, !g.i && g.vuelta > 0) });
+  const b = aj.imagen.suavizar ? 0 : Math.round(escaparate.brillo * 20) / 20; if (b !== destello) document.body.style.setProperty('--rayo', destello = b); // el rótulo se enciende con el rayo
 }
 
-const menu = crearMenu($('menu'), { datos, perfil,
+const menu = crearMenu($('menu'), { datos, perfil, estrella: { nombre: veloz.nombre, kmh: Math.round(veloz.stats.velMax * 3.6) },
   // Instalar: solo en una web segura, fuera de un marco y si no está ya instalada. false: el navegador no lo ofrece y el menú explica los pasos
   instalable: () => isSecureContext && window.top === window && /^https?:$/.test(location.protocol) && location.hostname !== 'umbral.invalid' && !navigator.standalone && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches,
   async instalar() { const p = window.instalacion; if (!p) return false; window.instalacion = null; p.prompt(); await p.userChoice; return true; },
   alGuardar(p) { perfil = p; Object.assign(aj, p.ajustes); if (!QA) guardado.poner({ ...p, ajustes: aj }); }, alCorrer: (c) => correr(c).catch(fallo),
   alAjustes(n) { for (const k in n) Object.assign(aj[k], n[k]); perfil.ajustes = aj; C?.restos.ver(aj.efectos.destrozos); if (C && C.vs.length < 2 && C.vista !== aj.imagen.vista) { C.vista = aj.imagen.vista; C.camIni = false; } sonido.ajustar(aj); controles.acomodar(); ritmo = crearRitmo(); talla(); if (!QA) guardado.poner(perfil); },
   alColocar: (al) => controles.editar(al),
-  alVitrina: (o) => estudio.poner(o), alReanudar: () => ponerPausa(false), alReiniciar: (cambia) => { sonido.silencio(false); correr({ ...ultimaCfg, ...cambia, directo: true }).catch(fallo); }, alSalir: () => { sonido.silencio(false); const juntos = !!C?.red; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; pausa = false; menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); },
+  alVitrina, alTrailer: () => escaparate.corta(), alGirar: (d) => escaparate.empuja(d), alReanudar: () => ponerPausa(false), alReiniciar: (cambia) => { sonido.silencio(false); correr({ ...ultimaCfg, ...cambia, directo: true }).catch(fallo); }, alSalir: () => { sonido.silencio(false); const juntos = !!C?.red; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; pausa = false; menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); },
   sala: red && { invita, invitacion, abre: () => red.abre(), cierra: () => red.cierra(), deja: () => red.deja(), ficha: (nombre, coche) => { red.ficha = { nombre, coche }; }, presenta: () => red.manda({ t: 'soy', ...red.ficha }), entra: (t, c) => red.entra(t, c), empieza: (cfg) => red.manda({ t: 'correr', cfg: { ...cfg, semilla: Math.floor(Math.random() * 1e6) } }) } });
 function fallo(e) { console.error(e); const juntos = ultimaCfg?.modo === 'wifi'; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; carga(1, ''); menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); }
 
@@ -540,14 +537,15 @@ addEventListener('pointerdown', () => { if (estado === 'carrera' && C?.fin?.f &&
 document.addEventListener('visibilitychange', () => {
   if (C?.red) { const m = { v: document.hidden, de: red.yo }; m.v ? C.red.dormidos.add(m.de) : C.red.dormidos.delete(m.de); repartir(); red.manda({ t: 'duerme', v: m.v }); return; }
   if (document.hidden && estado === 'carrera' && !pausa && !C.fin && !QA) ponerPausa(true); });
-let ultimo = performance.now(), Tm = 0;
+let ultimo = performance.now(), eraE = estado;
 function bucle(ahora) {
-  requestAnimationFrame(bucle); const dt = Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora; Tm += dt; if (api.congelado) return; const t0 = performance.now();
-  if (estado === 'carrera') { if (!pausa) { carrera(dt); if (C && ritmo.paso(dt)) talla(); } else pintaTodo(0); } else if (estado === 'menu' && (nMenu++ < 30 || !['inicio', 'pistas', 'crono'].includes(menu.pantalla))) vitrina(dt, Tm); /* tras la foto del mapa no se ve: se ahorra */ api.ms.push(performance.now() - t0, dt * 1000); if (api.ms.length > 1200) api.ms.splice(0, 600);
+  requestAnimationFrame(bucle); const dt = Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora; if (api.congelado) return; if (eraE !== estado) { eraE = estado; if (ritmoMenu.escala !== ritmo.escala) talla(); } const t0 = performance.now();
+  if (estado === 'carrera') { if (!pausa) { carrera(dt); if (C && ritmo.paso(dt)) talla(); } else pintaTodo(0); } else if (estado === 'menu' && (nMenu++ < 30 || !menu.tapado)) { vitrina(dt); if (ritmoMenu.paso(dt)) talla(); } /* tras la foto del mapa no se ve: se ahorra */ api.ms.push(performance.now() - t0, dt * 1000); if (api.ms.length > 1200) api.ms.splice(0, 600);
 }
-const api = { estudio, red, get perfil() { return perfil; }, ponPerfil(p) { perfil = p; }, datos, copa: { empezarCopa, carreraDeCopa }, get C() { return C; }, get ritmo() { return ritmo; }, get estado() { return estado; }, D, get cam() { return cam; }, aj, menu, correr, ms: [], congelado: false, avanza(dt) { carrera(dt); }, pinta: () => pintaTodo(0), U, THREE }; if (QA) window.__umbral = api;
+const api = { escaparate, vitrina, hay, red, get perfil() { return perfil; }, ponPerfil(p) { perfil = p; }, datos, copa: { empezarCopa, carreraDeCopa }, get C() { return C; }, get ritmo() { return ritmo; }, get estado() { return estado; }, D, get cam() { return cam; }, aj, menu, correr, ms: [], congelado: false, avanza(dt) { carrera(dt); }, pinta: () => pintaTodo(0), U, THREE }; if (QA) window.__umbral = api;
 carga(1, '');
 if (Q.get('pista')) { await correr({ pista: Q.get('pista'), vueltas: +(Q.get('vueltas') || 2), rivales: +(Q.get('rivales') || 5), dificultad: Q.get('dif') || 'normal', cruce: Q.get('cruce') !== '0', jefe: Q.has('jefe') }).catch(fallo); if (C && Q.has('auto')) C.auto = true; } else { menu.abrir(Q.has('wifi') || invita ? 'salas' : 'inicio', { perfil }); }
 requestAnimationFrame(bucle);
+if (estado === 'menu') await escaparate.prepara(cam);
 // Los demás vehículos llegan de uno en uno y solo con el menú abierto: prepararlos en plena carrera daría tirones
 for (const c of coches) { while (estado !== 'menu') await new Promise((r) => setTimeout(r, 500)); await cargarModelos([c.modelo]); }

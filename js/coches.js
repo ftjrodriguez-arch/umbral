@@ -183,3 +183,4 @@ export function crearAparcados(L, detalle = true) { // sin detalle: un solo mode
 }
 
 export function crearProyectil(n) { const a = modelos.armas?.getObjectByName(n); return a ? vestir(a.clone(true), { acento: emis('#ff7a2c', 4) }) : null; }
+export function crearArma(id) { const a = modelos.armas?.getObjectByName('arma_' + id); return a ? vestir(a.clone(true), { acento: emis('#55f2ff', 2.2) }) : null; } // suelta, para la pared del garaje

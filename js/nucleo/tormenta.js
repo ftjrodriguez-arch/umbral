@@ -3,7 +3,7 @@ import { acercar } from './util.js';
 
 const SONIDO = 343; // m/s: el trueno llega después que la luz
 // Como mucho dos destellos seguidos: por debajo del límite de tres por segundo recomendado para la epilepsia fotosensible
-const fulgor = (t, suave) => suave ? 0.3 * Math.min(1, t / 0.25) * Math.exp(-Math.max(0, t - 0.25) * 3) : Math.exp(-t * 15) + (t > 0.17 ? 0.75 * Math.exp(-(t - 0.17) * 8) : 0);
+export const fulgor = (t, suave) => suave ? 0.3 * Math.min(1, t / 0.25) * Math.exp(-Math.max(0, t - 0.25) * 3) : Math.exp(-t * 15) + (t > 0.17 ? 0.75 * Math.exp(-(t - 0.17) * 8) : 0);
 
 // def (datos/temas.json): { min, max: lluvia 0..1 · seco, dura: [s, s] · rayos: s entre rayos · moja: cuánto cambia el agarre (0..1) }
 export function crearTormenta(def, azar) {

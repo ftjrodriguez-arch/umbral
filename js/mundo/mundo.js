@@ -11,7 +11,7 @@ const MENUDO = new Set(['hierba', 'helecho', 'mata', 'balcon', 'chimenea', 'bali
 const ARBOL = new Set(['cipres', 'redonda', 'sombrilla', 'abeto']); // el tronco, de lejos, lo tapa la copa
 const CELDA = 260, /* p.celda: mayor donde las piezas son simples cajas */ capa = (n, esc, fuerza) => ({ uCapa: { value: new THREE.Vector3(CAPA[n], esc, fuerza) } });
 const col = (c) => new THREE.Color(c);
-const emisivo = (c, f) => { const m = new THREE.MeshBasicMaterial({ color: col(c).multiplyScalar(f), toneMapped: false }); return conNiebla(m); };
+export const emisivo = (c, f) => { const m = new THREE.MeshBasicMaterial({ color: col(c).multiplyScalar(f), toneMapped: false }); return conNiebla(m); };
 // Los materiales sin luz también se funden con la niebla del mundo
 function conNiebla(m) {
   m.onBeforeCompile = (sh) => {
