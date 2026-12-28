@@ -2,9 +2,29 @@
 import { lim, acercar, mezcla } from './util.js';
 
 export const DT = 1 / 120;
-// Volante del jugador: a fondo en una décima; volver al centro o cambiar de lado, aún más rápido
-export const volante = (antes, quiere, dt) => acercar(antes, quiere, dt * (Math.abs(quiere) < Math.abs(antes) || quiere * antes < 0 ? 22 : 13));
-const BATALLA = 2.6, AGARRE_LAT = 24; // m/s² laterales con agarre 1
+// Volante del jugador: a fondo en una décima; volver al centro o cambiar de lado, aún más rápido. A mucha velocidad entra más suave: un toque corrige, no da un volantazo
+export const volante = (antes, quiere, dt, v = 0) => acercar(antes, quiere, dt * (Math.abs(quiere) < Math.abs(antes) || quiere * antes < 0 ? 22 : 13 - 7 * lim((v - 25) / 40, 0, 1)));
+const BATALLA = 2.6, AGARRE_LAT = 24, AIRE_LAT = 14, AYUDA_CURVA = 0.4; // m/s² laterales con agarre 1 y durante un salto
+// Cuanto más corre, más lo aprieta el aire contra el suelo: a partir de 70 km/h las curvas se agarran mejor
+export const apoyo = (v) => 1 + 0.4 * lim((v - 20) / 45, 0, 1);
+
+// Ayuda al giro. Con las manos quietas sigue la vía; si giras hacia la curva, suma; si giras al otro lado, mandas tú.
+// Si llega más rápido de lo que la curva aguanta, suelta gas y, si hace falta, toca el freno (c.alivio, 0..1).
+export function guiar(c, t, clima, g, dt, ayuda = true) {
+  const e = c.entrada, v = Math.max(0, c.vel); c.alivio = 0;
+  if (ayuda && !c.contramano) {
+    const q = t.punto(c.s + 12 + v * 0.35, lim(c.d * 0.92, 2.6 - t.medio, t.medio - 2.6)); let a = Math.atan2(q.x - c.x, q.z - c.z) - c.rumbo; a = Math.atan2(Math.sin(a), Math.cos(a));
+    // A mucha velocidad, un volantazo no cruza el coche: el giro afloja cuando el morro ya apunta de sobra hacia ese lado (con el freno de mano, no: ahí se quiere derrapar)
+    if (v > 20 && !e.mano) { const p = t.punto(c.s + v * 0.35, 0); let h = c.rumbo - p.rumbo; h = -Math.atan2(Math.sin(h), Math.cos(h)) * Math.sign(g); const f = lim((v - 20) / 30, 0, 1); g *= 1 - f * lim((h - 0.06) / 0.14, 0, 1); }
+    if (Math.abs(a) < 1.2) { const b = lim(-a * 2.2 + t.curvatura(c.s + v * 0.12) * v * v / (AGARRE_LAT * agarreEn(c, clima) * apoyo(v) * c.stats.manejo) * AYUDA_CURVA, -0.95, 0.95); g = lim(g + b * (b * g > 0 ? 1 : Math.max(0, 1 - Math.abs(g) * 2) ** 2), -1, 1); }
+    if (v > 20 && !e.mano && !c.enAire) {
+      const ag = agarreEn(c, clima), cede = c.stats.freno * lim(ag, 0.35, 1.2) * 0.6; let sobra = 0;
+      for (let m = 0; m < v * 1.1; m += 6) { const k = Math.abs(t.curvatura(c.s + m)); if (k > 1e-3) sobra = Math.max(sobra, v - Math.sqrt(AGARRE_LAT * ag * apoyo(v) * 0.95 / k + 2 * cede * m)); }
+      c.alivio = lim(sobra / 5, 0, 1); e.acel *= 1 - c.alivio; e.freno = Math.max(e.freno, c.alivio * 0.7);
+    }
+  }
+  e.giro = volante(e.giro, g, dt, v);
+}
 
 export function crearCoche(o) {
   return Object.assign({
@@ -57,7 +77,7 @@ export function pasoCoche(c, t, clima, dt, tiempo) {
     vf -= t.enS(t.pend, c.s) * (fx * t.enS(t.tx, c.s) + fz * t.enS(t.tz, c.s)) * 7 * dt;
 
     // Giro: a baja velocidad manda la dirección; a alta, el agarre
-    const latMax = AGARRE_LAT * ag * (e.mano ? 1.55 : 1), av = Math.abs(vf), avG = c.enMuro && (acel || freno) ? Math.max(av, 5) : av; // contra el muro gira aunque esté parado
+    const av = Math.abs(vf), lat = AGARRE_LAT * ag * apoyo(av), latMax = lat * (e.mano ? 1.55 : 1), avG = c.enMuro && (acel || freno) ? Math.max(av, 5) : av; // contra el muro gira aunque esté parado
     const wDir = avG / (BATALLA / Math.tan(0.52)), wAg = latMax / Math.max(av, 1);
     const w = -giro * Math.min(wDir, wAg) * st.manejo * Math.sign(vf || 1); // + rumbo = izquierda
     c.velGiro += (w - c.velGiro) * Math.min(1, dt * (12 + 12 * ag));
@@ -66,15 +86,15 @@ export function pasoCoche(c, t, clima, dt, tiempo) {
     // La velocidad no gira con el morro: el neumático la va enderezando. Eso es el derrape.
     vf = c.vx * fx + c.vz * fz + (vf - (c.vx * Math.sin(c.rumbo - c.velGiro * dt) + c.vz * Math.cos(c.rumbo - c.velGiro * dt)));
     vl = -c.vx * fz + c.vz * fx;
-    const sujeta = AGARRE_LAT * ag * (e.mano ? 0.42 : 1.05) * dt;
+    const sujeta = lat * (e.mano ? 0.42 : 1.05) * dt;
     const antes = Math.abs(vl); vl = acercar(vl, 0, sujeta); vf += (antes - Math.abs(vl)) * 0.35 * Math.sign(vf || 1);
     vl += vientoEn(c.s, tiempo, clima) * dt;
     c.derrape = lim((Math.abs(vl) - 1.6) / 9, 0, 1) * lim(av / 12, 0, 1);
     if (c.derrape > 0.25) c.nitro = Math.min(st.nitroMax, c.nitro + dt * 0.32 * c.derrape);
     c.nitro = Math.min(st.nitroMax, c.nitro + dt * 0.035);
   } else {
-    c.velGiro *= 1 - 1.5 * dt; c.rumbo += (c.velGiro - giro * 0.35) * dt; c.derrape = 0; c.usaNitro = false;
-    fx = Math.sin(c.rumbo); fz = Math.cos(c.rumbo); vf = c.vx * fx + c.vz * fz; vl = -c.vx * fz + c.vz * fx;
+    c.velGiro *= 1 - 1.5 * dt; c.rumbo += (c.velGiro - giro * 0.5) * dt; c.derrape = 0; c.usaNitro = false;
+    fx = Math.sin(c.rumbo); fz = Math.cos(c.rumbo); vf = c.vx * fx + c.vz * fz; vl = acercar(-c.vx * fz + c.vz * fx, 0, AIRE_LAT * dt); // en el aire también se corrige, a medias: hay saltos que caen en curva
   }
   c.vx = fx * vf - fz * vl; c.vz = fz * vf + fx * vl;
   c.x += c.vx * dt; c.z += c.vz * dt;

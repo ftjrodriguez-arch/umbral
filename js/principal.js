@@ -9,7 +9,7 @@ import { crearEfectos } from './mundo/efectos.js';
 import { crearRestos } from './mundo/restos.js';
 import { cargarModelos, hay, crearVista, crearCabina, crearAparcados, modeloTrafico } from './coches.js';
 import { crearTrazado } from './nucleo/trazado.js';
-import { crearCoche, colocar, pasoCoche, chocar, vientoEn, DT, volante } from './nucleo/fisica.js';
+import { crearCoche, colocar, pasoCoche, chocar, vientoEn, DT, guiar } from './nucleo/fisica.js';
 import { crearFestejo, pasoFestejo, DURA, CORTE } from './nucleo/festejo.js';
 import { DIFICULTAD, crearPiloto, pensar, pasoTrafico } from './nucleo/piloto.js';
 import { crearPeligros } from './nucleo/peligros.js';
@@ -159,9 +159,8 @@ function paso(dt) { // un paso fijo de física y reglas
   for (const c of lista) {
     if (c.ajeno) { if (performance.now() - c.oido > 900) Object.assign(c.entrada, { acel: 0, freno: 1, nitro: false }); // sin noticias suyas: que frene
     } else if (c.mando && !C.fin && !c.llego && !C.auto) {
-      const k = c.mando === C.v ? C.ent : c.mando.ent, en = c.entrada; en.acel = k.acel; en.freno = k.freno; en.mano = k.mano; en.nitro = k.nitro; let g = k.giro;
-      if (aj.controles.ayudaGiro) { const q = t.punto(c.s + 12 + c.vel * 0.35, c.d * 0.92); let a = Math.atan2(q.x - c.x, q.z - c.z) - c.rumbo; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) < 1.2) g = lim(g + lim(-a * 2.2, -0.65, 0.65) * Math.max(0, 1 - Math.abs(g) * 2) ** 2, -1, 1); } // con las manos quietas sigue la curva; en cuanto giras, mandas tú
-      en.giro = volante(en.giro, g, dt);
+      const k = c.mando === C.v ? C.ent : c.mando.ent, en = c.entrada; en.acel = k.acel; en.freno = k.freno; en.mano = k.mano; en.nitro = k.nitro;
+      guiar(c, t, clima, k.giro, dt, aj.controles.ayudaGiro);
       if (corre) for (const h of GA.HUECOS) if (k[h]) combateDispara(c, h);
     } else { c.piloto ||= crearPiloto('normal', C.az, 0); const u = pensar(c, c.piloto, t, clima, todos, c.mando ? null : lider, dt); if (u && corre && C.T > 5) combateDispara(c, u); if (c.piloto.atasco > 2.5) { colocar2(c); c.piloto.atasco = 0; } }
     if (!corre) { c.entrada.acel = 0; c.entrada.freno = 1; c.entrada.nitro = false; if (Math.abs(c.vel) < 0.5) { c.vx = c.vz = 0; } }
@@ -433,7 +432,9 @@ function camara(dt, a) {
     }
     else {
       v2.set(x - Math.sin(C.camA) * C.camD, 0, z - Math.cos(C.camA) * C.camD); const n = t.cercano(v2.x, v2.z, c.s), dm = t.borde - 0.5; if (Math.abs(n.d) > dm) { t.punto(n.s, Math.sign(n.d) * dm, P2); v2.x = P2.x; v2.z = P2.z; }
-      v2.y = Math.max(C.camY + alto, t.altura(n.s, lim(n.d, -dm, dm)) + 0.7); v3.set(x + Math.sin(C.camA) * 5, C.camY + 1.0, z + Math.cos(C.camA) * 5);
+      let cu = 0; if (!atras && !C.fin && ve > 15) { t.punto(c.s + 8 + ve * 0.6, c.d * 0.6, P2); cu = Math.atan2(P2.x - x, P2.z - z) - r; cu = lim(Math.atan2(Math.sin(cu), Math.cos(cu)) * 0.5, -0.17, 0.17) * Math.min(1, k * 1.4); } // la vista se adelanta hacia la curva que viene
+      C.camC = mezcla(C.camC || 0, cu, Math.min(1, dt * 3)); const am = C.camA + C.camC;
+      v2.y = Math.max(C.camY + alto, t.altura(n.s, lim(n.d, -dm, dm)) + 0.7); v3.set(x + Math.sin(am) * 5, C.camY + 1.0, z + Math.cos(am) * 5);
     }
     cam.position.copy(v2); cam.position.x += sh(1); cam.position.y += sh(1.3); cam.up.set(0, 1, 0); cam.lookAt(v3); if (pat > 0.01 && !aerea) { cam.position.addScaledVector(v1.set(Math.sin(r), 0, Math.cos(r)), -pat * 0.16); cam.rotateX(pat * 0.011); cam.rotateZ((C.patLado || 0) * pat * 0.02); } if (!sagital && !aerea) cam.rotateZ(lim(c.velGiro * k * 0.035, -0.05, 0.05)); cam.fov = mezcla(cam.fov, sagital ? fov - 4 + k * 5 : fov - (alta ? 2 : 13) + k * k * 15 + (c.usaNitro ? 7 : 0), Math.min(1, dt * 4));
   }
