@@ -1,0 +1,12 @@
+# Servidor de salas de Umbral: presenta a los teléfonos entre sí
+services:
+  - type: web
+    name: umbral-salas
+    runtime: python
+    plan: free
+    buildCommand: "true"
+    startCommand: python servidor.py
+    healthCheckPath: /index.html
+    envVars:
+      - key: ORIGENES
+        value: "https://ftjrodriguez-arch.github.io"

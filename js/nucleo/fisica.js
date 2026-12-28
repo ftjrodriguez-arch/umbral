@@ -1,0 +1,142 @@
+// fisica.js — Conducción arcade a paso fijo. Sin three.js. Todo en metros, segundos y radianes.
+import { lim, acercar, mezcla } from './util.js';
+
+export const DT = 1 / 120;
+// Volante del jugador: a fondo en una décima; volver al centro o cambiar de lado, aún más rápido
+export const volante = (antes, quiere, dt) => acercar(antes, quiere, dt * (Math.abs(quiere) < Math.abs(antes) || quiere * antes < 0 ? 22 : 13));
+const BATALLA = 2.6, AGARRE_LAT = 24; // m/s² laterales con agarre 1
+
+export function crearCoche(o) {
+  return Object.assign({
+    x: 0, y: 0, z: 0, rumbo: 0, vx: 0, vy: 0, vz: 0, s: 0, d: 0, vuelta: 0, avance: 0, vel: 0, enAire: false, tAire: 0, derrape: 0, choque: 0, roce: 0,
+    velGiro: 0, cabeceo: 0, alabeo: 0, parche: 0, contramano: false,
+    entrada: { acel: 0, freno: 0, giro: 0, mano: false, nitro: false },
+    nitro: o.stats ? o.stats.nitroMax : 0, vida: o.stats ? o.stats.vidaMax : 1, aturdido: 0, resbala: 0, escudo: 0, destruido: 0,
+    huecos: { frontal: null, techo: null, trasero: null },
+  }, o);
+}
+
+export function colocar(c, t, s, d) {
+  const p = t.punto(s, d);
+  c.x = p.x; c.y = p.y; c.z = p.z; c.rumbo = p.rumbo; c.s = t.vuelta(s); c.d = d;
+  c.vx = c.vy = c.vz = c.velGiro = 0; c.enAire = false; c.tAire = 0;
+}
+
+// clima: { superficie, parche (agarre que queda dentro de un parche), gravedad, viento (m/s²), agua (0..1, suelo mojado por la tormenta) }
+export function agarreEn(c, clima) {
+  const S = c.stats.superficie, seco = S?.[clima.superficie] ?? 1, w = clima.agua || 0, sup = mezcla(seco, Math.min(seco, S?.mojado ?? 1), w), f = c.stats.flota ? 0.3 : 1; // el que flota apenas nota el suelo
+  return c.stats.agarre * mezcla(1, sup, f) * mezcla(1, mezcla(clima.parche, Math.min(clima.parche, 0.55), w), c.parche * f) * (c.resbala > 0 ? 0.28 : 1);
+}
+
+export function vientoEn(s, tiempo, clima) {
+  if (!clima.viento) return 0;
+  return clima.viento * (0.35 + 0.65 * Math.sin(tiempo * 0.7 + s * 0.004)) * Math.sin(tiempo * 0.23 + 1.3);
+}
+
+export function pasoCoche(c, t, clima, dt, tiempo) {
+  const st = c.stats, e = c.entrada;
+  c.choque = 0; c.roce = 0;
+  const parado = c.aturdido > 0 || c.destruido > 0;
+  const acel = parado ? 0 : e.acel, freno = parado ? 0.15 : e.freno, giro = parado ? 0 : e.giro;
+
+  c.parche = c.enAire ? 0 : t.parche(c.s, c.d);
+  const ag = agarreEn(c, clima);
+  let fx = Math.sin(c.rumbo), fz = Math.cos(c.rumbo);
+  let vf = c.vx * fx + c.vz * fz, vl = -c.vx * fz + c.vz * fx; // vl > 0: se va a la derecha
+
+  if (!c.enAire) {
+    const tope = st.velMax * (e.nitro && c.nitro > 0 && !parado ? 1.2 : 1);
+    if (e.nitro && c.nitro > 0 && acel > 0 && !parado) { c.nitro = Math.max(0, c.nitro - dt); if (vf < tope) vf += st.nitroEmpuje * dt; c.usaNitro = true; } else c.usaNitro = false;
+    // El motor empuja menos al acercarse al tope y según el agarre de la superficie
+    const traccion = lim(0.45 + 0.55 * ag, 0.4, 1.15);
+    if (acel > 0) { const u = lim(vf / tope, 0, 1); if (vf < tope) vf += st.acel * acel * traccion * (1 - u * u) * dt; }
+    vf -= (0.35 + 0.00016 * vf * vf) * Math.sign(vf) * dt * (acel > 0 ? 0.4 : 3.2);
+    if (vf > tope) vf = Math.max(tope, vf - 9 * dt);
+    if (freno > 0) vf = vf > 0.5 ? Math.max(0, vf - st.freno * freno * lim(ag, 0.35, 1.2) * dt) : Math.max(-9, vf - 6 * freno * dt);
+    if (e.mano && !parado) vf = acercar(vf, 0, 7 * dt);
+    vf -= t.enS(t.pend, c.s) * (fx * t.enS(t.tx, c.s) + fz * t.enS(t.tz, c.s)) * 7 * dt;
+
+    // Giro: a baja velocidad manda la dirección; a alta, el agarre
+    const latMax = AGARRE_LAT * ag * (e.mano ? 1.55 : 1), av = Math.abs(vf), avG = c.enMuro && (acel || freno) ? Math.max(av, 5) : av; // contra el muro gira aunque esté parado
+    const wDir = avG / (BATALLA / Math.tan(0.52)), wAg = latMax / Math.max(av, 1);
+    const w = -giro * Math.min(wDir, wAg) * st.manejo * Math.sign(vf || 1); // + rumbo = izquierda
+    c.velGiro += (w - c.velGiro) * Math.min(1, dt * (12 + 12 * ag));
+    c.rumbo += c.velGiro * dt;
+    fx = Math.sin(c.rumbo); fz = Math.cos(c.rumbo);
+    // La velocidad no gira con el morro: el neumático la va enderezando. Eso es el derrape.
+    vf = c.vx * fx + c.vz * fz + (vf - (c.vx * Math.sin(c.rumbo - c.velGiro * dt) + c.vz * Math.cos(c.rumbo - c.velGiro * dt)));
+    vl = -c.vx * fz + c.vz * fx;
+    const sujeta = AGARRE_LAT * ag * (e.mano ? 0.42 : 1.05) * dt;
+    const antes = Math.abs(vl); vl = acercar(vl, 0, sujeta); vf += (antes - Math.abs(vl)) * 0.35 * Math.sign(vf || 1);
+    vl += vientoEn(c.s, tiempo, clima) * dt;
+    c.derrape = lim((Math.abs(vl) - 1.6) / 9, 0, 1) * lim(av / 12, 0, 1);
+    if (c.derrape > 0.25) c.nitro = Math.min(st.nitroMax, c.nitro + dt * 0.32 * c.derrape);
+    c.nitro = Math.min(st.nitroMax, c.nitro + dt * 0.035);
+  } else {
+    c.velGiro *= 1 - 1.5 * dt; c.rumbo += (c.velGiro - giro * 0.35) * dt; c.derrape = 0; c.usaNitro = false;
+    fx = Math.sin(c.rumbo); fz = Math.cos(c.rumbo); vf = c.vx * fx + c.vz * fz; vl = -c.vx * fz + c.vz * fx;
+  }
+  c.vx = fx * vf - fz * vl; c.vz = fz * vf + fx * vl;
+  c.x += c.vx * dt; c.z += c.vz * dt;
+
+  // Situación en la pista y muros
+  const antesS = c.s, q = t.cercano(c.x, c.z, c.s);
+  // Lo que ocupa hacia el muro depende de cómo esté girado: de morro, su largo; de lado, su ancho
+  const ru = c.rumbo - Math.atan2(t.enS(t.tx, q.s), t.enS(t.tz, q.s)), lado = t.borde - (Math.abs(Math.cos(ru)) * (st.ancho || 2) + Math.abs(Math.sin(ru)) * (st.largo || 4.4)) / 2;
+  c.enMuro = Math.abs(q.d) > lado - 0.05;
+  if (Math.abs(q.d) > lado) {
+    const sg = Math.sign(q.d), p = t.punto(q.s, sg * lado), rx = -p.tz * sg, rz = p.tx * sg, vn = c.vx * rx + c.vz * rz;
+    c.x = p.x; c.z = p.z; q.d = sg * lado;
+    if (vn > 0) {
+      c.vx -= rx * vn * 1.25; c.vz -= rz * vn * 1.25;
+      const roz = Math.max(0.93, 1 - vn * 0.012); if (vn > 1.5) { c.vx *= roz; c.vz *= roz; }
+      c.vx *= 1 - 0.35 * dt; c.vz *= 1 - 0.35 * dt;
+      c.choque = vn; c.roce = Math.min(1, Math.abs(c.vel) / 30);
+      // El muro endereza el morro para no quedarse clavado
+      let g = p.rumbo - c.rumbo; g = Math.atan2(Math.sin(g), Math.cos(g)); if (Math.abs(g) > 1.9) g -= Math.sign(g) * Math.PI; // casi de espaldas: hacia el otro lado
+      if (c.velGiro * g < 0) c.velGiro = 0; // girar contra el muro no lo clava: resbala a lo largo
+      c.rumbo += g * Math.min(1, (2.5 + vn * 0.25) * dt * 4);
+    }
+  }
+  c.s = q.s; c.d = q.d;
+  if (antesS > t.largo * 0.75 && c.s < t.largo * 0.25) c.vuelta++; else if (antesS < t.largo * 0.25 && c.s > t.largo * 0.75) c.vuelta--;
+  c.avance = c.vuelta * t.largo + c.s;
+
+  // Suelo, saltos y caída
+  const suelo = t.altura(c.s, c.d), g = 17 * clima.gravedad;
+  if (c.enAire) {
+    c.vy -= g * dt; c.y += c.vy * dt; c.tAire += dt;
+    if (c.y <= suelo) { c.caida = -c.vy; c.y = suelo; c.enAire = false; c.vy = 0; c.saltoS = c.tAire; c.tAire = 0; }
+  } else {
+    const sube = (suelo - c.y) / dt;
+    if (sube < c.vy - g * dt - 1.2 && Math.abs(vf) > 9) { c.enAire = true; c.tAire = 0; c.y += c.vy * dt; }
+    else { c.vy = lim(sube, -40, 14); c.y = suelo; }
+  }
+  c.vel = c.vx * fx + c.vz * fz;
+  const rel = Math.cos(c.rumbo - Math.atan2(t.enS(t.tx, c.s), t.enS(t.tz, c.s)));
+  c.contramano = rel < -0.3 && c.vel > 3;
+}
+
+// Choque entre dos coches como rectángulos con su largo y ancho reales (ejes separadores); devuelve la fuerza del golpe.
+// Se separan por el lado en que menos se pisan: un roce de esquina resbala de costado en vez de frenar en seco.
+const MEDIDA = { largo: 4.4, ancho: 2, alto: 1.3 }, SEPARA = 0.3; // metros que se corrigen como mucho en un paso
+export function chocar(a, b) {
+  const A = a.medidas || (a.stats.largo ? a.stats : MEDIDA), B = b.medidas || (b.stats.largo ? b.stats : MEDIDA), dy = a.y - b.y;
+  if (dy > B.alto * 0.85 || -dy > A.alto * 0.85) return 0;
+  const sa = Math.sin(a.rumbo), ca = Math.cos(a.rumbo), sb = Math.sin(b.rumbo), cb = Math.cos(b.rumbo), dx = b.x - a.x, dz = b.z - a.z;
+  const pa = Math.abs(sa * sb + ca * cb), cr = Math.abs(sa * cb - ca * sb), la = A.largo / 2, wa = A.ancho / 2, lb = B.largo / 2, wb = B.ancho / 2;
+  let h = Infinity, nx = 0, nz = 0;
+  for (let i = 0; i < 4; i++) { // morro y costado de cada uno
+    const ux = i === 0 ? sa : i === 1 ? ca : i === 2 ? sb : cb, uz = i === 0 ? ca : i === 1 ? -sa : i === 2 ? cb : -sb;
+    const mide = i === 0 ? la + lb * pa + wb * cr : i === 1 ? wa + lb * cr + wb * pa : i === 2 ? lb + la * pa + wa * cr : wb + la * cr + wa * pa;
+    const p = dx * ux + dz * uz, pisa = mide - Math.abs(p);
+    if (pisa <= 0) return 0;
+    if (pisa < h) { h = pisa; const sg = p < 0 ? -1 : 1; nx = ux * sg; nz = uz * sg; }
+  }
+  h = Math.min(h, SEPARA);
+  const ma = a.stats.masa, mb = b.stats.masa, k = mb / (ma + mb);
+  a.x -= nx * h * k; a.z -= nz * h * k; b.x += nx * h * (1 - k); b.z += nz * h * (1 - k);
+  const v = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (v <= 0) return 0;
+  const im = v * 1.3; a.vx -= nx * im * k; a.vz -= nz * im * k; b.vx += nx * im * (1 - k); b.vz += nz * im * (1 - k);
+  return v;
+}

@@ -1,0 +1,544 @@
+// principal.js — Arranque, estados del juego y bucle. La lógica vive en nucleo/, el dibujo en mundo/ y los menús en ui/.
+import * as THREE from 'three';
+import { U, iniciarMateriales, material, cargarTexturas } from './mundo/materiales.js';
+import { crearDibujo } from './mundo/dibujo.js';
+import { crearMundo } from './mundo/mundo.js';
+import { crearEntorno, crearCielo } from './mundo/cielo.js';
+import { TEMAS } from './mundo/temas.js';
+import { crearEfectos } from './mundo/efectos.js';
+import { crearRestos } from './mundo/restos.js';
+import { cargarModelos, hay, crearVista, crearCabina, crearAparcados, modeloTrafico } from './coches.js';
+import { crearTrazado } from './nucleo/trazado.js';
+import { crearCoche, colocar, pasoCoche, chocar, vientoEn, DT, volante } from './nucleo/fisica.js';
+import { crearFestejo, pasoFestejo, DURA, CORTE } from './nucleo/festejo.js';
+import { DIFICULTAD, crearPiloto, pensar, pasoTrafico } from './nucleo/piloto.js';
+import { crearPeligros } from './nucleo/peligros.js';
+import { crearTormenta } from './nucleo/tormenta.js';
+import { crearCombate, crearHuecos } from './nucleo/armas.js';
+import { crearPuntos } from './nucleo/puntos.js';
+import { crearRitmo } from './nucleo/ritmo.js';
+import { empezarCopa, carreraDeCopa, anotarCopa } from './nucleo/copa.js';
+import { crearGrabadora, crearFantasma } from './nucleo/fantasma.js';
+import { comprobarRetos } from './nucleo/retos.js';
+import * as GA from './nucleo/garaje.js';
+import { crearAzar, lim, mezcla, acercar, ladoMuro } from './nucleo/util.js';
+import { crearHud, tiempoTxt } from './ui/hud.js';
+import { crearMenu } from './ui/menu.js';
+import { crearControles } from './ui/controles.js';
+import { crearSonido } from './sonido.js';
+import { STATS_JEFE, jefePara, vidaJefe, entraJefe, sitioJefe, furioso, cobrarJefe } from './nucleo/jefe.js';
+import { crearRed, foto, aplica, desliza, fotoTrafico, aplicaTrafico } from './red.js';
+
+const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search), QA = Q.has('qa');
+const carga = (f, texto) => dispatchEvent(new CustomEvent('carga', { detail: { f, texto } })), respiro = () => new Promise((r) => setTimeout(r, 0));
+const lee = async (n) => { const r = await fetch(`datos/${n}.json`); if (!r.ok) throw new Error('datos/' + n); return r.json(); };
+const guardado = { leer() { try { return localStorage.getItem('umbral.perfil'); } catch { return null; } }, poner(p) { try { localStorage.setItem('umbral.perfil', JSON.stringify(p)); } catch { /* sin almacenamiento: se juega igual */ } } };
+
+carga(0.02, 'Leyendo datos');
+const [coches, armas, mejoras, pistas, temas, copas, retos, jefes] = await Promise.all(['coches', 'armas', 'mejoras', 'pistas', 'temas', 'copas', 'retos', 'jefes'].map(lee));
+const datos = { coches, armas, mejoras, pistas, copas, retos, jefes }, previo = QA ? null : guardado.leer();
+let perfil = GA.cargarPerfil(previo, datos); if (QA && Q.get('coche')) { perfil.coche = Q.get('coche'); perfil.coches[perfil.coche] ||= structuredClone(perfil.coches.cuna); }
+const movil = matchMedia('(pointer: coarse)').matches;
+if (!previo && movil) { perfil.ajustes.imagen.calidad = 'baja'; for (const e of ['oclusion', 'reflejo', 'profundidad']) perfil.ajustes.efectos[e] = false; }
+const aj = perfil.ajustes;
+if (Q.get('calidad')) aj.imagen.calidad = Q.get('calidad');
+
+iniciarMateriales();
+const D = crearDibujo($('lienzo')), cams = [0, 1].map(() => new THREE.PerspectiveCamera(62, 1, 0.3, 6500)), camR = new THREE.PerspectiveCamera(24, 512 / 144, 0.5, 700);
+let cam = cams[0]; // la de la vista que se está atendiendo
+carga(0.08, 'Cargando coches'); const modeloDe = (id) => coches.find((c) => c.id === id).modelo; await Promise.all([cargarModelos(['turismo', 'furgoneta', 'camion', 'armas', 'cabina', modeloDe(perfil.coche)], (f) => carga(0.08 + f * 0.5)), cargarTexturas(aj.imagen.calidad === 'baja' ? 512 : 1024)]);
+// Las cinco vistas. Se eligen en el menú y el botón de la cámara las recorre en este orden.
+const VISTAS = { 1: ['Primera persona', 'A los mandos'], 0: ['Segunda persona', 'Detrás del coche'], 3: ['Vista aérea', 'Desde arriba'], 2: ['De perfil', 'Desde un lado'], 4: ['Capó', 'Sobre el morro'] }, SIGUE = { 0: 3, 3: 2, 2: 1, 1: 4, 4: 0 };
+const controles = crearControles(aj), sonido = crearSonido(aj); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => sonido.despertar());
+
+// ───────── Estudio: el coche girando detrás de los menús ─────────
+const estudio = (() => {
+  const esc = new THREE.Scene(), p = { sol: { dir: [0.5, 0.5, 0.4], color: '#ffb27a' }, cielo: { cenit: '#241624', medio: '#4a2a34', horizonte: '#c9794a', nubes: 0, suelo: '#1a1214', sol: 0.6, disco: 1.1 }, entorno: [['#ffd9b0', 9, 0.6, 14, 24, 3], ['#ffb070', 6, 2.6, 8, 5, 22], ['#8fb4ff', 5, 4.2, 10, 16, 4], ['#fff2e0', 8, 5.4, 18, 10, 6]] };
+  const { malla } = crearCielo(p); esc.add(malla); esc.environment = crearEntorno(D.r, p); esc.environmentIntensity = 1.9;
+  const s = new THREE.DirectionalLight('#ffd2a4', 3.4); s.position.set(5, 8, 4); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.camera.left = s.shadow.camera.bottom = -5; s.shadow.camera.right = s.shadow.camera.top = 5; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.02; s.shadow.radius = 5; esc.add(s); const f = new THREE.DirectionalLight('#bcd0ff', 1.6); f.position.set(-6, 3, 6); esc.add(f);
+  const piso = new THREE.Mesh(new THREE.CircleGeometry(40, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a1d20', roughness: 0.34, metalness: 0.3 })); piso.receiveShadow = true; esc.add(piso);
+  for (let i = 0; i < 7; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.1 + (i % 3) * 0.9, 30, 0.4), new THREE.MeshStandardMaterial({ color: ['#c8824c', '#6a3b46', '#e0a45c'][i % 3], roughness: 0.6 })); b.position.set(-15 + i * 5.2, 5, -13 - (i % 2) * 3); b.rotation.z = -0.42; esc.add(b); }
+  let v = null, clave = '', ult = null, lejos = 1;
+  return { esc, sol: new THREE.Vector3(0.5, 0.5, 0.4), malla: () => v?.grupo, get lejos() { return lejos; }, poner(o) { if (o.jefe) o = { ...o.jefe, modelo: 'jefe', stats: STATS_JEFE }; ult = o; const c = o.modelo ? o : coches.find((x) => x.id === o.cocheId), k = c.modelo; if (!hay(k)) { cargarModelos([k]).then(() => ult === o && hay(k) && estudio.poner(o)); return; } if (k !== clave) { v?.soltar(); v = crearVista({ modelo: k, color: o.color, huecos: o.huecos, stats: c.stats }); lejos = c.stats.largo > 6 ? 1.35 : 0.45 + 0.55 * Math.min(1, c.stats.largo / 4.44); esc.add(v.grupo); clave = k; } else { v.pintar(o.color); v.montar(o.huecos); } } };
+})();
+const vitrinaDe = (p) => ({ cocheId: p.coche, color: GA.colorDe(p, p.coche, datos), huecos: p.coches[p.coche].huecos }); estudio.poner(vitrinaDe(perfil));
+const GRADO_E = { exposicion: 1.0, contraste: 0.3, saturacion: 1.08, vineta: 0.5, umbral: 1.4, resplandor: 0.25, sombras: '#f4eaff', luces: '#fff4e8' };
+
+// ───────── Carrera ─────────
+let C = null, estado = 'menu', pausa = false, ultimaCfg = null, menuFin = null;
+const NOMBRES = ['Nadia', 'Bruno', 'Ivo', 'Lena', 'Marco', 'Tariq', 'Sol', 'Greta'];
+
+// Pantalla partida: C.vs tiene una vista por jugador. Lo que es de cada uno vive en C mientras se le atiende y se guarda en su vista al pasar al otro.
+const PROPIO = 'jug foco vista camIni camIniS camA camY camD camS eraAtras sacude tunel moja limpia flash desenf prim hud ent rpm puntos mejor tVuelta vMax res quieto tGolpe tDer eraNitro eraVia'.split(' ');
+function usar(v) { const a = C.v; if (v === a) return; for (const k of PROPIO) { a[k] = C[k]; C[k] = v[k]; } C.v = v; cam = v.cam; }
+function cada(f) { for (const v of C.vs) { usar(v); f(v); } usar(C.vs[0]); }
+function con(id, f) { const v = C.vs.find((q) => q.jug.id === id), a = C.v; if (v) { usar(v); f(); usar(a); } }
+const resumen = () => ({ choques: 0, derrapes: 0, saltos: 0, casi: 0, adelantamientos: 0, destruidos: 0, velMax: 0, lluvia: 0, fantasmaBatido: false });
+function partir(n) { D.partes = n; document.body.classList.toggle('duo', n > 1); controles.dos(n > 1); talla(); }
+// El segundo jugador lleva el vehículo que elija, con las mismas mejoras, neumáticos y armas que el primero: gana quien conduce mejor
+function cocheDos(id, color, pj) {
+  const c = coches.find((q) => q.id === id) || coches[0], p = structuredClone(pj); p.coches[c.id] = { ...structuredClone(pj.coches[pj.coche]), color: null }; p.coche = c.id;
+  return { c, j: crearCoche({ id: 'j2', nombre: 'Jugador 2', jugador: true, stats: GA.statsDe(p, c.id, datos), modelo: c.modelo, color: c.colores.find((q) => q !== color), huecos: crearHuecos(p.coches[c.id].huecos, p.armas, armas) }) };
+}
+
+// Por wifi todos llevan lo mismo (mejoras 2, el neumático de la pista y un arma por hueco): gana quien conduce mejor
+function perfilWifi(id, color, tema) {
+  const p = GA.perfilNuevo(datos), c = coches.find((q) => q.id === id) || coches[0], goma = GA.mejorNeumatico(GA.SUPERFICIE_DE[tema], datos).id; p.coche = c.id;
+  p.coches[c.id] = { color: c.colores[color % c.colores.length], neumatico: goma, neumaticos: ['calle', goma], mejoras: Object.fromEntries(mejoras.mejoras.map((m) => [m.id, 2])), huecos: { frontal: 'ametralladora', techo: 'misil', trasero: 'mina' } }; return p;
+}
+function cocheWifi(g, i, tema) {
+  const p = perfilWifi(g.coche, i, tema), c = coches.find((q) => q.id === p.coche);
+  return crearCoche({ id: 'w' + g.id, humano: g.id, nombre: g.nombre, jugador: true, stats: GA.statsDe(p, c.id, datos), modelo: c.modelo, color: p.coches[c.id].color, huecos: crearHuecos(p.coches[c.id].huecos, p.armas, armas) });
+}
+function rotulo(texto, alto) {
+  const l = document.createElement('canvas'), x = l.getContext('2d'); l.width = 512; l.height = 96; x.font = 'italic 800 64px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 12; x.strokeStyle = '#100b16'; x.fillStyle = '#ffc24b'; x.lineJoin = 'round'; x.strokeText(texto, 256, 50, 490); x.fillText(texto, 256, 50, 490);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(l), transparent: true, depthWrite: false, toneMapped: false })); s.material.map.colorSpace = THREE.SRGBColorSpace; s.scale.set(3.6, 0.675, 1); s.position.y = alto + 0.9; return s;
+}
+
+async function correr(cfg) {
+  if (estado === 'cargando') return; estado = 'cargando'; ultimaCfg = cfg; menu.cerrar(); terminar(); $('carga').classList.remove('fuera'); carga(0.05, 'Trazando la pista'); await respiro(); await respiro();
+  const def = pistas.find((p) => p.id === cfg.pista), t = crearTrazado(def), esc = new THREE.Scene(), wifi = cfg.modo === 'wifi', az = crearAzar(cfg.semilla ?? def.semilla + (QA ? 1 : Date.now() % 99991)), mundos = [];
+  const sol = new THREE.DirectionalLight('#fff', 3); sol.castShadow = true; sol.shadow.mapSize.set(D.nivel.sombra, D.nivel.sombra); Object.assign(sol.shadow.camera, { left: -52, right: 52, top: 52, bottom: -52, near: 1, far: 420 }); sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.06; sol.shadow.radius = 3; esc.add(sol, sol.target);
+  const foco = new THREE.SpotLight('#ffe9cc', 0, 110, 0.5, 0.8, 0.45); esc.add(foco, foco.target); const luces = { sol, foco };
+  const claves = cfg.cruce ? [def.tema, def.cruce] : [def.tema];
+  for (const [i, k] of claves.entries()) { carga(0.12 + i * 0.34, 'Construyendo ' + temas[k].nombre.toLowerCase()); await respiro(); await respiro(); esc.userData.quieto = () => C?.mundos[C.iM]?.grupo; const m = crearMundo(D.r, t, k, aj.imagen.calidad !== 'baja'); esc.add(m.grupo); mundos.push(m); }
+  const crono = cfg.modo === 'crono'; let pj = perfil; if (cfg.modo === 'prueba') { pj = GA.perfilNuevo(datos); pj.coches[cfg.coche] ||= structuredClone(pj.coches.cuna); pj.coche = cfg.coche; } // prueba libre: de serie, aunque no sea tuyo
+  const puestoW = wifi ? cfg.gente.findIndex((g) => g.id === red.yo) : -1; if (wifi) pj = perfilWifi(cfg.gente[puestoW].coche, puestoW, def.tema);
+  const ef = crearEfectos(esc), statsJ = GA.statsDe(pj, pj.coche, datos), cocheJ = coches.find((c) => c.id === pj.coche), lista = [];
+  const jug = crearCoche({ id: 'j', nombre: 'Tú', jugador: true, stats: statsJ, modelo: cocheJ.modelo, color: GA.colorDe(pj, pj.coche, datos), huecos: crearHuecos(crono ? {} : pj.coches[pj.coche].huecos, pj.armas, armas) });
+  if (wifi) Object.assign(jug, { id: 'w' + red.yo, humano: red.yo, nombre: cfg.gente[puestoW].nombre }); const gente = wifi ? cfg.gente.map((g, i) => i === puestoW ? jug : cocheWifi(g, i, def.tema)) : [];
+  // Rivales: coches del mismo catálogo con las mejoras que pide la dificultad
+  const nivel = (DIFICULTAD[cfg.dificultad] || DIFICULTAD.normal).mejoras, porH = (h) => armas.filter((a) => a.hueco === h).map((a) => a.id);
+  const otros = GA.rivales(coches, wifi ? cfg.gente[0].coche : cocheJ.id, wifi ? Math.min(cfg.rivales, 8 - gente.length) : cfg.rivales, az), duo = cfg.modo === 'duelo', dos = duo && cocheDos(cfg.coche2, jug.color, pj); if (duo) jug.nombre = 'Jugador 1'; await cargarModelos([cocheJ.modelo, ...(dos ? [dos.c.modelo] : []), ...gente.map((c) => c.modelo), ...otros.map((c) => c.modelo)]);
+  for (const [i, c] of otros.entries()) {
+    const pf = GA.perfilNuevo(datos), goma = GA.mejorNeumatico(GA.SUPERFICIE_DE[def.tema], datos).id; pf.coches[c.id] = { color: c.colores[(i * 3 + 1) % c.colores.length], neumatico: nivel ? goma : 'calle', neumaticos: ['calle', goma], mejoras: Object.fromEntries(mejoras.mejoras.map((m) => [m.id, nivel])), huecos: {} };
+    const de = (h) => porH(h)[Math.floor(az() * porH(h).length)], hu = { frontal: de('frontal'), techo: az() < 0.4 + nivel * 0.12 ? de('techo') : null, trasero: az() < 0.4 + nivel * 0.12 ? de('trasero') : null };
+    const r = crearCoche({ id: 'r' + i, nombre: NOMBRES[cfg.modo === 'copa' ? i : (i + def.semilla) % 8], stats: GA.statsDe(pf, c.id, datos), modelo: c.modelo, color: pf.coches[c.id].color, huecos: crearHuecos(hu, {}, armas) }); r.piloto = crearPiloto(cfg.dificultad, az, i); lista.push(r);
+  }
+  if (dos) lista.push(dos.j); if (wifi) lista.push(...gente); else lista.push(jug); lista.forEach((c, i) => { colocar(c, t, t.largo - 9 - i * 6.5, i % 2 ? 3 : -3); c.vuelta = -1; c.avance = c.s - t.largo; });
+  const trafico = []; for (let i = 0; i < (crono ? 0 : def.trafico); i++) { const m = modeloTrafico(az), se = az() < 0.6 ? 1 : -1, q = { id: 't' + i, trafico: true, ...m, sentido: se, carril: se * (t.medio * (az() < 0.5 ? 0.3 : 0.68)), crucero: 17 + az() * 9, vel: 18, golpe: 0, d: 0, s: t.vuelta(170 + i * (t.largo - 330) / def.trafico), stats: { masa: m.modelo === 'camion' ? 3 : 1 }, vida: 1, vy: 0, vx: 0, vz: 0, escudo: 0, aturdido: 0, destruido: 0, velGiro: 0 }; q.d = q.carril; pasoTrafico(q, t, 0); trafico.push(q); }
+  const jefe = cfg.jefe ? await cocheJefe(cfg, def) : null; // se monta y se dibuja en la carga, y espera fuera de la pista hasta la última vuelta
+  const todos = [...lista, ...trafico, ...(jefe ? [jefe] : [])]; for (const c of todos) { c.vista = crearVista({ modelo: c.modelo, color: c.color, stats: c.stats, huecos: c.trafico ? {} : Object.fromEntries(GA.HUECOS.map((h) => [h, c.huecos[h]?.arma])) }); esc.add(c.vista.grupo); }
+  for (const c of gente) if (c !== jug) { c.rotulo = rotulo(c.nombre, c.stats.alto); c.vista.grupo.add(c.rotulo); }
+  const cabina = duo || jug.vista.abierto ? null : crearCabina(jug.color); if (cabina) { cabina.espejo(D.retroTex); esc.add(cabina.grupo); }
+  const restos = crearRestos(esc, t, crearAzar(def.semilla), aj.imagen.calidad === 'baja' ? 0.5 : 1); restos.ver(aj.efectos.destrozos);
+  const combate = crearCombate({ armas, trazado: t, azar: az }), hud = crearHud($('hud'), t);
+  C = { cfg, coche: cocheJ, vMax: -1, crono: crono ? { graba: null } : null, res: resumen(), def, t, esc, az, mundos, luces, ef, restos, jug, foco: jug, lista, trafico, todos, jefe: jefe && { c: jefe, def: jefe.jefe, fase: 'espera', t: 0 }, cabina, combate, puntos: crearPuntos(), peligros: crearPeligros(t, wifi ? crearAzar(cfg.semilla + 1) : az), tormentas: claves.map((k, i) => temas[k].tormenta ? crearTormenta(temas[k].tormenta, wifi ? crearAzar(cfg.semilla + 2 + i) : az) : null), hud, iM: -1, clima: null, T: 0, tVuelta: 0, mejor: null, cuenta: 4.2, ultCuenta: 9, acum: 0, vista: QA && Q.get('vista') ? +Q.get('vista') : VISTAS[aj.imagen.vista] ? aj.imagen.vista : 0, fin: null, sacude: 0, camP: new THREE.Vector3(), camL: new THREE.Vector3(), camIni: false, ocultar: [], tVista: 0, llegados: [], desenf: 0, tunel: 0 };
+  C.v = { i: 0, cam, jug }; C.vs = [C.v]; jug.mando = C.v;
+  if (wifi) { C.red = { dentro: new Set(cfg.gente.map((g) => g.id)), dormidos: new Set(), jefe: 0, t0: 0, tE: 0, n: 0, aviso: 0 }; C.espera = true; repartir(); }
+  if (dos) { if (C.vista === 1) C.vista = 0; const v = { i: 1, cam: cams[1], jug: dos.j, foco: dos.j, vista: C.vista, hud: crearHud($('hud2'), t, true), puntos: crearPuntos(), res: resumen(), vMax: -1, tVuelta: 0, mejor: null, camIni: false, sacude: 0, tunel: 0, desenf: 0 }; dos.j.mando = v; C.vs.push(v); partir(2); }
+  if (crono) { for (const [i, q] of C.tormentas.entries()) if (q) q.fija = temas[claves[i]].tormenta.min; const f = huecoFantasma.leer(def.id); C.crono.previo = !!f; if (f) { await cargarModelos([coches.find((c) => c.id === f.coche)?.modelo].filter(Boolean)); sombra(f); }
+    if (!C.crono.vista) { const g = crearGrabadora(); g.paso(0, jug); sombra({ coche: cocheJ.id, tiempo: Infinity, texto: g.texto() }); C.crono.previo = false; } } // sin fantasma aún, uno vacío prepara el dibujo y evita el tirón en la segunda vuelta. Y siempre el mismo tiempo: si no, el fantasma no sería justo
+  for (const m of mundos) if (m.aparcados.length) { await cargarModelos(['turismo', 'furgoneta']); const g = crearAparcados(m.aparcados, aj.imagen.calidad !== 'baja'); m.grupo.add(g); g.updateMatrixWorld(true); m.estorbos.push(...g.children); }
+  carga(0.82, 'Encendiendo los motores'); await respiro();
+  // Se dibujan los dos mundos una vez detrás de la pantalla de carga, con lluvia y rayo: así ni el cruce ni la tormenta dan tirones
+  for (let i = mundos.length - 1; i >= 0; i--) { ponerMundo(i, true); if (C.tor) { const q = C.tor; ef.rayoCae(cam.position, 0, 500); Object.assign(q, { lluvia: 1, agua: 1, brillo: 1 }); tiempoTormenta(0); pinta(0.016); await respiro(); Object.assign(q, { lluvia: temas[mundos[i].clave].tormenta.min, agua: temas[mundos[i].clave].tormenta.min > 0 ? 1 : 0, brillo: 0 }); tiempoTormenta(0); } camara(0.016, 1); if (jug.vista.abierto) jug.vista.primera(false); mundos[i].paso(0, cam.position); ef.muestra(jug.s + 8, jug, t); restos.muestra(jug); for (const c of todos) { c.vista.grupo.visible = true; c.vista.escudo.visible = true; } if (cabina) cabina.grupo.visible = true;
+    esc.traverse((o) => { o.userData.fc = o.frustumCulled; o.frustumCulled = false; }); pinta(0.016); esc.traverse((o) => { o.frustumCulled = o.userData.fc; }); await respiro(); }
+  if (jefe) { todos.pop(); jefe.vista.grupo.visible = false; }
+  restos.borra(); ef.objetos([], t, 0, 0); ef.paso(1, cam.position, false); for (const c of todos) c.vista.escudo.visible = false;
+  cada(() => { C.hud.mostrar(true); C.hud.destello(); }); for (let i = 0; i < 4; i++) await respiro(); cada(() => C.hud.destello(false)); // su primer dibujo cuesta 60 ms: se paga tras la pantalla de carga
+  if (!duo && !wifi && !cfg.directo && (!QA || Q.has('intro'))) { C.intro = { t: 0, n: 0 }; C.hud.cine(); C.hud.pista(def.nombre, def.condicion); }
+  controles.tactil(!duo && !C.intro); sonido.musica(true, claves[0]); estado = 'carrera'; pausa = false; ultimo = performance.now(); carga(1, ''); if (wifi) red.manda({ t: 'listo' });
+}
+
+function terminar() { if (!C) return; for (const c of C.lista) if (c.rotulo) { c.rotulo.removeFromParent(); c.rotulo.material.map.dispose(); c.rotulo.material.dispose(); } cam = cams[0]; $('hud').hidden = $('hud2').hidden = true; if (D.partes > 1) partir(1); controles.tactil(false); sonido.motor(-1); sonido.musica(false); sonido.lluvia(0); sonido.ambiente(null); for (const c of C.todos) c.vista.soltar(); if (C.jefe && !C.todos.includes(C.jefe.c)) C.jefe.c.vista.soltar(); C.crono?.vista?.soltar(); C.crono?.mat?.dispose(); C.restos.soltar(); C.ef.soltar(); C.mundos.forEach((m) => m.soltar()); C.luces.sol.shadow.map?.dispose(); C = null; D.post.cortar(); }
+
+function ponerMundo(i, callado) {
+  if (C.iM === i) return; C.mundos.forEach((m, k) => k !== i && m.desactivar()); C.iM = i; const m = C.mundos[i], p = m.p; m.activar(C.esc, C.luces); C.clima = { ...temas[m.clave].fisica, tema: m.clave };
+  C.tor = C.tormentas[i]; C.moja = 0; C.ef.clima(p.lluvia, aj.imagen.calidad === 'baja' ? 0.4 : 1, !!C.tor); C.ef.colorHuella(p.nieve ? '#6f7f90' : m.clave === 'desierto' ? '#6b4527' : '#060607'); C.ocultar = C.cabina ? [C.cabina.grupo] : []; m.grupo.traverse((o) => { if (o.userData.via || o.userData.agua) C.ocultar.push(o); });
+  C.luces.foco.intensity = p.faros * 900; for (const c of C.todos) c.vista.faros(p.faros > 0.5); sonido.ambiente(m.clave); if (estado === 'carrera') sonido.musica(true, C.jefe?.fase === 'dentro' ? 'jefe' : m.clave);
+  if (!callado) { C.hud.destello(); sonido.efecto('cruce', 1); C.hud.aviso('CRUCE DE MUNDO', temas[m.clave].nombre, 'cruce'); C.flash = 1; D.post.cortar(); }
+}
+
+const fuego = { frontal: 0, techo: 0, trasero: 0 };
+function paso(dt) { // un paso fijo de física y reglas
+  const { t, jug, lista, trafico, todos, clima } = C, corre = C.cuenta <= 0; if (corre) { C.T += dt; if (!C.fin) cada(() => { C.tVuelta += dt; }); }
+  const primero = (l) => l.reduce((a, c) => c.avance > a.avance ? c : a, l[0]), lider = primero(C.red ? lista.filter((c) => c.humano) : C.vs.map((v) => v.jug)); // los rivales miden su ritmo con el que va delante
+  for (const c of todos) { c.px = c.x; c.py = c.y; c.pz = c.z; c.pr = c.rumbo; }
+  if (C.fin?.f) { pasoFestejo(C.foco, t, C.fin.f, dt); return; } // en la escena final solo se mueve el ganador
+  for (const c of lista) {
+    if (c.ajeno) { if (performance.now() - c.oido > 900) Object.assign(c.entrada, { acel: 0, freno: 1, nitro: false }); // sin noticias suyas: que frene
+    } else if (c.mando && !C.fin && !c.llego && !C.auto) {
+      const k = c.mando === C.v ? C.ent : c.mando.ent, en = c.entrada; en.acel = k.acel; en.freno = k.freno; en.mano = k.mano; en.nitro = k.nitro; let g = k.giro;
+      if (aj.controles.ayudaGiro) { const q = t.punto(c.s + 12 + c.vel * 0.35, c.d * 0.92); let a = Math.atan2(q.x - c.x, q.z - c.z) - c.rumbo; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) < 1.2) g = lim(g + lim(-a * 2.2, -0.65, 0.65) * Math.max(0, 1 - Math.abs(g) * 2) ** 2, -1, 1); } // con las manos quietas sigue la curva; en cuanto giras, mandas tú
+      en.giro = volante(en.giro, g, dt);
+      if (corre) for (const h of GA.HUECOS) if (k[h]) combateDispara(c, h);
+    } else { c.piloto ||= crearPiloto('normal', C.az, 0); const u = pensar(c, c.piloto, t, clima, todos, c.mando ? null : lider, dt); if (u && corre && C.T > 5) combateDispara(c, u); if (c.piloto.atasco > 2.5) { colocar2(c); c.piloto.atasco = 0; } }
+    if (!corre) { c.entrada.acel = 0; c.entrada.freno = 1; c.entrada.nitro = false; if (Math.abs(c.vel) < 0.5) { c.vx = c.vz = 0; } }
+    pasoCoche(c, t, clima, dt, C.T); if (c.ajeno) { desliza(c, dt); continue; }
+    if (c.choque > 10 && c.escudo <= 0) c.vida = Math.max(1, c.vida - (c.choque - 9) * 0.9);
+    if (c.eraDestruido && c.destruido <= 0) { colocar2(c, 16); C.restos.limpia(c); } c.eraDestruido = c.destruido > 0;
+    if (c.mando && !c.llego) con(c.id, () => { if (c.vuelta > C.vMax) vueltaHecha(); C.crono?.graba?.paso(C.tVuelta, c); });
+    if (c.vuelta >= C.cfg.vueltas && !c.llego) { c.llego = C.red ? (performance.now() - C.red.t0) / 1000 : C.T; C.llegados.push(c); if (C.red) { di({ t: 'meta', c: c.id, T: c.llego }); if (c.mando) llegaWifi(c); } else if (c.mando) { if (C.cfg.modo === 'duelo') llegaDuelo(c); else meta(); if (C.fin?.f) return; } }
+  }
+  for (const c of trafico) pasoTrafico(c, t, dt, trafico);
+  if (C.jefe && !C.fin) pasoJefe(dt, primero(lista.filter((c) => (C.red ? C.red.dentro.has(c.humano) : c.mando) && !c.llego)) || lider); // quien ya cruzó la meta deja de ser su presa
+  for (let i = 0; i < todos.length; i++) for (let j = i + 1; j < todos.length; j++) {
+    const a = todos[i], b = todos[j]; if (a.trafico && b.trafico || a.destruido > 0 || b.destruido > 0 || Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > 11) continue; const f = chocar(a, b); if (f < 1) continue;
+    for (const [q, w] of [[a, b], [b, a]]) { if (q.trafico) { q.golpe = 1.6; q.velGiro = (C.az() - 0.5) * f * 0.35; } else if (f > 7 && q.escudo <= 0) q.vida = Math.max(1, q.vida - (f - 6) * 0.5); }
+    for (const q of [a, b]) if (q.mando) q.topa = Math.max(q.topa || 0, f); if (f > 3) C.ef.chispas((a.x + b.x) / 2, a.y + 0.6, (a.z + b.z) / 2, a.vx * 0.5, 0, a.vz * 0.5, 14);
+  }
+  C.combate.paso(dt, todos); C.peligros.paso(dt, corre && C.mundos[C.iM].p.rocas, todos, C.red ? jug : lider); if (corre && !C.fin) cada(() => { if (!C.jug.llego) C.puntos.paso(dt, C.jug, todos, t); });
+}
+// ───────── Jefe final ─────────
+// Va aparte de la clasificación: no quita puesto ni puntos. Persigue al jugador que va delante y cambia de sitio: por delante deja trampas, por detrás dispara
+async function cocheJefe(cfg, def) {
+  const j = jefePara(datos, { copa: cfg.modo === 'copa' ? perfil.copa?.id : null, dificultad: cfg.dificultad, pista: def.id }), goma = GA.mejorNeumatico(GA.SUPERFICIE_DE[def.tema], datos); await cargarModelos(['jefe']);
+  const c = crearCoche({ id: 'jefe', nombre: j.nombre, stats: { ...STATS_JEFE, vidaMax: vidaJefe(j, cfg.gente?.length), superficie: goma.superficie }, modelo: 'jefe', color: j.color, huecos: crearHuecos(j.huecos, Object.fromEntries(Object.values(j.huecos).map((a) => [a, j.nivel])), armas) });
+  return Object.assign(c, { jefe: j, s: 0, d: 0, piloto: { ...crearPiloto('dificil', Math.random, 0), ritmo: j.ritmo, punteria: j.punteria, goma: 0.5, tira: 45, ritmoPropio: 1 } });
+}
+function traeJefe(lider) { // delante del jugador, en el primer sitio despejado
+  const { t, jefe: k } = C, c = k.c; let av = lider.avance + 65; for (let i = 0; i < 40 && (t.enTunel(t.vuelta(av)) || t.enTunel(t.vuelta(av + 12)) || t.altRampa(t.vuelta(av), 0) > 0.02); i++) av += 8;
+  const s = t.vuelta(av); colocar(c, t, s, lider.d > 0 ? -2 : 2); c.vuelta = Math.round((av - s) / t.largo); c.avance = av; const p = t.punto(s), v = Math.max(18, lider.vel * 0.85); Object.assign(c, { vx: p.tx * v, vz: p.tz * v, vel: v, px: c.x, py: c.y, pz: c.z, pr: c.rumbo }); c.piloto.espera = 2.5; asomaJefe(c);
+}
+function asomaJefe(c) {
+  C.ef.pulso(c); C.ef.explosion(c.x, c.y + 1, c.z, 0.9); C.restos.onda(c.x, c.z, 14); sonido.efecto('explosion', 0.8); cada(() => { C.sacude = Math.max(C.sacude, 0.7); });
+}
+function meteJefe() {
+  const k = C.jefe, c = k.c; k.fase = 'dentro'; c.ajeno = !!C.red && !C.red.mando; c.oido = 0; C.todos.push(c); c.vista.faros(C.mundos[C.iM].p.faros > 0.5);
+  cada(() => { C.hud.cuenta('JEFE'); C.hud.aviso(k.def.nombre.toUpperCase(), 'Destrúyelo antes de la meta', 'malo'); }); sonido.efecto('sirena', 1); sonido.musica(true, 'jefe');
+}
+// Por wifi lo mueve un solo aparato, el que lleva a los rivales; los demás lo siguen y, si ese se va, otro lo continúa donde estaba
+function pasoJefe(dt, lider) {
+  const { t, jefe: k, clima } = C, c = k.c; if (k.fase === 'fin') return;
+  if (k.fase === 'espera') {
+    if (C.red && !C.red.mando || !entraJefe(lider.avance, C.cfg.vueltas, t.largo) || lider.destruido > 0) return; meteJefe(); traeJefe(lider); return;
+  }
+  k.t += dt; if (c.ajeno) { if (performance.now() - c.oido > 900) Object.assign(c.entrada, { acel: 0, freno: 1, nitro: false }); pasoCoche(c, t, clima, dt, C.T); desliza(c, dt); return; }
+  if (c.avance - lider.avance > 190 || lider.avance - c.avance > 130) traeJefe(lider); // si lo dejas atrás, vuelve
+  const sitio = sitioJefe(k.t); c.piloto.tope = Math.max(9, lider.vel + (lider.avance + sitio - c.avance) * 0.9); c.piloto.apunta = sitio < 0 && c.avance < lider.avance - 5 ? lider.d : undefined; if (c.piloto.apunta !== undefined && Math.abs(c.d - lider.d) < 2) c.piloto.espera = Math.min(c.piloto.espera, 3.2 - 3 * k.def.punteria);
+  const u = pensar(c, c.piloto, t, clima, [lider, ...C.trafico], { avance: lider.avance + sitio }, dt); if (u) combateDispara(c, u);
+  if (furioso(c)) for (const h of GA.HUECOS) if (c.huecos[h]?.espera > 0) c.huecos[h].espera = Math.max(0, c.huecos[h].espera - dt * 0.7); // malherido, recarga antes
+  if (c.piloto.atasco > 2) { colocar2(c, 14); c.piloto.atasco = 0; } pasoCoche(c, t, clima, dt, C.T);
+}
+function caeJefe(de) {
+  const k = C.jefe, c = k.c; if (k.fase === 'fin') return; k.por = C.red && C.lista.find((x) => x.id === de)?.nombre; const cae = (r, g) => { C.ef.explosion(c.x + (Math.random() - 0.5) * r, c.y + 0.6 + Math.random(), c.z + (Math.random() - 0.5) * r, g); }; k.fase = 'fin'; k.vencido = true; for (let i = 0; i < 4; i++) cae(4, 1.2); C.restos.revienta(c, C.clima.gravedad); C.restos.onda(c.x, c.z, 16);
+  C.todos.splice(C.todos.indexOf(c), 1); c.vista.grupo.visible = false; sonido.efecto('victoria', 0.7); sonido.musica(true, C.mundos[C.iM].clave); cada(() => { C.sacude = 1; C.hud.jefe(''); C.hud.aviso('JEFE DERROTADO', C.red ? `Lo ha tumbado ${k.por || 'la pista'}` : C.vs.length > 1 ? k.def.nombre : `${k.def.nombre}: premio en la meta`, 'arma'); });
+}
+const combateDispara = (c, h) => { if (C.combate.disparar(c, h, C.todos) && C.red) di({ t: 'tiro', c: c.id, h }); };
+
+// ───────── Jugar juntos ─────────
+// Dónde está el servidor de las salas: en casa, el mismo que sirve la página (?wifi); en la web publicada y en la app, el de internet. Dentro de un marco no se puede
+const NUBE = 'umbral-salas.onrender.com', SERVIDOR = Q.has('wifi') ? location.host : window.top === window ? NUBE : '';
+// Quién mueve cada coche: el suyo cada uno; rivales, tráfico y los que se han ido, el jefe (el primero que sigue en carrera con la pantalla encendida)
+function repartir() {
+  const k = C.red, yo = C.jug.humano; k.jefe = [...k.dentro].filter((i) => !k.dormidos.has(i)).sort((a, b) => a - b)[0] ?? yo; k.mando = k.jefe === yo;
+  for (const c of C.todos) { const antes = c.ajeno; c.ajeno = c !== C.jug && (k.dentro.has(c.humano) || !k.mando); if (!antes && c.ajeno) c.oido = 0; }
+}
+function sale(id) { if (!C?.red?.dentro.delete(id) || C.fin) return; repartir(); C.hud.aviso(C.lista.find((c) => c.humano === id).nombre.toUpperCase(), 'ha salido'); }
+const di = (m) => { if (!C.red.solo) red.manda(m); };
+function emite(dt) {
+  const k = C.red; if (C.espera || C.fin || (k.tE -= dt) > 0) return; k.tE = 0.05;
+  di({ t: 'e', l: [...C.lista, ...(C.jefe?.fase === 'dentro' ? [C.jefe.c] : [])].filter((c) => !c.ajeno).map(foto) }); if (k.mando && k.n++ % 5 === 0) di({ t: 'tr', l: C.trafico.map(fotoTrafico) });
+  if (!k.mando) return; const g = C.lista.filter((c) => c.humano), primero = Math.min(...g.map((c) => c.llego || Infinity)), va = (performance.now() - k.t0) / 1000 - primero;
+  if (primero < Infinity && g.every((c) => c.llego || !k.dentro.has(c.humano)) || va > ESPERA * 2) { const o = orden(), tabla = tablaDe(o).map((f, i) => ({ ...f, id: o[i].id })); di({ t: 'fin', tabla }); finWifi(tabla); } // se espera a todos, pero no para siempre
+}
+function llegaWifi(c) { C.puntos.guardar(); C.hud.cuenta(orden().indexOf(c) + 1 + '.º'); C.hud.aviso('HAS LLEGADO', 'Esperando a los demás'); sonido.efecto('salida', 1); }
+function finWifi(tabla) {
+  const g = C.lista.find((c) => c.id === tabla[0].id); if (C.enMenu) { C.enMenu = false; menu.cerrar(); }
+  g.llego = tabla[0].tiempo; C.llegados = [g]; C.fin = { t: 0, puesto: tabla.find((f) => f.id === C.jug.id).puesto }; menuFin = { modo: 'wifi', tabla: tabla.map((f) => ({ ...f, jugador: f.id === C.jug.id })), perfil, jefe: C.jefe && { nombre: C.jefe.def.nombre, vencido: !!C.jefe.vencido, por: C.jefe.por } }; festejo();
+}
+const enPista = () => C?.red && !C.red.solo && !C.fin, porId = (id) => id === 'jefe' ? C.jefe?.fase === 'dentro' && C.jefe.c : C.lista.find((c) => c.id === id);
+const red = SERVIDOR ? crearRed({
+  hola() { menu.sala({ yo: red.yo }); },
+  salas(m) { menu.sala({ salas: m.l, gente: [], codigo: '' }); },
+  nosala(m) { red.codigo = ''; menu.sala({ codigo: '', aviso: m.m }); },
+  sala(m) { menu.sala({ gente: m.gente, codigo: m.c, aviso: '' }); if (C?.red && !C.red.solo) for (const i of [...C.red.dentro]) if (!m.gente.some((g) => g.id === i)) sale(i); },
+  correr(m) { if (m.gente.some((g) => g.id === red.yo)) correr({ ...m.cfg, modo: 'wifi', gente: m.gente }).catch(fallo); },
+  ya() { if (C?.espera) { C.espera = false; C.red.t0 = performance.now() + 4200; } },
+  fuera(m) { sale(m.de); },
+  duerme(m) { if (C?.red) { m.v ? C.red.dormidos.add(m.de) : C.red.dormidos.delete(m.de); repartir(); } },
+  e(m, viaje) { if (enPista()) for (const a of m.l) { if (a[0] === 'jefe' && C.jefe?.fase === 'espera' && m.de === C.red.jefe) meteJefe(); const c = porId(a[0]), x = c?.x, z = c?.z; if (c?.ajeno && (c.humano === m.de || m.de === C.red.jefe && !C.red.dentro.has(c.humano))) { const nuevo = !c.oido; aplica(c, a, C.t, performance.now(), viaje); if (c.jefe && (nuevo || Math.hypot(c.x - x, c.z - z) > 40)) asomaJefe(c); } } },
+  tr(m) { if (enPista() && m.de === C.red.jefe) C.trafico.forEach((c, i) => aplicaTrafico(c, m.l[i])); },
+  tiro(m) { const c = enPista() && porId(m.c), h = c?.huecos?.[m.h]; if (!c?.ajeno || !h) return; const a = c.aturdido; h.municion = Math.max(1, h.municion); h.espera = c.aturdido = 0; C.combate.disparar(c, m.h, C.todos); c.aturdido = a; },
+  roto(m) { if (!enPista()) return; if (m.e.a === 'jefe' && C.jefe?.fase === 'espera') meteJefe(); C.combate.eventos.push({ ...m.e, red: 1 }); },
+  meta(m) { const c = enPista() && porId(m.c); if (c && !c.llego) { c.llego = m.T; C.llegados.push(c); if (c.humano) C.hud.aviso(c.nombre.toUpperCase(), 'ha llegado'); } },
+  fin(m) { if (enPista()) finWifi(m.tabla); },
+  corte() { menu.sala({ yo: 0, salas: [], gente: [] }); if (C?.red) { C.red.solo = true; for (const i of [...C.red.dentro]) if (i !== C.jug.humano) C.red.dentro.delete(i); if (C.espera) this.ya(); repartir(); C.hud.aviso('SIN CONEXIÓN', 'Sigues tú solo', 'malo'); } },
+}, SERVIDOR) : null;
+function colocar2(c, v = 8) { const vu = c.vuelta; colocar(c, C.t, c.s, lim(c.d, -2.5, 2.5)); c.vuelta = vu; const p = C.t.punto(c.s); c.vx = p.tx * v; c.vz = p.tz * v; c.px = c.x; c.py = c.y; c.pz = c.z; c.pr = c.rumbo; }
+
+const orden = () => [...C.lista].sort((a, b) => (a.llego && b.llego ? a.llego - b.llego : a.llego ? -1 : b.llego ? 1 : b.avance - a.avance));
+// Una vuelta más del jugador, contada dentro de la física: la última también entra en la mejor marca
+function vueltaHecha() {
+  const { jug: j, crono: k } = C, de = C.vMax; C.vMax = j.vuelta; const tv = C.tVuelta; C.tVuelta = 0;
+  if (de >= 0) {
+    if (!C.mejor || tv < C.mejor) C.mejor = tv; C.hud.aviso('VUELTA', `${tv.toFixed(2)} s`);
+    if (k && !(k.fantasma?.tiempo <= tv)) { if (k.previo) C.res.fantasmaBatido = true; const f = { coche: C.coche.id, color: j.color, tiempo: tv, texto: k.graba.texto() }; huecoFantasma.poner(C.def.id, f); sombra(f); }
+  }
+  if (k) k.graba = crearGrabadora();
+}
+// El fantasma: tu mejor vuelta en esta pista, translúcida y sin choques
+const huecoFantasma = { mem: {}, leer(id) { try { return JSON.parse(QA ? this.mem[id] || null : localStorage.getItem('umbral.fantasma.' + id)); } catch { return null; } }, poner(id, f) { try { if (QA) this.mem[id] = JSON.stringify(f); else localStorage.setItem('umbral.fantasma.' + id, JSON.stringify(f)); } catch { /* sin almacenamiento: vale para esta carrera */ } } };
+function sombra(f) {
+  const k = C.crono, def = coches.find((c) => c.id === f?.coche), viaje = f && crearFantasma(f.texto); if (!def || !viaje || !hay(def.modelo)) return;
+  k.vista?.soltar(); k.mat ||= new THREE.ShaderMaterial({ transparent: true, vertexShader: 'varying vec3 n,v; void main(){ vec4 q=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); v=normalize(-q.xyz); gl_Position=projectionMatrix*q; }', fragmentShader: 'varying vec3 n,v; void main(){ float f=pow(1.-abs(dot(normalize(n),normalize(v))),1.6); gl_FragColor=vec4(mix(vec3(.05,.22,.34),vec3(.35,.85,1.),f),.28+f*.55); }' });
+  const v = crearVista({ modelo: def.modelo, color: f.color || def.colores[0], stats: def.stats, huecos: {} }); v.grupo.traverse((o) => { if (o.isMesh && o !== v.escudo) { o.material = k.mat; o.castShadow = o.receiveShadow = false; } });
+  Object.assign(k, { fantasma: f, viaje, vista: v, c: { stats: def.stats, entrada: {}, s: 0, d: 0, vy: 0, vida: 1, escudo: 0, destruido: 0 } }); C.esc.add(v.grupo);
+}
+function pasoSombra(dt) {
+  const k = C.crono; if (!k?.viaje) return; const c = k.c, q = k.viaje.en(C.tVuelta), n = C.t.cercano(q.x, q.z, c.s), giro = Math.atan2(Math.sin(q.rumbo - (c.rumbo ?? q.rumbo)), Math.cos(q.rumbo - (c.rumbo ?? q.rumbo))), h = Math.max(dt, 0.001);
+  Object.assign(c, { vel: Math.min(110, Math.hypot(q.x - (c.x ?? q.x), q.z - (c.z ?? q.z)) / h), velGiro: lim(giro / h, -2, 2), x: q.x, y: q.y, z: q.z, px: q.x, py: q.y, pz: q.z, rumbo: q.rumbo, pr: q.rumbo, s: n.s, d: n.d }); k.vista.paso(c, C.t, 1, dt);
+  k.vista.grupo.visible = C.vMax >= 0 && !C.fin && C.tVuelta < k.viaje.dura && Math.hypot(c.x - cam.position.x, c.z - cam.position.z) > 5;
+}
+const tablaDe = (ord) => { let t = 0; return ord.map((c, i) => ({ puesto: i + 1, nombre: c.nombre, jugador: !!c.mando, tiempo: t = Math.max(t, c.llego || C.T + (C.cfg.vueltas * C.t.largo - c.avance) / Math.max(30, C.t.largo * C.cfg.vueltas / C.T)) })); }; // el tiempo calculado de quien no llegó nunca mejora el del puesto anterior
+// Dos jugadores: el que llega espera al otro, y la escena final ya ocupa la pantalla entera
+const ESPERA = 30;
+function llegaDuelo(c) {
+  con(c.id, () => { C.puntos.guardar(); C.hud.cuenta(orden().indexOf(c) + 1 + '.º'); }); sonido.efecto('salida', 1);
+  if (C.vs.every((v) => v.jug.llego)) finDuelo();
+}
+function finDuelo() {
+  const ord = orden(), puesto = (v) => ord.indexOf(v.jug) + 1; C.fin = { t: 0, puesto: puesto(C.vs[0]), detalle: C.vs.map((v) => `${v.jug.nombre}, ${puesto(v)}.º`).join(' · ') };
+  menuFin = { modo: 'duelo', tabla: tablaDe(ord), perfil }; C.vs = [C.v]; $('hud2').hidden = true; partir(1); festejo();
+}
+function meta() {
+  C.puntos.guardar(); const j = C.jug, pu = C.llegados.length, modo = C.cfg.modo || 'carrera', solo = C.lista.length < 2; C.fin = { t: 0, puesto: pu }; if (solo) C.hud.cuenta('META'); sonido.efecto('salida', 1);
+  const ord = orden(), tabla = tablaDe(ord);
+  const anterior = perfil.records[C.def.id]?.vuelta, r = GA.aplicarResultado(perfil, { modo, pista: C.def.id, puesto: pu, total: C.lista.length, vueltas: C.cfg.vueltas, dificultad: C.cfg.dificultad, puntos: C.puntos.total, tiempo: C.T, mejorVuelta: C.mejor }, datos);
+  menuFin = { modo, desglose: r.desglose, record: r.record, tabla }; perfil = r.perfil;
+  if (C.jefe) { const { def, vencido } = C.jefe, q = cobrarJefe(perfil, def, vencido); perfil = q.perfil; menuFin.jefe = { nombre: def.nombre, vencido: !!vencido, premio: q.premio }; }
+  if (modo === 'crono') menuFin.crono = { mejor: C.mejor, anterior, nuevo: r.record };
+  if (modo === 'copa') { const a = carreraDeCopa(perfil, datos), q = anotarCopa(perfil, ord, datos); perfil = q.perfil; menuFin.copa = { tabla: q.tabla, ronda: a?.ronda, rondas: a?.rondas, fin: q.fin }; }
+  const q = comprobarRetos(perfil, { ...C.res, modo, pista: C.def.id, coche: C.coche.id, tipo: C.coche.tipo, dificultad: C.cfg.dificultad, puesto: pu, total: C.lista.length, tiempo: C.T, mejorVuelta: C.mejor, vueltas: C.cfg.vueltas }, datos);
+  perfil = menuFin.perfil = q.perfil; menuFin.retos = q.nuevos; if (!QA) guardado.poner(perfil);
+  if (!solo) festejo();
+}
+// La escena del ganador, sea quien sea: corte de cámara, derrape con humo y el WIN. El que mira pasa a ser C.foco.
+function festejo() {
+  const g = C.foco = C.llegados[0], { t } = C;
+  if (C.red || C.T > g.llego) { /* ya había llegado: vuelve a la meta */ const y = t.punto(6); colocar(g, t, 6, 0); g.vuelta = C.cfg.vueltas; g.vx = y.tx * 45; g.vz = y.tz * 45; g.vel = 45; }
+  Object.assign(g, { px: g.x, py: g.y, pz: g.z, pr: g.rumbo, destruido: 0, aturdido: 0, escudo: 0, enAire: false });
+  for (const l of [C.combate.proyectiles, C.combate.trampas, C.peligros.rocas, C.peligros.chorros]) l.length = 0;
+  for (const c of C.lista) if (c.rotulo) c.rotulo.visible = false;
+  g.vida = g.stats.vidaMax; // sin el humo negro de las averías, que taparía al ganador
+  C.fin.f = crearFestejo(g, t); C.flash = 0.8; D.post.cortar(); C.hud.cuenta(''); C.hud.cine(); controles.tactil(false);
+}
+
+// Tormenta: lo que cae, lo que moja y el rayo. La física recibe solo el agua del suelo.
+const LL = { nub: 0 }, gris = new THREE.Color(), grisN = new THREE.Color(), rayoCol = new THREE.Color('#cfdcff');
+function tiempoTormenta(dt) {
+  const { tor: q, foco: j, ef, t } = C, hud = { aviso: (...a) => cada(() => C.hud.aviso(...a)) }, m = C.mundos[C.iM], p = m.p, seca = 1 - C.tunel; if (!q) { U.uLluvia.value.set(0, 0, 0, 0); U.uPerlas.value = Math.max(0, U.uPerlas.value - dt * 0.2); LL.nub = 0; ef.rayoBrillo(0); cada(() => { C.moja = 0; }); sonido.lluvia(0); return; }
+  if (dt) q.paso(dt, { activa: aj.efectos.tormenta && C.cuenta <= 0, suave: aj.imagen.suavizar });
+  C.clima.agua = q.agua * temas[m.clave].tormenta.moja; LL.nub = q.lluvia * p.nublado;
+  U.uLluvia.value.set(q.lluvia, p.via.par[0] > 0.6 ? 0 : q.agua, LL.nub, q.brillo); U.uPerlas.value = acercar(U.uPerlas.value, Math.max(q.lluvia, q.agua * 0.6) > 0.2 ? 1 : 0, dt ? dt * 0.25 : 1);
+  ef.lluvia(q.lluvia); ef.rayoBrillo(q.brillo * seca); ef.refAgua(j.vx, j.vz); ef.luzAgua(gris.set(p.cielo.medio).lerp(rayoCol, 0.25), 0.9 + q.brillo * 2);
+  cada(() => { C.moja = Math.max(0, C.moja - dt * 0.55); }); C.limpia = (C.limpia || 0) + ((q.lluvia > 0.08 || C.moja > 0.1) && seca > 0.5 || (C.limpia % 1) > 0.03 ? dt / mezcla(2.1, 0.95, Math.max(q.lluvia, C.moja)) : 0);
+  if (!dt) return;
+  if ((C.tLl = (C.tLl || 0) - dt) < 0) { sonido.lluvia(q.lluvia * seca, C.vista === 1); C.tLl = 0.2; }
+  for (const e of q.eventos.splice(0)) {
+    if (e.tipo === 'llueve') hud.aviso('LLUEVE', p.lava !== undefined ? 'El agua hierve sobre la lava' : 'La pista se moja', 'cruce'); else if (e.tipo === 'escampa') hud.aviso('ESCAMPA', 'La pista se irá secando');
+    else if (e.tipo === 'rayo') { const a = j.rumbo + e.ang; ef.rayoCae(cam.position, a, e.d); U.uRayoD.value.set(Math.sin(a), 0.22, Math.cos(a)).normalize(); }
+    else sonido.efecto(e.d < 600 ? 'trueno' : 'truenoLejos', (1.15 - e.d / 1700) * mezcla(0.35, 1, seca));
+  }
+  if (q.lluvia > 0.05 && seca > 0.5) for (const v of C.vs) {
+    const j = C.vs.length > 1 ? v.jug : C.foco;
+    for (let n = q.lluvia * 420 * dt; n > Math.random(); n--) { const s = j.s - 8 + Math.random() ** 1.5 * 42, d = (Math.random() - 0.5) * 2 * t.borde; if (!t.enTunel(s)) { t.punto(s, d, P); ef.gotea(P.x, P.y, P.z); } }
+    if (p.lava !== undefined && Math.random() < q.lluvia * 45 * dt) { const s = j.s + 5 + Math.random() * 110; t.punto(s, (Math.random() < 0.5 ? -1 : 1) * (t.borde + 3 + Math.random() * 45), P); if (m.ter.altura(P.x, P.z) < p.lava + 1) ef.vapor(P.x, p.lava + 0.5, P.z); }
+  }
+}
+
+const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), P = {}, P2 = {};
+const FUERZA = { ametralladora: 0.16, riel: 1.2, lanzallamas: 0.05, misil: 0.7, enjambre: 0.9, pulso: 0.8 }; // retroceso de cada arma
+const CUENTA = { DERRAPE: 'derrapes', SALTO: 'saltos', 'CASI CHOQUE': 'casi', ADELANTAMIENTO: 'adelantamientos' };
+const FLOTA = [[-0.7, 1.7], [0.7, 1.7]]; // por donde sopla el que no tiene ruedas
+function sucesos(dt) { // sonido y chispas de lo que ha pasado en este fotograma
+  const { ef, combate, t, restos } = C, p = C.mundos[C.iM].p, dist = (e) => Math.min(...C.vs.map((v) => Math.hypot(e.x - v.cam.position.x, e.z - v.cam.position.z))), vol = (e) => lim(1.1 - dist(e) / 110, 0, 1), tiembla = (e, f) => cada(() => { C.sacude = Math.max(C.sacude, lim(1.1 - Math.hypot(e.x - cam.position.x, e.z - cam.position.z) / 110, 0, 1) * f); }), pan = (e) => C.vs.length > 1 ? 0 : lim(((e.x - cam.position.x) * cam.matrixWorld.elements[0] + (e.z - cam.position.z) * cam.matrixWorld.elements[2]) / 30, -1, 1);
+  for (const e of combate.quitarEventos()) {
+    const c = C.todos.find((x) => x.id === e.de), v = vol(e), pa = pan(e);
+    if (e.tipo === 'disparo') { sonido.efecto(e.arma, v, pa); const w = armas.find((x) => x.id === e.arma), fu = FUERZA[w.id] || 0; if (fu) { c?.vista?.patea(w.hueco, fu); con(e.de, () => { C.patada = Math.min(1.6, (C.patada || 0) + fu); C.patLado = (Math.random() - 0.5) * fu; }); } if (c && ['bala', 'rayo'].includes(w.tipo)) { const b = c.vista.boca; c.vista.punto('hueco_frontal', v1); ef.fogonazo(v1.x + Math.sin(c.rumbo) * 1.2 * b, v1.y + 0.15 * b, v1.z + Math.cos(c.rumbo) * 1.2 * b, Math.sin(c.rumbo), Math.cos(c.rumbo), c.vx, c.vz); } }
+    else if (e.tipo === 'toca') { const q = t.cercano(e.x, e.z, C.foco.s), l = ladoMuro(t.curvatura(q.s), q.d, t.borde), m = l && restos.muro(q.s, l, C.mundos[C.iM].pared); if (m) ef.chispas(m.x, m.y, m.z, 0, 2, 0, 6); else { restos.calzada(e.x, e.y, e.z, 0.45, 1); ef.chispas(e.x, e.y + 0.1, e.z, 0, 2, 0, 5); } }
+    else if (e.tipo === 'explosion') { ef.explosion(e.x, e.y, e.z, 1); const s = t.cercano(e.x, e.z, C.foco.s); if (Math.abs(s.d) < t.borde) { restos.calzada(e.x, t.altura(s.s, s.d), e.z, 4.5, 2); if (t.borde - Math.abs(s.d) < 2.5) restos.muro(s.s, Math.sign(s.d) || 1, C.mundos[C.iM].pared, 1.1, 2); } restos.onda(e.x, e.z, 8); sonido.efecto('explosion', v, pa); tiembla(e, 0.8); }
+    else if (e.tipo === 'rayo') { ef.rayo(e); if (!e.a) { const q = t.cercano(e.x2, e.z2); if (Math.abs(q.d) > t.medio) { restos.muro(q.s, Math.sign(q.d), C.mundos[C.iM].pared, 0.55); ef.chispas(e.x2, e.y2, e.z2, 0, 3, 0, 16, [2, 4, 6]); } } } else if (e.tipo === 'pulso') ef.pulso(e); else if (e.tipo === 'llama') ef.llama(e, c?.vx || 0, c?.vz || 0);
+    else if (e.tipo === 'bloqueado') { ef.chispas(e.x, e.y + 0.8, e.z, 0, 0, 0, 10, [0.6, 3, 5]); sonido.efecto('bloqueado', v, pa); }
+    else if (e.tipo === 'impacto') { const o = C.todos.find((x) => x.id === e.a); if (o && c && ['ametralladora', 'riel', 'enjambre'].includes(e.arma)) { const h = Math.hypot(o.x - c.x, o.z - c.z) || 1; for (let i = e.arma === 'riel' ? 4 : 1; i > 0; i--) restos.bala(o, (o.x - c.x) / h, (o.z - c.z) / h); } if (o?.trafico) { o.golpe = 1.4; o.velGiro = (C.az() - 0.5) * 3; } ef.chispas(e.x, e.y + 0.7, e.z, o?.vx * 0.6 || 0, 1, o?.vz * 0.6 || 0, 8); sonido.efecto('impacto', v * 0.8, pa); con(e.a, () => { C.sacude = Math.max(C.sacude, 0.4); }); }
+    else if (e.tipo === 'destruido') { if (C.red && !e.red) di({ t: 'roto', e }); ef.explosion(e.x, e.y, e.z, 1.1); const roto = C.todos.find((x) => x.id === e.a); if (roto?.vista) { restos.revienta(roto, C.clima.gravedad); restos.calzada(roto.x, roto.y, roto.z, 6, 2); } sonido.efecto('destruido', v, pa); if (roto?.jefe) { caeJefe(e.de); continue; } con(e.de, () => { if (e.a !== e.de) C.res.destruidos++; C.hud.aviso('DESTRUIDO', C.todos.find((x) => x.id === e.a)?.nombre || '', 'arma'); }); con(e.a, () => C.hud.aviso('COCHE DESTRUIDO', 'Reapareces en 2 s', 'malo')); }
+  }
+  for (const c of C.todos) if (!(c.destruido > 0)) restos.choca(c, (o) => { ef.chispas(o.x, o.y + 0.4, o.z, c.vx * 0.6, 2, c.vz * 0.6, 5, [2, 1.4, 0.8]); sonido.efecto('choque', vol(o) * (o.tipo === 'cono' ? 0.18 : 0.4), pan(o)); con(c.id, () => { C.sacude = Math.max(C.sacude, o.tipo === 'cono' ? 0.2 : 0.4); }); });
+  restos.paso(dt, C.vs.map((v) => v.jug));
+  for (const g of C.peligros.golpes.splice(0)) { ef.explosion(g.x, g.y, g.z, g.chorro ? 0.6 : 1.2); sonido.efecto('explosion', vol(g), pan(g)); tiembla(g, 0.7); }
+  cada(() => { const { jug, hud, puntos } = C;
+  for (const e of puntos.quitarEventos()) { const cu = CUENTA[e.tipo]; if (cu) C.res[cu]++; hud.aviso(e.titulo, e.detalle); if (/CASI/.test(e.titulo)) sonido.efecto('casi', 0.7); }
+  if (jug.choque > 3 || jug.topa > 3) { const f = Math.max(jug.choque, jug.topa || 0); if (!C.tGolpe || C.tGolpe < 0) { sonido.efecto('choque', lim(f / 16, 0.2, 1)); C.tGolpe = 0.22; C.res.choques++; C.sacude = Math.max(C.sacude, lim(f / 18, 0, 1)); if (f > 8) puntos.golpe(); } } jug.topa = 0; C.tGolpe -= dt; });
+  if (C.fin?.f && C.fin.f.t < 5) for (let n = lim(C.foco.derrape * 1.4, 0, 1) * 55 * dt; n > Math.random(); n--) for (const [l, b] of C.foco.vista.huellas.length ? C.foco.vista.huellas : FLOTA) { const c = C.foco, sx = Math.sin(c.rumbo), cz = Math.cos(c.rumbo), wx = c.x - cam.position.x, wz = c.z - cam.position.z, w = Math.hypot(wx, wz) || 1; ef.quemado(c.x - sx * b - cz * l, c.y, c.z - cz * b + sx * l, c.vx, c.vz, p.polvo, wx / w, wz / w, (sx * wx + cz * wz) / w > 0 ? 0.16 : 0.62); } // delante del coche, un velo: que se le vea
+  for (const c of C.fin?.f ? [C.foco] : C.jefe?.fase === 'dentro' ? [...C.lista, C.jefe.c] : C.lista) {
+    if (c.destruido > 0) { if (Math.random() < 0.5) ef.polvo(c.x, c.y + 0.8, c.z, 0, 0, 1.3, '#3a3634', 1.8); continue; }
+    const ve = Math.abs(c.vel), sx = Math.sin(c.rumbo), cz = Math.cos(c.rumbo), rx = -cz, rz = sx, lejos = dist(c) > 130; if (lejos) continue;
+    if (c.roce > 0.2 && c.choque > 0.3) { const l = Math.sign(c.d); C.t.punto(c.s, l * (t.borde - 0.1), P); ef.chispas(P.x, P.y + 0.5, P.z, c.vx * 0.7, 1, c.vz * 0.7, 4); }
+    const suelto = p.nieve || ['desierto', 'volcan', 'galaxia', 'luna', 'abismo'].includes(C.mundos[C.iM].clave), agua = C.tor ? C.tor.agua * (t.enTunel(c.s) ? 0.15 : 1) : 0, mojado = agua > 0.3; let f = c.derrape * 1.1 + (c.entrada.mano && ve > 8 ? 0.4 : 0) + (suelto && ve > 14 ? 0.3 : 0) ; if (c.enAire) f = 0;
+    if (mojado && ve > 7 && !c.enAire) { const k = lim((ve - 5) / 45, 0, 1) * agua; if (c.parche > 0.45) { ef.charco(c.x + sx * 0.9, c.y, c.z + cz * 0.9, c.vx, c.vz, rx, rz, lim(ve / 40, 0.25, 1) * (c.enCharco ? 1 : 1.6), c.enCharco ? dt : dt * 4); if (!c.enCharco) sonido.efecto('salpica', vol(c) * lim(ve / 35, 0.3, 1), pan(c)); cada(() => { const { jug } = C; if (c === jug || Math.hypot(c.x - jug.x, c.z - jug.z) < 11) C.moja = Math.max(C.moja, c === jug ? 0.75 : 0.95); }); } c.enCharco = c.parche > 0.45; for (const [l, b] of c.vista.huellas.length ? c.vista.huellas : FLOTA) ef.estela(c.x - sx * (b + 0.3) + rx * l, c.y, c.z - cz * (b + 0.3) + rz * l, c.vx, c.vz, k, dt); }
+    if (c.stats.flota && ve > 8 && !c.enAire && Math.random() < 30 * dt) ef.polvo(c.x - sx * 1.8, c.y, c.z - cz * 1.8, c.vx, c.vz, 0.35, p.polvo, 0.8);
+    for (const [l, b] of c.vista.huellas) { const x = c.x - sx * b + rx * l, z = c.z - cz * b + rz * l; if (f > 0.15 && !C.fin?.f && Math.random() < Math.min(1, f * 60 * dt)) ef[p.vacio ? 'regolito' : 'polvo'](x, c.y, z, c.vx, c.vz, Math.min(1, f), p.polvo, mojado ? 0.8 : 1); C.t.punto(c.s, c.d, P); ef.huella(c.id + l, x, c.y, z, rx, rz, c.enAire ? 0 : Math.max(c.derrape, c.entrada.mano && ve > 6 ? 0.6 : 0, suelto && ve > 4 ? 0.3 : 0)); }
+    if (c.usaNitro) for (const q of ['escape_i', 'escape_d']) ef.nitro(c.vista.punto(q, v1), c.vx, c.vz, sx, cz, c.vista.grupo.quaternion);
+    if (c.vida < c.stats.vidaMax * 0.35 && Math.random() < 0.4) ef.polvo(c.x + sx, c.y + 0.7, c.z + cz, c.vx, c.vz, 1.2, '#26221f', 1);
+    if (c.saltoS > 0.35) { for (let i = 0; i < 8; i++) ef[p.vacio ? 'regolito' : 'polvo'](c.x, c.y, c.z, c.vx, c.vz, 1, p.polvo, 1.3); con(c.id, () => { C.sacude = Math.max(C.sacude, 0.5); sonido.efecto('choque', 0.35); }); } c.saltoS = 0;
+  }
+  cada(() => { const { jug } = C; if (C.foco.derrape > 0.3 && (C.tDer = (C.tDer || 0) - dt) < 0) { sonido.efecto('derrape', C.foco.derrape * (C.tor?.agua > 0.4 || p.nieve ? 0.25 : 0.7)); C.tDer = 0.28; }
+  if (jug.usaNitro && !C.eraNitro) sonido.efecto('nitro', 0.9); C.eraNitro = jug.usaNitro; });
+}
+
+const ancho = () => innerWidth / D.partes, esAlta = () => ancho() < innerHeight * 0.8;
+// Dos planos: a ras de suelo con teleobjetivo mientras llega de lado, y rodeándolo de cerca cuando gira
+function camaraFestejo(c, x, y, z) {
+  const { t } = C, f = C.fin.f, u = f.t, alta = esAlta(), dm = t.borde - 0.6;
+  if (u < CORTE) { t.punto(f.sFin + 10, f.sg * dm * 0.7, P2); v2.set(P2.x, P2.y + 0.75, P2.z); v3.set(x, y + 0.65, z); cam.fov = lim(Math.atan((alta ? 7.5 : 3.1) / v2.distanceTo(v3)) * 115, 7, alta ? 84 : 44); }
+  else {
+    if (!f.corte) { f.corte = true; D.post.cortar(); const g = !!c.mando, dos = C.fin.detalle; C.hud.win(g ? 'WIN' : 'GANA ' + c.nombre.toUpperCase(), g ? `${dos ? c.nombre : C.def.nombre} · ${tiempoTxt(c.llego)}` : dos || `Tú, ${C.fin.puesto}.º de ${C.lista.length}`, g); if (g) sonido.efecto('victoria', 1); }
+    const an = f.rumboFin + 0.75 + (u - 5) * 0.28, R = alta ? 9.5 : 6.6; t.punto(f.sFin, 0, P2); v3.set(mezcla(P2.x, x, 0.5), y + (alta ? 1.2 : 1.35), mezcla(P2.z, z, 0.5)); v2.set(P2.x + Math.sin(an) * R, 0, P2.z + Math.cos(an) * R);
+    const n = t.cercano(v2.x, v2.z, f.sFin); if (Math.abs(n.d) > dm) { t.punto(n.s, Math.sign(n.d) * dm, P2); v2.x = P2.x; v2.z = P2.z; } v2.y = t.altura(n.s, lim(n.d, -dm, dm)) + 1.05; cam.fov = alta ? 66 : 46;
+  }
+  cam.position.copy(v2); cam.up.set(0, 1, 0); cam.lookAt(v3);
+}
+
+// Presentación antes de la cuenta atrás, con tu coche y en directo: morro, rueda, puesto de mando y trasera. Un toque o una tecla la salta
+const PLANO = 1.35, PLANOS = 4;
+function finIntro() { if (!C?.intro) return; C.intro = null; C.hud.cine(false); controles.tactil(true); C.camIni = false; D.post.cortar(); }
+function camaraIntro(c, x, y, z, r) {
+  const i = C.intro, u = i.t / PLANO - i.n, s = Math.sin(r), k = Math.cos(r), la = c.stats.largo / 2, an = c.stats.ancho / 2, alta = esAlta(), en = (o, f, d, h) => o.set(x + s * f - k * d, y + h, z + k * f + s * d); // f hacia delante, d a la derecha
+  if (i.n === 0) { en(v2, la + 2.3 - u * 0.5, 1.25 - u * 0.9, 0.42); en(v3, la - 1.2, 0.1, 0.62); cam.fov = alta ? 66 : 38; }
+  else if (i.n === 1) { en(v2, la * 0.62 + 0.9 - u * 0.5, an + 1.45, 0.38); en(v3, la * 0.6, an - 0.1, 0.4); cam.fov = alta ? 62 : 34; }
+  else { const q = u * u * (3 - 2 * u); en(v2, -la - 1.7 - q * 2.6, 1.1 * (1 - q), 0.5 + q * 0.95); en(v3, 2 + q * 6, 0, 0.75 + q * 0.2); cam.fov = mezcla(alta ? 66 : 42, aj.imagen.fov - (alta ? 2 : 13), q); }
+  cam.position.copy(v2); cam.up.set(0, 1, 0); cam.lookAt(v3);
+}
+
+function camara(dt, a) {
+  const { t, foco: c } = C, v = c.vista.grupo, x = v.position.x, y = v.position.y, z = v.position.z, r = v.rotation.y, ve = Math.max(0, c.vel), atras = C.ent?.atras && !C.auto, k = lim(ve / 75, 0, 1.2), fov = aj.imagen.fov;
+  const prim = C.prim = (C.intro ? C.intro.n === 2 : C.vista === 1) && (C.cabina || c.vista.abierto) && !C.fin && !atras, enCab = prim && !!C.cabina; if (C.cabina) C.cabina.grupo.visible = enCab; v.visible = !enCab; c.vista.primera(prim); cam.near = prim ? 0.06 : 0.3;
+  C.patada = (C.patada || 0) * Math.exp(-dt * 11); const pat = aj.imagen.sacudida ? C.patada : 0;
+  C.sacude = Math.max(0, C.sacude - dt * 2.2); const sa = aj.imagen.sacudida ? C.sacude * C.sacude * 0.35 + k * k * 0.006 : 0, sh = (f) => (Math.sin(C.T * 61 * f + f * 9) + Math.sin(C.T * 37 * f)) * sa * 0.5;
+  if (C.fin?.f) camaraFestejo(c, x, y, z);
+  else if (C.intro && !prim) camaraIntro(c, x, y, z, r);
+  else if (prim) {
+    v.updateMatrixWorld(true); if (c.vista.camara) c.vista.camara.getWorldPosition(cam.position); else cam.position.set(x, y + 1, z); v.children[0].getWorldQuaternion(cam.quaternion); if (!enCab) cam.quaternion.slerp(v.quaternion, 0.5); /* al tumbar, la cabeza se queda a medio camino */ else { C.cabina.grupo.position.copy(cam.position); C.cabina.grupo.quaternion.copy(cam.quaternion); C.cabina.paso(c.entrada.giro, C.rpm || 0, ve / 90, dt); C.cabina.grupo.updateMatrixWorld(true); }
+    cam.rotateY(Math.PI - lim(c.velGiro * 0.12, -0.12, 0.12)); cam.position.y += sh(1) * 0.1; cam.rotateX(pat * 0.016); cam.rotateZ((C.patLado || 0) * pat * 0.02); cam.fov = mezcla(cam.fov, fov - 2 + k * 6, Math.min(1, dt * 5));
+    camR.position.set(x - Math.sin(r) * 1.5, y + 1.35, z - Math.cos(r) * 1.5); camR.lookAt(x - Math.sin(r) * 30, y + 0.8, z - Math.cos(r) * 30); camR.updateMatrixWorld();
+  } else if (C.vista === 4 && !C.fin && !atras) { // sobre el morro, sujeta a la carrocería: cabecea y se inclina con ella
+    v.updateMatrixWorld(true); const [cy, cz] = c.vista.morro(); v.children[0].localToWorld(cam.position.set(0, cy + (c.vista.armas.frontal ? 0.16 : 0), cz)); v.children[0].getWorldQuaternion(cam.quaternion); cam.quaternion.slerp(v.quaternion, 0.5); cam.rotateY(Math.PI - lim(c.velGiro * 0.1, -0.1, 0.1)); cam.rotateX(-0.075 + pat * 0.016); cam.position.y += sh(1) * 0.12; cam.near = 0.08; cam.fov = mezcla(cam.fov, fov - 2 + k * 9 + (c.usaNitro ? 6 : 0), Math.min(1, dt * 5));
+  } else {
+    const alta = esAlta(), lejos = (alta ? 6.2 : C.vs.length > 1 ? 5.7 : 4.7) - (4.44 - Math.min(4.44, c.stats.largo)) * 0.5, alto = alta ? 1.9 : C.vs.length > 1 ? 1.65 : 1.42, sagital = C.vista === 2 && !atras && !C.fin, aerea = C.vista === 3 && !atras && !C.fin; let rv = Math.atan2(c.vx, c.vz); let q = rv - r; q = Math.atan2(Math.sin(q), Math.cos(q)); if (ve < 6) q = 0;
+    let ang = r + q * 0.45 + (atras ? Math.PI : 0); if (C.fin) ang += C.fin.t * 0.35 + 0.4;
+    if (!C.camIni) { C.camIniS = false; C.camA = ang; C.camY = y; C.camIni = true; } let da = ang - C.camA; da = Math.atan2(Math.sin(da), Math.cos(da)); C.camA += atras !== C.eraAtras ? da : da * Math.min(1, dt * (aerea ? 4 : 7.5)); C.eraAtras = atras; C.camY += (y - C.camY) * Math.min(1, dt * (c.enAire ? 5 : 16));
+    const L = lejos + k * 0.8 + (c.usaNitro ? 0.7 : 0); C.camD = mezcla(C.camD ?? L, L, Math.min(1, dt * 4));
+    if (sagital) { // de perfil, desde el lado exterior y adelantada: el coche queda en el tercio de atrás y se ve lo que viene
+      const T = t.tunel, dentro = c.s > T.a - 45 && c.s < T.b + 12, dC = t.cercano(x, z, c.s).d, meta = dentro ? (dC < 1.5 ? 1 : -1) * (t.borde - 0.7) - dC : Math.min(7.6, t.borde + 3.6 - dC); // en el túnel, por el lado con más hueco
+      C.camS = C.camIniS ? mezcla(C.camS, meta, Math.min(1, dt * 2.6)) : meta; C.camIniS = true; const ad = 0.5 + k * 0.9, sn = Math.sin(C.camA), cs = Math.cos(C.camA);
+      v2.set(x + sn * ad - cs * C.camS, 0, z + cs * ad + sn * C.camS); const suelo = C.mundos[C.iM].ter.altura(v2.x, v2.z), n = t.cercano(v2.x, v2.z, c.s), via = Math.abs(n.d) < t.borde ? t.altura(n.s, n.d) : -99;
+      const tapa = Math.min(4.6, 1.2 * (1 + Math.max(0, n.d - t.borde) / Math.max(0.4, t.borde - dC + 0.4))); // desde fuera del muro, lo bastante alta para ver el coche entero por encima
+      v2.y = Math.max(C.camY + 2.15 + 2.2 * (1 - Math.min(1, Math.abs(C.camS) / 4)), C.camY + tapa, via + 0.8, dentro ? -99 : suelo + 0.9); v3.set(x + sn * (ad + 0.6 + k * 0.9), C.camY + 0.7, z + cs * (ad + 0.6 + k * 0.9));
+    }
+    else if (aerea) { // sube en cuanto hay cielo; bajo el túnel, a la altura de siempre
+      const T = t.tunel, techo = c.s > T.a - 40 && c.s < T.b + 6; C.camS = C.camIniS ? mezcla(C.camS, techo ? 0 : 1, Math.min(1, dt * (techo ? 4 : 1.6))) : techo ? 0 : 1; C.camIniS = true; const h = C.camS, sn = Math.sin(C.camA), cs = Math.cos(C.camA), det = mezcla(C.camD, 9 + k * 2, h), ade = mezcla(5, 8 + k * 5, h);
+      v2.set(x - sn * det, 0, z - cs * det); const n = t.cercano(v2.x, v2.z, c.s), dm = t.borde - 0.5; if (Math.abs(n.d) > dm) { t.punto(n.s, Math.sign(n.d) * dm, P2); v2.x = P2.x; v2.z = P2.z; }
+      v2.y = Math.max(C.camY + mezcla(alto, 19 + k * 5, h), t.altura(n.s, lim(n.d, -dm, dm)) + 0.7); v3.set(x + sn * ade, C.camY + 1 - h, z + cs * ade);
+    }
+    else {
+      v2.set(x - Math.sin(C.camA) * C.camD, 0, z - Math.cos(C.camA) * C.camD); const n = t.cercano(v2.x, v2.z, c.s), dm = t.borde - 0.5; if (Math.abs(n.d) > dm) { t.punto(n.s, Math.sign(n.d) * dm, P2); v2.x = P2.x; v2.z = P2.z; }
+      v2.y = Math.max(C.camY + alto, t.altura(n.s, lim(n.d, -dm, dm)) + 0.7); v3.set(x + Math.sin(C.camA) * 5, C.camY + 1.0, z + Math.cos(C.camA) * 5);
+    }
+    cam.position.copy(v2); cam.position.x += sh(1); cam.position.y += sh(1.3); cam.up.set(0, 1, 0); cam.lookAt(v3); if (pat > 0.01 && !aerea) { cam.position.addScaledVector(v1.set(Math.sin(r), 0, Math.cos(r)), -pat * 0.16); cam.rotateX(pat * 0.011); cam.rotateZ((C.patLado || 0) * pat * 0.02); } if (!sagital && !aerea) cam.rotateZ(lim(c.velGiro * k * 0.035, -0.05, 0.05)); cam.fov = mezcla(cam.fov, sagital ? fov - 4 + k * 5 : fov - (alta ? 2 : 13) + k * k * 15 + (c.usaNitro ? 7 : 0), Math.min(1, dt * 4));
+  }
+  cam.aspect = ancho() / innerHeight; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+}
+// Un coche pegado a la cámara taparía la pantalla: se deja de dibujar
+function despeja() {
+  if (C.vs.length > 1) for (const o of C.todos) o.vista.grupo.visible = o.visto; // lo que quitó la otra vista
+  const c = C.foco; if (!C.prim) for (const o of C.todos) { if (o === c) continue; const dx = cam.position.x - o.x, dz = cam.position.z - o.z, so = Math.sin(o.rumbo), co = Math.cos(o.rumbo), lg = (o.trafico ? o.largo || 1.4 : 1) * 2.4 + 1.3; if (Math.abs(dx * so + dz * co) < lg && Math.abs(dx * co - dz * so) < 1.9 && Math.abs(cam.position.y - o.y) < 3.2) o.vista.grupo.visible = false; }
+}
+
+let ritmo = crearRitmo(); const talla = () => D.tam({ ...aj.imagen, escala: aj.imagen.escala * ritmo.escala }), fxLigero = { reflejo: false, oclusion: false, causticas: false, profundidad: false };
+const plano = { p: new THREE.Vector3(), n: new THREE.Vector3(0, 1, 0) }, onda = new THREE.Vector3(), hazCol = new THREE.Color();
+function pinta(dt) {
+  const { t, foco: c, luces } = C, m = C.mundos[C.iM], p = m.p, dentro = t.enTunel(c.s) ? 1 : 0; C.tunel += (dentro - C.tunel) * Math.min(1, dt * 5); U.uTiempo.value = C.T;
+  const g = c.vista.grupo.position, sx = Math.sin(c.rumbo), cz = Math.cos(c.rumbo); v1.set(Math.round((g.x + sx * 26) / 9) * 9, Math.round(g.y / 6) * 6, Math.round((g.z + cz * 26) / 9) * 9); /* a saltos: mientras no salte, la sombra del mundo se aprovecha (dibujo.js) */ luces.sol.target.position.copy(v1); luces.sol.position.copy(v1).addScaledVector(m.cielo.solDir, 190);
+  luces.sol.castShadow = true; luces.sol.shadow.intensity = aj.efectos.sombras ? 1 : 0; const br = (C.tor?.brillo || 0) * (1 - C.tunel), nb = LL.nub; luces.sol.color.set(p.sol.color).lerp(rayoCol, Math.min(1, br * 1.5 + nb * 0.6)); luces.sol.intensity = p.sol.fuerza * (1 - nb * 0.8) * (1 - C.tunel * 0.94) + br * 5; C.esc.environmentIntensity = p.ambiente * (1 - C.tunel * 0.62) * (1 - nb * 0.3) + br * 1.6;
+  const f = Math.max(p.faros, C.tunel * 0.7); luces.foco.intensity = f * 26; luces.foco.position.set(g.x + sx * 2, g.y + 0.75, g.z + cz * 2); luces.foco.target.position.set(g.x + sx * 26, g.y - 1.2 + t.enS(t.pend, c.s) * 26, g.z + cz * 26);
+  // Luz de cada coche cercano sobre la calzada, y sus haces cuando hay agua o niebla en el aire
+  { const no = Math.max(p.faros, C.tunel * 0.6), L = C.todos.filter((o) => o.vista.grupo.visible && !(o.destruido > 0) && Math.hypot(o.x - g.x, o.z - g.z) < 90).sort((a, b) => Math.hypot(a.x - g.x, a.z - g.z) - Math.hypot(b.x - g.x, b.z - g.z)); if (!L.includes(c)) L.unshift(c); const n = no < 0.2 ? 0 : Math.min(L.length, aj.imagen.calidad === 'baja' ? 2 : 6); U.uNCo.value = n;
+    for (let i = 0; i < n; i++) { const o = L[i], q = o.vista.grupo.position; U.uCo.value[i].set(q.x, q.z, Math.sin(o.rumbo), Math.cos(o.rumbo)); U.uFr.value[i].set(no * (0.2 + 1.6 * (o.entrada?.freno || C.cuenta > 0 ? 1 : 0)), no * (o === c ? 0.75 : 0.9)); }
+    C.ef.haces(L.filter((o) => o !== c || !C.prim), no < 0.5 ? 0 : (0.05 + 0.10 * (C.tor?.lluvia || 0)) * (1 - C.tunel * 0.5)); }
+  // Farolas que resbalan por la carrocería: las del túnel o las de la calle
+  { const L = dentro ? [7, 3.4, 6.9, 7 * C.tunel, p.luzTunel] : p.lamp || [40, 6, 8, 0, '#fff'], q = t.punto(c.s, c.d, P2); U.uViaO.value.set(g.x, q.y, g.z); U.uViaT.value.set(q.tx, q.tz, c.s, c.d); U.uLamp.value.set(L[0], L[1], L[2], L[3]); U.uLampCol.value.set(L[4]); }
+  // Tormenta de arena por tramos
+  let dens = p.niebla.dens; if (p.tormenta) { const q = c.s / t.largo, k = lim((q - p.tormenta.a) * 14, 0, 1) * lim((p.tormenta.b - q) * 14, 0, 1); dens += k * p.tormenta.dens; U.nCol.value.set(p.niebla.color).lerp(new THREE.Color(p.tormenta.color), k); U.nPar.value.w = mezcla(p.niebla.max, 0.985, k); } if (C.tor) { const n = nb * 0.8; gris.set(p.niebla.color); const g = (gris.r + gris.g + gris.b) / 3 * 0.8; gris.lerp(grisN.setRGB(g, g, g * 1.08), n); U.nCol.value.copy(gris).lerp(rayoCol, br * 0.35); U.nColSol.value.set(p.niebla.sol).lerp(gris, n); dens += nb * 0.0016; } U.nPar.value.x = dens * (1 - C.tunel * 0.6);
+  let esp = null; const via = p.espejo === 'via' || C.tor?.agua > 0.12; if (p.espejo === 'agua' && !via) { plano.n.set(0, 1, 0); plano.p.set(g.x, p.agua.nivel, g.z); plano.turno = C.vs.length < 2; esp = plano; } else if (via && C.tunel < 0.9) { const s = c.s + 10, q = t.punto(s, 0, P2), pe = t.enS(t.pend, s), pr = t.enS(t.per, s); plano.turno = p.espejo === 'agua' && C.vs.length < 2; plano.n.set(-pe * q.tx + pr * q.tz, 1, -pe * q.tz - pr * q.tx).normalize(); plano.p.set(q.x, q.y - t.altRampa(s, 0), q.z); esp = plano; }
+  U.uEspVia.value = esp && via ? 1 : 0; if (C.eraVia !== via) { D.sinEspejo(); C.eraVia = via; }
+  C.flash = Math.max(0, (C.flash || 0) - dt * 2.4); const o = p.onda; onda.set(o[0], o[1], c.usaNitro ? 1 : 0); D.post.uf.onda.value.copy(onda); D.post.uf.dest.value.set(1, 0.96, 0.9, C.flash * C.flash * 0.9);
+  U.uInt.value = C.cabina?.grupo.visible ? 1 : 0;
+  { const enC = C.cabina?.grupo.visible, l = C.tor?.lluvia || 0; D.post.uf.gotas.value.set((enC ? Math.max(l * 1.1, C.moja) : C.prim ? Math.max(l * 0.55, C.moja) : Math.max(l * 0.3, C.moja * 0.75)) * (1 - C.tunel), enC ? 1 : 0, (C.limpia || 0) % 1, enC ? cam.near : 0); }
+  C.desenf = aj.imagen.desenfoque ? lim((dt > 0 ? 1 / (dt * 60) : 1), 0.4, 1.6) * (0.75 + 0.45 * (C.empuje = mezcla(C.empuje || 0, c.usaNitro ? 1 : 0, Math.min(1, dt * 5)))) : 0; // con el nitro, el mundo se estira más
+  // Foco: el ganador en su escena; dentro, el salpicadero queda suave; en carrera, solo lo muy lejano
+  const dF = C.fin?.f || C.intro && !C.prim ? cam.position.distanceTo(g) : 0; C.enfoca = dF ? [Math.max(0.3, dF - 3), dF + 4, 14, 0.016] : U.uInt.value ? [0.55, 90, 160, 0.006] : C.vista === 4 ? [1.1, 100, 160, 0.006] : C.vista === 0 ? [1.6, 85 - Math.min(35, c.vel * 0.4), 130, c.usaNitro ? 0.009 : 0.0045] : null;
+  D.cuadro({ foco: C.enfoca, esc: C.esc, cam, fx: ritmo.ligero ? { ...aj.efectos, ...fxLigero } : aj.efectos, grado: p.grado, haz: p.haz && { f: p.haz[0] * (1 - nb * 0.85), luz: luces.sol, color: hazCol.set(p.sol.color).multiplyScalar(p.sol.fuerza), nubes: p.haz[1], dibujo: p.haz[2] || 0.0007, base: g.y, caida: p.haz[3] ?? 0.03 }, solDir: m.cielo.solDir, rayos: p.rayos * (1 - C.tunel), desenfoque: C.desenf, tiempo: C.T, espejo: esp, parte: C.v.i, vivo: C.vs.length > 1 ? null : { // el cubo de reflejos sigue a un solo coche
+     p: v3.set(g.x, g.y + 1.1, g.z), ocultar: [c.vista.grupo, C.cabina?.grupo] }, ocultarEspejo: via ? C.ocultar : C.ocultar.filter((o) => !o.userData?.via), retro: C.vista === 1 && C.cabina && !C.fin ? camR : null, cabina: C.cabina?.grupo });
+}
+
+function pintaTodo(dt) { cada(() => { despeja(); if (C.vs.length > 1) C.ef.ojo(cam.position, C.t.enTunel(C.foco.s)); C.mundos[C.iM].paso(C.T, cam.position); pinta(dt); }); }
+
+const QUIETO = { acel: 0, freno: 0, giro: 0 };
+const CORTES = [0, 16, 27, 39, 52, 66, 999];
+function carrera(dt) {
+  const { t } = C, duo = C.vs.length > 1; let alto = false;
+  cada((v) => { const { jug, hud } = C, k = C.ent = C.enMenu ? QUIETO : controles.leer(v.i);
+  if (k.pausa && C.fin?.f) C.fin.t = DURA; else if (k.pausa && !C.fin) alto = true; if (k.camara) { C.vista = SIGUE[C.vista]; if (duo && C.vista === 1) C.vista = 4; if (!duo) aj.imagen.vista = C.vista; hud.aviso(...VISTAS[C.vista]); if (!QA && !duo) guardado.poner(perfil); C.camIni = false; D.post.cortar(); } if (k.volver && jug.destruido <= 0 && C.cuenta <= 0) { colocar2(jug, 6); D.post.cortar(); C.camIni = false; }
+  // Atascado: pide moverse y no se mueve (muro, tráfico encima…) → de vuelta al centro sin tener que pulsar nada
+  C.quieto = C.cuenta <= 0 && !C.fin && !jug.llego && !C.auto && Math.max(k.acel, k.freno) > 0.5 && Math.hypot(jug.vx, jug.vz) < 1.5 && jug.aturdido <= 0 && jug.destruido <= 0 ? (C.quieto || 0) + dt : 0;
+  if (C.quieto > 1.3) { C.quieto = 0; colocar2(jug, 6); D.post.cortar(); C.camIni = false; hud.aviso('DE VUELTA A LA PISTA', ''); }
+  });
+  if (alto) { ponerPausa(true); return; }
+  if (C.espera && (C.red.aviso -= dt) < 0) { C.red.aviso = 2; C.hud.aviso('PREPARADOS', 'Esperando a que carguen todos'); }
+  if (C.intro) { const i = C.intro; i.t += dt; const n = Math.floor(i.t / PLANO); if (n >= PLANOS) finIntro(); else if (n !== i.n) { i.n = n; D.post.cortar(); } if (C.intro) C.ent = { ...QUIETO, giro: n === 1 ? Math.sin(i.t * 4) * 0.9 : n === 2 ? Math.sin(i.t * 3) * 0.5 : 0, acel: n === 3 ? 1 : 0 }; }
+  if (C.cuenta > 0 && !C.espera && !C.intro) { C.cuenta = C.red ? (C.red.t0 - performance.now()) / 1000 : C.cuenta - dt; const n = Math.ceil(C.cuenta); if (n !== C.ultCuenta && n <= 3) { cada(() => C.hud.cuenta(n > 0 ? String(n) : 'YA')); sonido.efecto(n > 0 ? 'cuenta' : 'salida', 1); C.ultCuenta = n; } }
+  if (duo && !C.fin && C.T - Math.min(...C.vs.map((v) => v.jug.llego || Infinity)) > ESPERA) finDuelo();
+  C.acum += Math.min(dt, 0.1); while (C.acum >= DT) { paso(DT); C.acum -= DT; } if (C.red) emite(dt); const a = C.acum / DT;
+  if (C.mundos.length > 1) ponerMundo(Math.abs(C.foco.vuelta + (C.foco.s > t.tunel.medio ? 1 : 0)) % 2);
+  const flojo = aj.imagen.calidad === 'baja', dc = flojo && C.vs.length < 2 && C.vista !== 1 && cam.getWorldDirection(v3); for (const c of C.todos) { const le = Math.min(...C.vs.map((v) => Math.hypot(c.x - v.cam.position.x, c.z - v.cam.position.z))), lej = le > 420 || !!C.fin?.f && c !== C.foco || dc && !c.mando && le > 34 && (c.x - cam.position.x) * dc.x + (c.z - cam.position.z) * dc.z < 0; /* a la espalda no se dibuja */ c.cerca = le < 28 && (!!c.mando || aj.imagen.calidad !== 'baja'); /* en calidad baja, el detalle de ruedas y matrícula solo en el tuyo */ c.lejos = !c.mando && le > (flojo ? 42 : 130) && (flojo ? 2 : 1); c.vista.grupo.visible = c.visto = !lej; if (!lej || c.mando) c.vista.paso(c, t, a, dt); }
+  cada((v) => { const { jug, ent: k } = C;
+  let mar = 1; while (jug.vel > CORTES[mar]) mar++; const rpm = jug.enAire ? 0.95 : lim((jug.vel - CORTES[mar - 1]) / ((mar > 5 ? 88 : CORTES[mar]) - CORTES[mar - 1]), 0, 1) * 0.68 + 0.28; C.rpm = mezcla(C.rpm ?? 0.2, C.cuenta > 0 ? (k.acel ? 0.85 : 0.18) : jug.vel < 1 ? 0.15 : rpm, Math.min(1, dt * 10)); if (C.fin?.f) C.rpm = mezcla(C.rpm, C.foco.entrada.acel ? 0.92 : 0.15, Math.min(1, dt * 6)); sonido.motor(C.rpm, C.cuenta > 0 ? k.acel : C.foco.entrada.acel, Math.abs(jug.vel), t.enTunel(jug.s), jug.stats.tono || (jug.stats.inclina ? 1.45 : 1), duo ? v.i * 2 - 1 : 0); v.marcha = mar;
+  if (!C.fin) { C.res.velMax = Math.max(C.res.velMax, jug.vel * 3.6); C.res.lluvia = Math.max(C.res.lluvia, C.tor?.lluvia || 0); }
+  });
+  tiempoTormenta(C.espera ? 0 : dt); sucesos(dt); cada(() => camara(dt, a)); pasoSombra(dt); const objs = []; for (const p of C.combate.proyectiles) objs.push({ k: 'p' + p.id, o: p }); for (const p of C.combate.trampas) objs.push({ k: 't' + p.id, o: p, trampa: 1 }); for (const p of C.peligros.rocas) objs.push({ k: 'r' + p.s, o: p, roca: 1 }); for (const p of C.peligros.chorros) objs.push({ k: 'g' + p.s, o: p, chorro: 1 }); C.ef.objetos(objs, t, dt, C.T);
+  C.ef.paso(dt, cam.position, t.enTunel(C.foco.s));
+  const ord = orden(); cada((v) => { const { jug, hud } = C; hud.actualizar({ cabina: !!C.cabina?.grupo.visible, vuelta: lim(jug.vuelta + 1, 1, C.cfg.vueltas), vueltas: C.cfg.vueltas, tiempo: C.tVuelta, mejor: C.mejor ?? perfil.records[C.def.id]?.vuelta, puesto: C.fin?.puesto || ord.indexOf(jug) + 1, total: C.lista.length, kmh: Math.abs(jug.vel) * 3.6, kmhMax: 330, marcha: jug.vel < -0.5 ? 'R' : v.marcha, rpm: C.rpm, nitro: jug.nitro / jug.stats.nitroMax, vida: jug.vida / jug.stats.vidaMax, puntos: C.puntos.puntos, multiplicador: C.puntos.multiplicador, cadena: C.puntos.cadena, puntosTotal: C.puntos.total, huecos: jug.huecos, contramano: jug.contramano && !C.fin, orden: ord, jugador: jug, coches: [...C.lista.filter((c) => c !== jug), ...(C.jefe?.fase === 'dentro' ? [C.jefe.c] : [])] }, dt); if (C.jefe?.fase === 'dentro') hud.jefe(C.jefe.def.nombre, C.jefe.c.vida / C.jefe.c.stats.vidaMax, furioso(C.jefe.c)); });
+  pintaTodo(dt); if (C.fin && (C.fin.t += dt) > (C.fin.f ? DURA : 3.4) && !C.fin.menu) { C.fin.menu = true; C.hud.mostrar(false); controles.tactil(false); menu.abrir('resultado', menuFin); }
+}
+function ponerPausa(b) { if (b && C?.fin) return; /* ya anotada: ni pausa ni «Reiniciar» */
+  if (C.red) { C.enMenu = b; if (b) menu.abrir('pausa', { perfil, wifi: true }); else menu.cerrar(); controles.tactil(!b); return; } // los demás siguen corriendo
+  pausa = b; sonido.silencio(b); if (b) { controles.tactil(false); menu.abrir('pausa', { perfil, duo: C.vs.length > 1 }); } else { menu.cerrar(); controles.tactil(C.vs.length < 2); ultimo = performance.now(); } }
+
+let nMenu = 0, giroE = 0.6, lejE = 0, cercaE = 1;
+$('lienzo').addEventListener('webglcontextlost', () => { pausa = true; sonido.silencio(true); }); // el aviso lo pone index.html
+function vitrina(dt, T) {
+  giroE += dt * 0.28; lejE += ((['garaje', 'jefe'].includes(menu.pantalla) ? 1 : 0) - lejE) * Math.min(1, dt * 6); // en el garaje el coche se aparta del panel
+  const g = estudio.malla(); if (g) g.rotation.y = giroE; const vert = innerHeight > innerWidth; U.uTiempo.value = T; U.nPar.value.set(0.0001, 0, 0.01, 0.1); U.uCauFuerza.value = 0; U.uNieve.value = 0; U.uLavaL.value.y = 0; U.uLluvia.value.set(0, 0, 0, 0); U.uPerlas.value = 0; D.post.uf.gotas.value.x = 0; U.uSolDir.value.set(0.5, 0.5, 0.4).normalize(); U.uSolCol.value.set('#ffc79a'); U.uCielo.value.set('#7a4a44');
+  cam.near = 0.3; cam.fov = 34; cam.aspect = innerWidth / innerHeight; cercaE += (estudio.lejos - cercaE) * Math.min(1, dt * 6); cam.position.set(0, 2.0 * cercaE, vert ? 13 * (0.5 + 0.5 * cercaE) : (8.6 + lejE * 2.6) * cercaE); cam.lookAt(0, vert ? -1.6 + (1 - cercaE) * 2.5 : 0.75, 0); if (!vert) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * (0.235 + lejE * 0.07), 0, innerWidth, innerHeight); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); D.post.uf.onda.value.set(0, 0, 0); D.post.uf.dest.value.set(0, 0, 0, 0);
+  D.cuadro({ foco: [cam.position.z * 0.62, cam.position.z * 1.15 + 1.5, 5, 0.018], esc: estudio.esc, cam, fx: aj.efectos, grado: GRADO_E, solDir: estudio.sol, rayos: 0, desenfoque: 0, tiempo: T, espejo: null, ocultarEspejo: [], retro: null }); cam.clearViewOffset();
+}
+
+const menu = crearMenu($('menu'), { datos, perfil,
+  // Instalar: solo en una web segura, fuera de un marco y si no está ya instalada. false: el navegador no lo ofrece y el menú explica los pasos
+  instalable: () => isSecureContext && window.top === window && /^https?:$/.test(location.protocol) && location.hostname !== 'umbral.invalid' && !navigator.standalone && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches,
+  async instalar() { const p = window.instalacion; if (!p) return false; window.instalacion = null; p.prompt(); await p.userChoice; return true; },
+  alGuardar(p) { perfil = p; Object.assign(aj, p.ajustes); if (!QA) guardado.poner({ ...p, ajustes: aj }); }, alCorrer: (c) => correr(c).catch(fallo),
+  alAjustes(n) { for (const k in n) Object.assign(aj[k], n[k]); perfil.ajustes = aj; C?.restos.ver(aj.efectos.destrozos); if (C && C.vs.length < 2 && C.vista !== aj.imagen.vista) { C.vista = aj.imagen.vista; C.camIni = false; } sonido.ajustar(aj); controles.acomodar(); ritmo = crearRitmo(); talla(); if (!QA) guardado.poner(perfil); },
+  alColocar: (al) => controles.editar(al),
+  alVitrina: (o) => estudio.poner(o), alReanudar: () => ponerPausa(false), alReiniciar: (cambia) => { sonido.silencio(false); correr({ ...ultimaCfg, ...cambia, directo: true }).catch(fallo); }, alSalir: () => { sonido.silencio(false); const juntos = !!C?.red; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; pausa = false; menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); },
+  sala: red && { abre: () => red.abre(), cierra: () => red.cierra(), deja: () => red.deja(), ficha: (nombre, coche) => { red.ficha = { nombre, coche }; }, presenta: () => red.manda({ t: 'soy', ...red.ficha }), entra: (t, c) => red.entra(t, c), empieza: (cfg) => red.manda({ t: 'correr', cfg: { ...cfg, semilla: Math.floor(Math.random() * 1e6) } }) } });
+function fallo(e) { console.error(e); const juntos = ultimaCfg?.modo === 'wifi'; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; carga(1, ''); menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); }
+
+addEventListener('resize', talla); talla();
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (estado === 'carrera' && C?.intro?.t > 0.4) finIntro(); });
+addEventListener('pointerdown', () => { if (estado === 'carrera' && C?.fin?.f && C.fin.t > 1.2) C.fin.t = DURA; }); // tocar la pantalla salta la escena
+document.addEventListener('visibilitychange', () => {
+  if (C?.red) { const m = { v: document.hidden, de: red.yo }; m.v ? C.red.dormidos.add(m.de) : C.red.dormidos.delete(m.de); repartir(); red.manda({ t: 'duerme', v: m.v }); return; }
+  if (document.hidden && estado === 'carrera' && !pausa && !C.fin && !QA) ponerPausa(true); });
+let ultimo = performance.now(), Tm = 0;
+function bucle(ahora) {
+  requestAnimationFrame(bucle); const dt = Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora; Tm += dt; if (api.congelado) return; const t0 = performance.now();
+  if (estado === 'carrera') { if (!pausa) { carrera(dt); if (C && ritmo.paso(dt)) talla(); } else pintaTodo(0); } else if (estado === 'menu' && (nMenu++ < 30 || !['inicio', 'pistas', 'crono'].includes(menu.pantalla))) vitrina(dt, Tm); /* tras la foto del mapa no se ve: se ahorra */ api.ms.push(performance.now() - t0, dt * 1000); if (api.ms.length > 1200) api.ms.splice(0, 600);
+}
+const api = { estudio, red, get perfil() { return perfil; }, ponPerfil(p) { perfil = p; }, datos, copa: { empezarCopa, carreraDeCopa }, get C() { return C; }, get ritmo() { return ritmo; }, get estado() { return estado; }, D, get cam() { return cam; }, aj, menu, correr, ms: [], congelado: false, avanza(dt) { carrera(dt); }, pinta: () => pintaTodo(0), U, THREE }; if (QA) window.__umbral = api;
+carga(1, '');
+if (Q.get('pista')) { await correr({ pista: Q.get('pista'), vueltas: +(Q.get('vueltas') || 2), rivales: +(Q.get('rivales') || 5), dificultad: Q.get('dif') || 'normal', cruce: Q.get('cruce') !== '0', jefe: Q.has('jefe') }).catch(fallo); if (C && Q.has('auto')) C.auto = true; } else { menu.abrir(Q.has('wifi') ? 'salas' : 'inicio', { perfil }); }
+requestAnimationFrame(bucle);
+// Los demás vehículos llegan de uno en uno y solo con el menú abierto: prepararlos en plena carrera daría tirones
+for (const c of coches) { while (estado !== 'menu') await new Promise((r) => setTimeout(r, 500)); await cargarModelos([c.modelo]); }

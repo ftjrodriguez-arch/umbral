@@ -1,0 +1,214 @@
+// armas.js — Combate: disparos, proyectiles, trampas y daño. Lógica pura en coordenadas de pista.
+// paso() es quien descuenta coche.aturdido, resbala, escudo y destruido (la física solo los lee).
+import { lim } from './util.js';
+import { HUECOS } from './garaje.js';
+
+export const ATURDE_MAX = 1.2, INMUNE = 1.5, DESTRUIDO = 2.5, ESCUDO_REAPARECE = 2;
+const medioLargo = (c) => ((c.medidas || c.stats)?.largo || 4.44) / 2 + 0.2, medioAncho = (c) => ((c.medidas || c.stats)?.ancho || 2) / 2 + 0.1; // para el contacto
+
+// Valores del arma en un nivel: la base más los cambios de cada nivel alcanzado
+export function armaEnNivel(def, nivel = 1) {
+  const a = { ...def };
+  for (let i = 0; i < nivel && i < def.niveles.length; i++) Object.assign(a, def.niveles[i].cambios);
+  return a;
+}
+
+// Lo que va en coche.huecos, a partir de { frontal: armaId|null, … } y { armaId: nivel }
+export function crearHuecos(montadas, niveles, armas) {
+  const o = {};
+  for (const h of HUECOS) {
+    const def = armas.find((a) => a.id === montadas?.[h]);
+    if (!def) { o[h] = null; continue; }
+    const nivel = niveles?.[def.id] || 1, a = armaEnNivel(def, nivel);
+    o[h] = { arma: def.id, nombre: def.nombre, nivel, municion: a.municion, max: a.municion, recarga: a.recarga, espera: 0 };
+  }
+  return o;
+}
+
+export function crearCombate({ armas, trazado, azar }) {
+  const T = trazado, proyectiles = [], trampas = [], eventos = [], inmune = new Map(), P = {};
+  let t = 0, serie = 0;
+
+  const ev = (tipo, arma, de, a, p, p2) => eventos.push({ tipo, arma, de, a, x: p.x, y: p.y, z: p.z, x2: p2?.x ?? p.x, y2: p2?.y ?? p.y, z2: p2?.z ?? p.z });
+  const enPista = (s, d, h) => { T.punto(s, d, P); return { x: P.x, y: P.y + h, z: P.z }; };
+  const vivo = (c) => !(c.destruido > 0);
+
+  function empujar(c, frena, lado) {
+    const k = 1 / (c.stats?.masa || 1.4), f = 1 - lim(frena * k, 0, 0.6);
+    c.vx *= f; c.vz *= f;
+    if (lado) { T.punto(c.s, c.d, P); c.vx += -P.tz * lado * k; c.vz += P.tx * lado * k; }
+  }
+  function aturdir(c, seg) {
+    if (!seg || c.jefe || t < (inmune.get(c.id) || 0)) return;
+    c.aturdido = Math.min(seg, ATURDE_MAX); inmune.set(c.id, t + c.aturdido + INMUNE);
+  }
+  // Único camino por el que un arma afecta a un coche. Devuelve false si el escudo lo paró.
+  // El daño que de verdad quita se apunta en `autor.danoHecho`: es lo que puntúa (puntos.js).
+  function golpear(c, a, autor, { dano = a.dano, frena = 0, lado = 0, aturde = a.aturde } = {}) {
+    const de = autor.id;
+    if (autor.jefe) dano *= autor.jefe.dano ?? 1; // los primeros jefes pegan más flojo
+    if (c.jefe && !autor.jugador) dano *= 0.25; // el jefe es cosa del jugador: que no lo tumben los rivales
+    if (c.escudo > 0) { ev('bloqueado', a.id, de, c.id, c); return false; }
+    ev('impacto', a.id, de, c.id, c);
+    if (c.ajeno) { if (!c.trafico && autor !== c) autor.danoHecho = (autor.danoHecho || 0) + Math.min(dano, c.vida); return true; } // por wifi, el daño lo decide el teléfono de ese coche
+    empujar(c, frena, lado);
+    if (c.trafico) return true;
+    aturdir(c, aturde);
+    if (autor !== c) autor.danoHecho = (autor.danoHecho || 0) + Math.min(dano, c.vida);
+    c.vida -= dano;
+    if (c.vida <= 0) { c.vida = 0; c.destruido = DESTRUIDO; c.vx = c.vz = 0; c.aturdido = c.resbala = 0; ev('destruido', a.id, de, c.id, c); }
+    return true;
+  }
+
+  // El tiro recto del rayo no atraviesa muros: se corta donde la línea sale de la calzada
+  function hayLinea(a, x, z) {
+    const n = Math.ceil(Math.hypot(x - a.x, z - a.z) / 4);
+    let s = a.s;
+    for (let i = 1; i <= n; i++) {
+      const c = T.cercano(a.x + (x - a.x) * i / n, a.z + (z - a.z) * i / n, s);
+      s = c.s;
+      if (Math.abs(c.d) > T.borde) return false;
+    }
+    return true;
+  }
+  function delante(coche, coches, alcance, ancho) {
+    let mejor = null, md = alcance;
+    for (const c of coches) {
+      if (c === coche || !vivo(c)) continue;
+      const q = T.dif(c.s, coche.s);
+      if (q > 0 && q < md && Math.abs(c.d - coche.d) <= ancho) { md = q; mejor = c; }
+    }
+    return mejor;
+  }
+
+  const DISPARO = {
+    bala(c, a) {
+      proyectiles.push({ id: ++serie, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s + 2.5), d: c.d, h: 0.8, vs: Math.max(c.vel, 0) + a.velocidad, vd: 0, vida: a.alcance / a.velocidad });
+    },
+    rayo(c, a, coches) {
+      const o = delante(c, coches, a.alcance, a.ancho);
+      const ini = { x: c.x, y: c.y + 1, z: c.z };
+      if (o && hayLinea(c, o.x, o.z)) { ev('rayo', a.id, c.id, o.id, ini, { x: o.x, y: o.y + 0.8, z: o.z }); golpear(o, a, c, { frena: 0.3 }); return; }
+      let q = 8;
+      for (; q < a.alcance; q += 6) { T.punto(c.s + q, c.d, P); if (!hayLinea(c, P.x, P.z)) break; }
+      ev('rayo', a.id, c.id, null, ini, enPista(c.s + q, c.d, 0.8));
+    },
+    llama(c, a, coches) {
+      ev('llama', a.id, c.id, null, c, enPista(c.s + a.alcance, c.d, 0.8));
+      for (const o of coches) {
+        if (o === c || !vivo(o)) continue;
+        const q = T.dif(o.s, c.s);
+        if (q > 0 && q <= a.alcance && Math.abs(o.d - c.d) <= 1 + (a.ancho - 1) * q / a.alcance) golpear(o, a, c, { frena: 0.01 });
+      }
+    },
+    guiado(c, a, coches) {
+      let objetivo = null, md = a.alcance;
+      for (const o of coches) {
+        if (o === c || !vivo(o) || o.trafico) continue;
+        const q = T.dif(o.s, c.s);
+        if (q > 0 && q < md) { md = q; objetivo = o.id; }
+      }
+      const n = a.cantidad || 1;
+      for (let i = 0; i < n; i++) {
+        const abre = n > 1 ? (i / (n - 1) - 0.5) * 2 : 0;
+        proyectiles.push({ id: ++serie, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s + 2.5), d: c.d, h: 1.3, vs: Math.max(c.vel, 30) + a.velocidad + (n > 1 ? azar() * 6 : 0),
+          vd: abre * 9, vida: 5, objetivo, desvio: abre * 0.9 });
+      }
+    },
+    pulso(c, a, coches) {
+      ev('pulso', a.id, c.id, null, c);
+      for (const o of coches) if (o !== c && vivo(o) && Math.hypot(o.x - c.x, o.z - c.z) <= a.alcance) golpear(o, a, c, { frena: 0.35, lado: o.d >= c.d ? 4 : -4 });
+    },
+    escudo(c, a) { c.escudo = Math.max(c.escudo || 0, a.duracion); c.resbala = 0; ev('escudo', a.id, c.id, c.id, c); },
+    mina(c, a) { poner(c, a); },
+    mancha(c, a) { poner(c, a); }
+  };
+  function poner(c, a) {
+    trampas.push({ id: ++serie, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s - 4.5), d: lim(c.d, -T.medio, T.medio), vida: a.duracion, edad: 0, pisada: new Set() });
+  }
+
+  function disparar(coche, hueco, coches) {
+    const h = coche.huecos?.[hueco];
+    if (!h || !vivo(coche) || coche.aturdido > 0 || h.espera > 0 || h.municion <= 0) return false;
+    const def = armas.find((x) => x.id === h.arma);
+    if (!def) return false;
+    const a = armaEnNivel(def, h.nivel);
+    h.municion--;
+    h.espera = h.municion > 0 ? a.cadencia : a.recarga;
+    ev('disparo', a.id, coche.id, null, coche);
+    DISPARO[a.tipo](coche, a, coches);
+    return true;
+  }
+
+  function paso(dt, coches) {
+    t += dt;
+    for (const c of coches) {
+      if (c.aturdido > 0) c.aturdido = Math.max(0, c.aturdido - dt);
+      if (c.resbala > 0) c.resbala = Math.max(0, c.resbala - dt);
+      if (c.escudo > 0) c.escudo = Math.max(0, c.escudo - dt);
+      if (c.destruido > 0) {
+        c.destruido -= dt;
+        if (c.destruido <= 0) { c.destruido = 0; c.vida = c.stats.vidaMax; c.escudo = ESCUDO_REAPARECE; }
+      }
+      if (!c.huecos) continue;
+      for (const k of HUECOS) {
+        const h = c.huecos[k];
+        if (!h || !(h.espera > 0)) continue;
+        h.espera = Math.max(0, h.espera - dt);
+        if (h.espera === 0 && h.municion <= 0) h.municion = h.max;
+      }
+    }
+
+    for (let i = proyectiles.length - 1; i >= 0; i--) {
+      const p = proyectiles[i], a = p.def;
+      p.vida -= dt;
+      let o = null;
+      if (a.tipo === 'guiado') {
+        if (p.objetivo != null) for (const c of coches) if (c.id === p.objetivo) { o = c; break; }
+        // primero se abre en abanico y luego gira hacia el objetivo con velocidad lateral limitada
+        const quiere = o ? lim((o.d + p.desvio - p.d) * 5, -a.giro, a.giro) : 0;
+        p.vd += lim(quiere - p.vd, -40 * dt, 40 * dt);
+      }
+      const antes = p.s, avance = p.vs * dt;
+      p.s = T.vuelta(p.s + avance);
+      p.d = lim(p.d + p.vd * dt, -T.medio, T.medio); // nunca cruza el muro
+      let dado = null;
+      for (const c of coches) {
+        if (c.id === p.de || !vivo(c)) continue;
+        const q = T.dif(c.s, antes); // barrido: no se salta coches aunque vaya muy rápido
+        if (q >= -medioLargo(c) && q <= avance + medioLargo(c) && Math.abs(c.d - p.d) <= medioAncho(c) + (a.tipo === 'guiado' ? 0.4 : 0.1)) { dado = c; break; }
+      }
+      if (dado) {
+        if (a.tipo === 'guiado') { ev('explosion', a.id, p.de, dado.id, enPista(p.s, p.d, p.h)); golpear(dado, a, p.autor, { frena: a.cantidad > 1 ? 0.08 : 0.4, lado: (p.vd >= 0 ? 1 : -1) * (a.cantidad > 1 ? 1 : 5) }); }
+        else golpear(dado, a, p.autor, { frena: 0.02 });
+        proyectiles.splice(i, 1);
+      } else if (p.vida <= 0) {
+        if (a.tipo === 'guiado') ev('explosion', a.id, p.de, null, enPista(p.s, p.d, p.h)); else ev('toca', a.id, p.de, null, enPista(p.s, p.d, 0)); // la bala que no da a nadie acaba en el suelo
+        proyectiles.splice(i, 1);
+      }
+    }
+
+    for (let i = trampas.length - 1; i >= 0; i--) {
+      const m = trampas[i], a = m.def;
+      m.vida -= dt; m.edad += dt;
+      let gastada = m.vida <= 0;
+      if (!gastada && m.edad > 0.4) for (const c of coches) {
+        if (!vivo(c) || c.enAire || (c.id === m.de && m.edad < 1.5)) continue;
+        const largo = a.tipo === 'mancha' ? a.largo : medioLargo(c);
+        if (Math.abs(T.dif(c.s, m.s)) > largo || Math.abs(c.d - m.d) > a.ancho) continue;
+        if (a.tipo === 'mina') {
+          ev('explosion', a.id, m.de, c.id, enPista(m.s, m.d, 0.3));
+          golpear(c, a, m.autor, { frena: 0.45, lado: c.d >= m.d ? 5 : -5 });
+          gastada = true; break;
+        }
+        if (m.pisada.has(c.id)) continue;
+        m.pisada.add(c.id);
+        if (c.escudo > 0) ev('bloqueado', a.id, m.de, c.id, c);
+        else if (!(c.resbala > 0)) { c.resbala = a.resbala; ev('impacto', a.id, m.de, c.id, c); }
+      }
+      if (gastada) trampas.splice(i, 1);
+    }
+  }
+
+  return { proyectiles, trampas, eventos, disparar, paso, quitarEventos: () => eventos.splice(0) };
+}

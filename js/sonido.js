@@ -1,0 +1,187 @@
+// sonido.js — Todo sintetizado con Web Audio: motor, viento, efectos, ambiente y música.
+export function crearSonido(ajustes) {
+  let A = ajustes, ac = null, G, motores = [], ambiente = null, temaPendiente = null, musicaOn = false, temaMus = 'ciudad', reloj = null, paso = 0, siguiente = 0, mudo = false, ultimoEf = {};
+  const vol = () => A?.sonido || { general: 0.8, motor: 0.7, efectos: 0.8, musica: 0.35 };
+  const nodo = (tipo, props = {}, destino) => {
+    const n = ac[tipo]();
+    for (const [k, v] of Object.entries(props)) if (n[k] instanceof AudioParam) n[k].value = v; else n[k] = v;
+    if (destino) n.connect(destino);
+    return n;
+  };
+  const gan = (v, destino) => nodo('createGain', { gain: v }, destino);
+  const filtro = (type, frequency, Q, destino) => nodo('createBiquadFilter', { type, frequency, Q }, destino);
+  const osc = (type, frequency, destino) => { const o = nodo('createOscillator', { type, frequency }, destino); o.start(); return o; };
+  const bucleRuido = (destino) => { const s = nodo('createBufferSource', { buffer: G.ruido, loop: true }, destino); s.start(); return s; };
+  const lleva = (p, v, tc = 0.05) => p.setTargetAtTime(v, ac.currentTime, tc);
+
+  function despertar() {
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    ac = new Ctx();
+    G = {};
+    const comp = nodo('createDynamicsCompressor', { threshold: -14, ratio: 6 }, gan(0.82, ac.destination)); // margen: con trueno, explosión y ráfaga a la vez el pico pasaba de 1
+    G.general = gan(0, comp); G.motor = gan(0, G.general); G.efectos = gan(0, G.general); G.musica = gan(0, G.general);
+    G.ruido = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+    const d = G.ruido.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // reverberación del túnel: ruido que decae
+    const imp = ac.createBuffer(2, ac.sampleRate * 1.4, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const b = imp.getChannelData(c); for (let i = 0; i < b.length; i++) b[i] = (Math.random() * 2 - 1) * (1 - i / b.length) ** 3; }
+    G.eco = gan(0, G.general);
+    const rev = nodo('createConvolver', { buffer: imp }, G.eco);
+    G.motor.connect(rev); G.efectos.connect(rev);
+
+    ajustar(A);
+    if (temaPendiente) poneAmbiente(temaPendiente);
+    if (musicaOn) musica(true);
+  }
+
+  // motor: tres osciladores desafinados + ruido de admisión, todo por un filtro que se abre al acelerar
+  function crearMotor(lado) {
+    const donde = lado && ac.createStereoPanner ? nodo('createStereoPanner', { pan: lado }, G.motor) : G.motor, sal = gan(0, donde), f = filtro('lowpass', 600, 3, sal);
+    const am = gan(1, f); // petardeo: modula el volumen a la mitad del régimen
+    const lfo = osc('sine', 20); const prof = gan(0.25, am.gain); lfo.connect(prof);
+    const o1 = osc('sawtooth', 60, gan(0.34, am)), o2 = osc('square', 30, gan(0.22, am)), o3 = osc('sawtooth', 90, gan(0.14, am));
+    const fr = filtro('bandpass', 400, 0.8, gan(0.3, am)); bucleRuido(fr);
+    const viento = gan(0, donde), fv = filtro('bandpass', 700, 0.6, viento); bucleRuido(fv);
+    return { sal, f, lfo, prof, o1, o2, o3, fr, viento, fv, donde, marcha: 0 };
+  }
+
+  function ajustar(a) {
+    A = a;
+    if (!ac) return;
+    const v = vol();
+    lleva(G.general.gain, mudo ? 0 : v.general); lleva(G.motor.gain, v.motor * 0.55); lleva(G.efectos.gain, v.efectos); lleva(G.musica.gain, v.musica * 0.5);
+  }
+
+  // rpm 0..1, carga 0..1 (acelerador), velocidad m/s. Con rpm < 0 se apaga (menús).
+  function motor(rpm, carga = 0, velocidad = 0, enTunel = false, tono = 1, lado = 0) { // tono: 1 coche, 1,45 moto, desde 1,7 eléctrico (sin petardeo)
+    if (!ac) return;
+    if (rpm < 0) { for (const m of Object.values(motores)) { lleva(m.sal.gain, 0, 0.2); lleva(m.viento.gain, 0, 0.2); } lleva(G.eco.gain, 0, 0.3); return; }
+    const m = motores[lado + 1] ||= crearMotor(lado * 0.6); // lado: 0 en el centro; -1 y 1, uno por jugador
+    // una caída brusca de vueltas es un cambio de marcha: baja rápido y se ahoga un instante
+    const cambio = m.marcha - rpm > 0.18; m.marcha = rpm;
+    const hz = (42 + rpm * 165) * tono; m.prof.gain.value = tono > 1.6 ? 0.03 : 0.25;
+    lleva(m.o1.frequency, hz, 0.03); lleva(m.o2.frequency, hz / 2, 0.03); lleva(m.o3.frequency, hz * 1.505, 0.03);
+    lleva(m.lfo.frequency, hz / 4, 0.05);
+    lleva(m.f.frequency, 260 + rpm * 1500 + carga * 1400); lleva(m.fr.frequency, 300 + rpm * 1600);
+    if (cambio) { m.sal.gain.cancelScheduledValues(ac.currentTime); m.sal.gain.setValueAtTime(0.15, ac.currentTime); }
+    lleva(m.sal.gain, 0.35 + carga * 0.35 + rpm * 0.15, cambio ? 0.09 : 0.06);
+    lleva(m.viento.gain, Math.min(0.55, (velocidad / 90) ** 2), 0.15); lleva(m.fv.frequency, 300 + velocidad * 12, 0.15);
+    lleva(G.eco.gain, enTunel ? 0.7 : 0, 0.15);
+  }
+
+  // Soplo de ruido filtrado y nota con barrido: con eso se hacen todos los efectos
+  function soplo(dest, t, dur, f0, f1, v, tipo = 'bandpass', Q = 1) {
+    const g = gan(0, dest), f = filtro(tipo, f0, Q, g), s = nodo('createBufferSource', { buffer: G.ruido, loop: true }, f);
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.start(t, Math.random()); s.stop(t + dur);
+  }
+  function nota(dest, t, dur, f0, f1, v, tipo = 'sine') {
+    const g = gan(0, dest), o = nodo('createOscillator', { type: tipo }, g);
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  const EF = {
+    derrape: (d, t) => soplo(d, t, 0.25, 1900, 1500, 0.22, 'bandpass', 7),
+    choque: (d, t) => { soplo(d, t, 0.3, 1400, 120, 0.9, 'lowpass'); nota(d, t, 0.22, 110, 40, 0.7, 'triangle'); },
+    nitro: (d, t) => { soplo(d, t, 0.9, 300, 4200, 0.5); nota(d, t, 0.6, 90, 260, 0.2, 'sawtooth'); },
+    ametralladora: (d, t) => { soplo(d, t, 0.08, 4200, 600, 0.9, 'lowpass'); nota(d, t, 0.06, 240, 90, 0.5, 'square'); },
+    riel: (d, t) => { nota(d, t, 0.45, 2600, 90, 0.4, 'sawtooth'); soplo(d, t, 0.3, 6000, 800, 0.5, 'highpass'); },
+    lanzallamas: (d, t) => soplo(d, t, 0.22, 900, 300, 0.35, 'lowpass'),
+    misil: (d, t) => { soplo(d, t, 0.6, 600, 2800, 0.45); nota(d, t, 0.4, 180, 420, 0.15, 'sawtooth'); },
+    enjambre: (d, t) => { for (let i = 0; i < 6; i++) soplo(d, t + i * 0.05, 0.3, 900 + i * 200, 3200, 0.22); },
+    pulso: (d, t) => { nota(d, t, 0.7, 500, 35, 0.7); nota(d, t, 0.5, 1000, 70, 0.2, 'square'); },
+    escudo: (d, t) => { nota(d, t, 0.6, 300, 900, 0.25, 'triangle'); nota(d, t + 0.05, 0.6, 450, 1350, 0.18); },
+    mina: (d, t) => { nota(d, t, 0.08, 900, 900, 0.25, 'square'); nota(d, t + 0.12, 0.08, 1200, 1200, 0.25, 'square'); },
+    sirena: (d, t) => { for (let i = 0; i < 4; i++) nota(d, t + i * 0.34, 0.32, i % 2 ? 392 : 523, i % 2 ? 370 : 494, 0.3, 'sawtooth'); soplo(d, t, 2.4, 160, 60, 0.9, 'lowpass'); },
+    aceite: (d, t) => soplo(d, t, 0.35, 700, 120, 0.5, 'lowpass', 6),
+    explosion: (d, t) => { soplo(d, t, 1.1, 2400, 60, 1, 'lowpass'); nota(d, t, 0.6, 90, 28, 0.9); },
+    impacto: (d, t) => { soplo(d, t, 0.09, 4000, 900, 0.4); nota(d, t, 0.1, 340, 120, 0.3, 'square'); },
+    bloqueado: (d, t) => nota(d, t, 0.3, 1300, 700, 0.3, 'triangle'),
+    destruido: (d, t) => { EF.explosion(d, t); nota(d, t + 0.1, 0.9, 200, 30, 0.5, 'sawtooth'); },
+    // chasquidos y retumbo medio, además del grave: un móvil no reproduce nada por debajo de unos 200 Hz
+    trueno: (d, t) => { for (let i = 0; i < 6; i++) soplo(d, t + i * 0.07 + Math.random() * 0.05, 0.16 + i * 0.05, 5200 - i * 600, 500, 0.95 - i * 0.1, 'lowpass'); soplo(d, t + 0.1, 3.8, 1500, 130, 0.9, 'bandpass', 0.5); soplo(d, t + 0.9 + Math.random() * 0.4, 1.8, 900, 160, 0.6, 'bandpass', 0.6); soplo(d, t + 0.08, 3.6, 420, 45, 0.8, 'lowpass'); for (let i = 0; i < 4; i++) nota(d, t + i * 0.28 + Math.random() * 0.2, 1.1, 62 - i * 7, 24, 0.5 - i * 0.09); },
+    truenoLejos: (d, t) => { soplo(d, t, 4.2, 620, 120, 0.75, 'bandpass', 0.5); soplo(d, t + 1.1 + Math.random() * 0.5, 2.2, 480, 140, 0.5, 'bandpass', 0.6); soplo(d, t, 4.2, 190, 38, 0.8, 'lowpass'); nota(d, t + 0.5, 1.6, 44, 22, 0.35); },
+    salpica: (d, t) => { soplo(d, t, 0.5, 2200, 380, 1.3, 'bandpass', 0.7); soplo(d, t + 0.05, 0.3, 6000, 2500, 0.35, 'highpass'); },
+    casi: (d, t) => soplo(d, t, 0.35, 3500, 350, 0.45, 'bandpass', 2.5),
+    cruce: (d, t) => { soplo(d, t, 1.8, 120, 7000, 0.45, 'bandpass', 2); for (const [i, h] of [220, 330, 440, 660].entries()) nota(d, t + i * 0.09, 1.6, h, h * 1.5, 0.14, 'triangle'); },
+    cuenta: (d, t) => nota(d, t, 0.18, 440, 440, 0.35, 'square'),
+    salida: (d, t) => nota(d, t, 0.6, 880, 880, 0.4, 'square'),
+    victoria: (d, t) => { for (const [i, h, l] of [[0, 392, 0.22], [1, 523, 0.22], [2, 659, 0.22], [3, 784, 0.5], [5, 659, 0.22], [6, 1047, 1.6]]) for (const k of [1, 1.26, 0.5]) nota(d, t + i * 0.13, l * 1.6, h * k, h * k, k === 1 ? 0.3 : 0.13, 'sawtooth'); soplo(d, t + 0.5, 2.6, 900, 1700, 0.3, 'bandpass', 0.6); },
+    menu: (d, t) => nota(d, t, 0.06, 700, 900, 0.15, 'triangle'),
+    comprar: (d, t) => { nota(d, t, 0.1, 660, 660, 0.25, 'triangle'); nota(d, t + 0.09, 0.2, 990, 990, 0.25, 'triangle'); }
+  };
+  function efecto(nombre, volumen = 1, pan = 0) {
+    if (!ac || !EF[nombre] || !(volumen > 0.02)) return;
+    const t = ac.currentTime;
+    if (t - (ultimoEf[nombre] || 0) < 0.04) return; // no apilar el mismo sonido
+    ultimoEf[nombre] = t;
+    const g = gan(Math.min(1, volumen), G.efectos);
+    const p = ac.createStereoPanner ? nodo('createStereoPanner', { pan: Math.max(-1, Math.min(1, pan)) }, g) : g;
+    EF[nombre](p, t);
+    setTimeout(() => g.disconnect(), 5000);
+  }
+
+  // [filtro, frecuencia, volumen, ritmo del vaivén (Hz), ave/goteo: frecuencia, probabilidad por segundo]
+  const AMB = { costa: ['lowpass', 600, 0.22, 0.12, 1800, 0.25], ciudad: ['highpass', 3000, 0.09, 0.3, 220, 0.2], nieve: ['bandpass', 500, 0.35, 0.17, 0, 0],
+    desierto: ['bandpass', 900, 0.2, 0.09, 0, 0], volcan: ['lowpass', 140, 0.6, 0.4, 70, 0.5], galaxia: ['lowpass', 110, 0.6, 0.13, 55, 0.35], luna: ['lowpass', 85, 0.4, 0.05, 0, 0], abismo: ['lowpass', 260, 0.45, 0.07, 620, 0.35], puerto: ['bandpass', 420, 0.3, 0.11, 2400, 0.12], puertoNoche: ['bandpass', 380, 0.26, 0.1, 900, 0.2] };
+  function poneAmbiente(tema) {
+    temaPendiente = tema;
+    if (!ac) return;
+    if (ambiente) {
+      if (ambiente.tema === tema) return;
+      const v = ambiente; clearInterval(v.id); lleva(v.g.gain, 0, 0.4); setTimeout(() => { v.s.stop(); v.l.stop(); v.g.disconnect(); }, 2000); ambiente = null;
+    }
+    const c = AMB[tema];
+    if (!c) return;
+    const g = gan(0, G.efectos), mece = gan(1, g), f = filtro(c[0], c[1], 1.2, mece), s = bucleRuido(f), l = osc('sine', c[3]), prof = gan(0.6, mece.gain);
+    l.connect(prof); lleva(g.gain, c[2], 0.6);
+    const id = setInterval(() => { if (c[4] && ac.state === 'running' && Math.random() < c[5]) nota(g, ac.currentTime, 0.25, c[4], c[4] * (tema === 'volcan' ? 0.5 : 1.35), 0.3); }, 1000);
+    ambiente = { tema, g, s, l, id };
+  }
+
+  // Lluvia: un siseo continuo que sube y baja con lo que cae; dentro del coche suena más sordo
+  let lluv = null;
+  function lluvia(f, dentro) {
+    if (!ac || !lluv && f < 0.01) return;
+    if (!lluv) { const g = gan(0, G.efectos), q = filtro('lowpass', 7000, 0.4, g), h = filtro('highpass', 500, 0.4, q); bucleRuido(h); lluv = { g, q }; }
+    lleva(lluv.g.gain, f * 0.2, 0.4); lleva(lluv.q.frequency, dentro ? 1400 : 7000, 0.2);
+  }
+
+  // Música: bajo, arpegio, bombo y charles sobre cuatro acordes, programados con antelación
+  const LAM = [[45, 57, 60, 64], [41, 57, 60, 65], [48, 55, 60, 64], [43, 55, 59, 62]], REM = [[38, 57, 62, 65], [46, 58, 62, 65], [41, 57, 60, 65], [36, 55, 60, 64]], FRI = [[40, 55, 59, 64], [41, 57, 60, 65], [40, 55, 59, 64], [38, 57, 62, 65]], MAY = [[48, 60, 64, 67], [45, 60, 64, 69], [41, 60, 65, 69], [43, 59, 62, 67]], FLO = [[45, 59, 64, 67], [45, 60, 64, 69], [41, 59, 64, 69], [41, 57, 64, 67]];
+  // Cada mundo: pulsos por minuto, tono, acordes, bajo, melodía, bombo y charles (uno por semicorchea), notas de la melodía y cuánto resuenan
+  const TEMA = {
+    ciudad: [104, 0, LAM, 'sawtooth', 'square', 'x...x...x...x...', '..x...x...x...x.', 'xxxxxxxxxxxxxxxx', 0.1], costa: [116, 0, MAY, 'triangle', 'triangle', 'x..x..x.x..x..x.', 'x.x.x.x.x.x.x.x.', 'x.xx.x.xx.x.xx.x', 0.18], nieve: [96, 2, REM, 'triangle', 'sine', 'x.......x.......', '....x.......x...', 'x..x..x..x..x.x.', 0.5],
+    desierto: [108, 0, FRI, 'sawtooth', 'sawtooth', 'x..x..x...x.x...', '..xx..x...xx..x.', 'x.x.xx.x..x.xx..', 0.12], volcan: [138, -2, FRI, 'sawtooth', 'square', 'x...x...x...x.x.', '..x...x...x...x.', 'xx.xx.xxxx.xx.xx', 0.07], abismo: [82, -3, REM, 'sine', 'sine', 'x.........x.....', '........x.......', 'x...x..x....x...', 0.7],
+    galaxia: [122, 3, LAM, 'sawtooth', 'triangle', 'x...x...x...x...', '..x...x...x...xx', 'xxx.xxx.xxx.xx.x', 0.22], luna: [74, 5, FLO, 'sine', 'triangle', 'x...............', '................', 'x..x....x..x..x.', 0.9], puerto: [128, -1, REM, 'sawtooth', 'triangle', 'x...x...x...x...', '..x...x...x.x.x.', 'x.xxx.xxx.xxx.xx', 0.12],
+  };
+  TEMA.jefe = [150, -4, FRI, 'sawtooth', 'sawtooth', 'x.x.x...x.x.x.x.', '..x...x...x...xx', 'xxx.xxx.xx.xxx.x', 0.06];
+  TEMA.puertoNoche = [128, -1, LAM, 'sawtooth', 'square', 'x...x...x...x..x', '..x...x...x...x.', 'xxxxx.xxxxx.xxxx', 0.1];
+  const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+  function compas() {
+    while (siguiente < ac.currentTime + 0.2) {
+      const [ppm, tono, AC, bajo, mel, bom, cha, nots, cola] = TEMA[temaMus] || TEMA.ciudad, t = siguiente, a = AC[Math.floor(paso / 16) % 4], i = paso % 16, calma = ppm < 90;
+      if (bom[i] === 'x') nota(G.musica, t, 0.18, 130, 40, 0.7);
+      if (!calma && i % 8 === 4) soplo(G.musica, t, 0.13, 2600, 900, 0.3, 'bandpass', 0.8); // caja
+      if (cha[i] === 'x') soplo(G.musica, t, 0.05, 8000, 7000, 0.18, 'highpass');
+      if (calma ? i % 8 === 0 : i % 2 === 0) nota(G.musica, t, calma ? 1.4 : 0.2, hz(a[0] - 12 + tono), hz(a[0] - 12 + tono), bajo === 'sawtooth' ? 0.26 : 0.42, bajo);
+      if (i === 0) for (const n of a.slice(1)) nota(G.musica, t, 60 / ppm * 3.6, hz(n + tono), hz(n + tono), 0.035, 'triangle'); // colchón
+      if (nots[i] === 'x') { const h = hz(a[1 + (paso * 7 + (paso >> 4)) % 3] + tono + (i % 8 > 5 ? 12 : 0)); nota(G.musica, t, 0.11 + cola, h, h, mel === 'square' || mel === 'sawtooth' ? 0.04 : 0.09, mel); }
+      siguiente += 60 / ppm / 4; paso++;
+    }
+  }
+  function musica(b, tema) {
+    musicaOn = b; if (tema) temaMus = tema;
+    if (!ac) return;
+    clearInterval(reloj); reloj = null;
+    if (b) { siguiente = ac.currentTime + 0.05; reloj = setInterval(compas, 60); }
+  }
+  function silencio(b) { mudo = b; if (ac) ajustar(A); }
+
+  return { despertar, motor, efecto, lluvia, ambiente: poneAmbiente, musica, silencio, ajustar };
+}

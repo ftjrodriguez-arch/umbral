@@ -1,0 +1,27 @@
+// iconos.js — Iconos SVG propios, de trazo, sobre una rejilla de 24.
+const P = {
+  izquierda: 'M15 4 6 12l9 8', derecha: 'M9 4l9 8-9 8', acelerar: 'M5 14l7-8 7 8M5 20l7-8 7 8', frenar: 'M4 8h16v8H4z',
+  mano: 'M12 3a9 9 0 1 0 .1 0M10 16V8h3a2.5 2.5 0 0 1 0 5h-3', nitro: 'M13 2 5 14h6l-1 8 9-13h-6z', camara: 'M3 7h13v11H3zM16 11l5-3v9l-5-3', pausa: 'M8 5v14M16 5v14', volver: 'M4 4v6h6M4.5 10a8 8 0 1 1-.4 4',
+  frontal: 'M3 12h12M15 8l6 4-6 4zM3 8h6M3 16h6', techo: 'M12 3c3 3 3 8 0 13-3-5-3-10 0-13zM9 14l-3 5h4M15 14l3 5h-4', trasero: 'M12 8a6 6 0 1 0 .1 0M12 2v6M4 8l4 4M20 8l-4 4',
+  bala: 'M3 8h9M3 12h13M3 16h9M16 8h2a4 4 0 0 1 0 8h-2', rayo: 'M2 12h20M5 8l4 8M11 8l4 8M17 9l3 6', llama: 'M12 2c1 5 7 7 7 12a7 7 0 0 1-14 0c0-3 2-5 3-6 0 3 2 4 3 4 1-4-1-6 1-10z',
+  guiado: 'M20 4c-6 0-10 3-13 9l4 4c6-3 9-7 9-13zM7 13l-4 1 3-5 4-1M11 17l-1 4 5-3 1-4M5 19l-2 2', pulso: 'M12 10a2 2 0 1 0 .1 0M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a12 12 0 0 0 0 16M20 4a12 12 0 0 1 0 16',
+  escudo: 'M12 2l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5z', mina: 'M12 7a6 6 0 1 0 .1 0M12 2v5M12 19v3M2 13h4M18 13h4M5 6l3 3M19 6l-3 3', mancha: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11zM4 21h16',
+  dinero: 'M12 2 21 12 12 22 3 12zM12 8v8M9 12h6'
+};
+export const icono = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${P[n] || P.bala}"/></svg>`;
+// id de arma → tipo (para el HUD, que no recibe los datos)
+export const TIPO_ARMA = { ametralladora: 'bala', riel: 'rayo', lanzallamas: 'llama', misil: 'guiado', enjambre: 'guiado', pulso: 'pulso', escudo: 'escudo', mina: 'mina', aceite: 'mancha' };
+
+// Una palabra que cabe debajo del botón
+export const CORTO = { ametralladora: 'Balas', riel: 'Riel', lanzallamas: 'Fuego', misil: 'Misil', enjambre: 'Cohetes', pulso: 'Pulso', escudo: 'Escudo', mina: 'Mina', aceite: 'Aceite', mano: 'Freno', nitro: 'Nitro' };
+
+// Trazado → recorrido SVG ajustado a un cuadro de lado 100
+export function mapaSvg(t) {
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (let i = 0; i < t.n; i++) { x0 = Math.min(x0, t.x[i]); x1 = Math.max(x1, t.x[i]); z0 = Math.min(z0, t.z[i]); z1 = Math.max(z1, t.z[i]); }
+  const k = 90 / Math.max(x1 - x0, z1 - z0), ox = 50 - (x0 + x1) / 2 * k, oz = 50 - (z0 + z1) / 2 * k;
+  const px = (x) => +(x * k + ox).toFixed(1), pz = (z) => +(z * k + oz).toFixed(1);
+  const tramo = (a, b) => { let d = ''; for (let s = a; s <= b; s += 14) { const p = t.punto(s, 0); d += (d ? 'L' : 'M') + px(p.x) + ' ' + pz(p.z); } return d; };
+  const meta = t.punto(0, 0);
+  return { px, pz, todo: tramo(0, t.largo), tunel: tramo(t.tunel.a, t.tunel.b), meta: { x: px(meta.x), y: pz(meta.z) } };
+}

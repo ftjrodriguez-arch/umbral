@@ -1,0 +1,12 @@
+{
+ "costa":    {"nombre":"Costa","fisica":{"superficie":"asfalto","agarreBase":1.0,"parche":0.8,"gravedad":1,"viento":0},"tormenta":{"min":0,"max":0.85,"seco":[18,32],"dura":[26,40],"rayos":8,"moja":0.9}},
+ "ciudad":   {"nombre":"Ciudad","fisica":{"superficie":"mojado","agarreBase":0.78,"parche":0.5,"gravedad":1,"viento":0},"tormenta":{"min":0.45,"max":1,"seco":[8,16],"dura":[18,30],"rayos":7,"moja":0}},
+ "puerto":   {"nombre":"Puerto","fisica":{"superficie":"asfalto","agarreBase":0.95,"parche":0.6,"gravedad":1,"viento":0}},
+ "puertoNoche":{"nombre":"Puerto, de noche","fisica":{"superficie":"asfalto","agarreBase":0.9,"parche":0.55,"gravedad":1,"viento":0},"tormenta":{"min":0,"max":0.7,"seco":[20,34],"dura":[20,30],"rayos":7,"moja":0.7}},
+ "nieve":    {"nombre":"Nieve","fisica":{"superficie":"nieve","agarreBase":0.6,"parche":0.35,"gravedad":1,"viento":2.5}},
+ "desierto": {"nombre":"Desierto","fisica":{"superficie":"arena","agarreBase":0.72,"parche":0.6,"gravedad":1,"viento":4.5}},
+ "volcan":   {"nombre":"Volcán","fisica":{"superficie":"ceniza","agarreBase":0.75,"parche":0.55,"gravedad":1,"viento":0},"tormenta":{"min":0,"max":0.8,"seco":[20,34],"dura":[20,32],"rayos":6,"moja":0.45}},
+ "galaxia":  {"nombre":"Caldera estelar","fisica":{"superficie":"ceniza","agarreBase":0.84,"parche":0.6,"gravedad":0.7,"viento":0},"tormenta":{"min":0,"max":0.75,"seco":[22,36],"dura":[20,32],"rayos":6,"moja":0.45}},
+ "luna":     {"nombre":"Luna","fisica":{"superficie":"ceniza","agarreBase":0.86,"parche":0.6,"gravedad":0.42,"viento":0}},
+ "abismo":   {"nombre":"Abismo","fisica":{"superficie":"fondo","agarreBase":0.85,"parche":0.7,"gravedad":0.45,"viento":5}}
+}

@@ -1,0 +1,26 @@
+{
+ "dineroInicial":1500,
+ "mejoras":[
+  {"id":"motor","nombre":"Motor","descripcion":"Más velocidad punta.","precios":[800,1400,2200,3400,5000],"efecto":{"velMax":0.028,"acel":0.015}},
+  {"id":"turbo","nombre":"Turbo","descripcion":"Sales antes de las curvas.","precios":[700,1200,2000,3000,4500],"efecto":{"acel":0.06}},
+  {"id":"frenos","nombre":"Frenos","descripcion":"Frenas más tarde.","precios":[500,900,1500,2300,3400],"efecto":{"freno":0.07}},
+  {"id":"suspension","nombre":"Suspensión","descripcion":"Gira mejor y se agarra un poco más.","precios":[600,1100,1800,2700,4000],"efecto":{"manejo":0.05,"agarre":0.015}},
+  {"id":"blindaje","nombre":"Blindaje","descripcion":"Aguanta más y pesa algo más.","precios":[600,1100,1800,2700,4000],"efecto":{"vidaMax":0.12,"masa":0.04}},
+  {"id":"nitro","nombre":"Nitro","descripcion":"Más segundos y más empuje.","precios":[500,900,1500,2300,3400],"efecto":{"nitroMax":0.15,"nitroEmpuje":0.07}}
+ ],
+ "neumaticos":[
+  {"id":"calle","nombre":"Calle","precio":0,"descripcion":"El mejor en asfalto seco.",
+   "superficie":{"asfalto":1.0,"mojado":0.78,"nieve":0.5,"arena":0.62,"ceniza":0.66,"fondo":0.8}},
+  {"id":"lluvia","nombre":"Lluvia","precio":900,"descripcion":"Dibujo profundo para agua: mojado y fondo marino.",
+   "superficie":{"asfalto":0.92,"mojado":1.0,"nieve":0.6,"arena":0.6,"ceniza":0.7,"fondo":0.98}},
+  {"id":"clavos","nombre":"Clavos","precio":1200,"descripcion":"Muerden la nieve y el hielo.",
+   "superficie":{"asfalto":0.82,"mojado":0.8,"nieve":1.0,"arena":0.55,"ceniza":0.68,"fondo":0.72}},
+  {"id":"campo","nombre":"Campo","precio":1100,"descripcion":"Tacos para arena suelta y ceniza.",
+   "superficie":{"asfalto":0.86,"mojado":0.72,"nieve":0.68,"arena":1.0,"ceniza":0.98,"fondo":0.76}}
+ ],
+ "premios":{
+  "puesto":[2500,1700,1200,800,500,300,200,150],
+  "dificultad":{"facil":0.45,"normal":1.0,"dificil":1.6},
+  "porVuelta":100,"porPuntos":0.05,"topePuntos":400,"porRecord":300,"solo":500
+ }
+}

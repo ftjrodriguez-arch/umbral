@@ -1,0 +1,128 @@
+// hud.js — Información en carrera. Solo toca el DOM cuando un valor cambia.
+import { icono, TIPO_ARMA, CORTO, mapaSvg } from './iconos.js';
+import { HUECOS } from '../nucleo/garaje.js';
+
+const tiempoTxt = (t) => { if (!(t >= 0)) return '—'; const c = Math.floor(t * 100); return `${Math.floor(c / 6000)}:${String(Math.floor(c / 100) % 60).padStart(2, '0')}.${String(c % 100).padStart(2, '0')}`; };
+export { tiempoTxt };
+
+// arco del velocímetro: 40 rayitas entre -210° y 30°
+const rayas = () => Array.from({ length: 40 }, (_, i) => {
+  const a = (-200 + i * 220 / 39) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return `<line x1="${(100 + c * 80).toFixed(1)}" y1="${(100 + s * 80).toFixed(1)}" x2="${(100 + c * 93).toFixed(1)}" y2="${(100 + s * 93).toFixed(1)}"/>`;
+}).join('');
+
+export function crearHud(raiz, trazado, segundo = false) { // segundo: el del jugador 2, sin botones táctiles
+  const m = mapaSvg(trazado);
+  raiz.classList.add('hud'); raiz.classList.remove('cine');
+  raiz.innerHTML = `
+  <ol class="h-orden" aria-label="Clasificación"></ol>
+  <div class="h-vuelta"><div>VUELTA <b data-k="vuelta">1</b><i>/<span data-k="vueltas">2</span></i></div>
+    <div class="h-tiempo" data-k="tiempo">0:00.00</div><div class="h-mejor">MEJOR <span data-k="mejor">—</span></div></div>
+  <div class="h-puntos"><div><b data-k="puntos">0</b><i data-k="mult">×1</i></div><div class="h-cadena"><u data-k="cadena"></u></div><div class="h-total">TOTAL <span data-k="total">0</span></div></div>
+  <div class="h-puesto"><b data-k="puesto">1</b><i>.º</i> <span>DE <span data-k="de">1</span></span></div>
+  <div class="h-jefe" role="meter" aria-label="Blindaje del jefe" aria-valuemin="0" aria-valuemax="100" hidden><span></span><div><u></u></div></div>
+  <div class="h-avisos" aria-live="polite"></div>
+  <div class="h-contra">SENTIDO CONTRARIO</div>
+  <svg class="h-mapa" viewBox="0 0 100 100" role="img" aria-label="Mapa de la pista">
+    <path class="m-base" d="${m.todo}Z"/><path class="m-tunel" d="${m.tunel}"/>
+    <path class="m-meta" d="M${m.meta.x - 2.5} ${m.meta.y}h5M${m.meta.x} ${m.meta.y - 2.5}v5"/><g class="m-coches"></g></svg>
+  <div class="h-abajo"><div class="h-vida" role="meter" aria-label="Vida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>BLINDAJE</span><div><u data-k="vida"></u></div></div></div>
+  <div class="h-armas"></div>
+  <div class="h-velo">
+    <svg viewBox="0 0 200 130" aria-hidden="true"><g class="v-rayas">${rayas()}</g></svg>
+    <div class="v-num"><b data-k="kmh">0</b><span><i data-k="marcha">1</i><small>km/h</small></span></div>
+    <div class="h-nitro"><span>NITRO</span><div><u data-k="nitro"></u></div></div></div>
+  <div class="h-cuenta" aria-live="assertive"></div><div class="h-destello"></div><div class="h-win" role="status"></div>`;
+
+  const $ = (s) => raiz.querySelector(s), k = {}, ultimo = {};
+  for (const n of raiz.querySelectorAll('[data-k]')) k[n.dataset.k] = n;
+  const rayitas = [...raiz.querySelectorAll('.v-rayas line')], avisos = $('.h-avisos'), capaCoches = $('.m-coches'), armas = $('.h-armas');
+  const puntosMapa = [], filas = [], tabla = $('.h-orden'); let tOrden = 0, tPuesto = 0;
+  let firmaArmas = '', casillas = [], rayasOn = -1, tCuenta = 0;
+  const texto = (n, v) => { if (ultimo[n] !== v) { ultimo[n] = v; k[n].textContent = v; } };
+  const barra = (n, f) => { const v = Math.round(Math.max(0, Math.min(1, f)) * 200) / 200; if (ultimo[n] !== v) { ultimo[n] = v; k[n].style.transform = `scaleX(${v})`; } };
+
+  // En pantalla táctil la munición y la recarga se ven en los propios botones de disparo
+  function montarArmas(huecos) {
+    document.body.classList.toggle('sin-armas', !HUECOS.some((h) => huecos?.[h])); // contrarreloj: nada que enseñar
+    armas.innerHTML = HUECOS.map((h) => {
+      const a = huecos?.[h];
+      return `<div class="h-arma${a ? '' : ' vacio'}">${icono(a ? TIPO_ARMA[a.arma] : h)}<span>${a ? a.nombre || a.arma : 'Vacío'}</span><b></b><u></u></div>`;
+    }).join('');
+    casillas = [...armas.children].map((c, i) => {
+      const a = huecos?.[HUECOS[i]], t = segundo ? null : document.querySelector(`#tactil [data-b=${HUECOS[i]}]`);
+      if (t) { t.innerHTML = icono(a ? TIPO_ARMA[a.arma] : HUECOS[i]) + `<b></b><em>${a ? CORTO[a.arma] || '' : 'Vacío'}</em>`; t.classList.toggle('vacio', !a); }
+      return { c, t, b: c.querySelector('b'), u: c.querySelector('u'), v: '', f: -1 };
+    });
+  }
+
+  return {
+    mostrar(b) { raiz.hidden = !b; },
+    actualizar(e, dt) {
+      texto('vuelta', e.vuelta); texto('vueltas', e.vueltas); texto('tiempo', tiempoTxt(e.tiempo)); texto('mejor', tiempoTxt(e.mejor));
+      texto('puntos', Math.round(e.puntos || 0)); texto('mult', '×' + (e.multiplicador || 1)); barra('cadena', e.cadena ?? 0); texto('total', Math.round(e.puntosTotal ?? 0));
+      texto('puesto', e.puesto); texto('de', e.total); raiz.classList.toggle('solo', e.total < 2);
+      texto('kmh', Math.round(e.kmh)); texto('marcha', e.marcha); barra('nitro', e.nitro); barra('vida', e.vida);
+      const pv = Math.round(Math.max(0, e.vida) * 100); if (pv !== ultimo.pv) { ultimo.pv = pv; k.vida.closest('[role=meter]').setAttribute('aria-valuenow', pv); }
+      raiz.classList.toggle('herido', e.vida < 0.3); raiz.classList.toggle('turbo', !!e.jugador?.usaNitro);
+      raiz.classList.toggle('contramano', !!e.contramano); raiz.classList.toggle('en-cabina', !!e.cabina);
+      const on = Math.round(Math.max(0, Math.min(1, e.kmh / (e.kmhMax || 300))) * rayitas.length);
+      if (on !== rayasOn) { rayasOn = on; rayitas.forEach((r, i) => r.classList.toggle('on', i < on)); }
+
+      let firma = document.body.classList.contains('tactil') ? 't' : '';
+      for (const h of HUECOS) firma += (e.huecos?.[h]?.arma || '-') + ' ';
+      if (firma !== firmaArmas) { firmaArmas = firma; montarArmas(e.huecos); }
+      for (let i = 0; i < 3; i++) {
+        const a = e.huecos?.[HUECOS[i]], c = casillas[i];
+        if (!a) continue;
+        const recargando = a.municion <= 0, v = recargando ? '…' : String(a.municion);
+        const f = recargando && a.recarga ? Math.round((1 - a.espera / a.recarga) * 50) / 50 : 1;
+        if (v !== c.v) { c.v = v; c.b.textContent = v; c.c.classList.toggle('recarga', recargando); if (c.t) { c.t.querySelector('b').textContent = v; c.t.classList.toggle('recarga', recargando); } }
+        if (f !== c.f) { c.f = f; c.u.style.transform = `scaleX(${f})`; c.t?.style.setProperty('--f', f); }
+      }
+
+      const lista = e.coches || [];
+      while (puntosMapa.length < lista.length + 1) {
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        capaCoches.prepend(c); puntosMapa.push(c); // el del jugador queda el último: se dibuja encima
+      }
+      for (let i = 0; i < puntosMapa.length; i++) {
+        const p = i === 0 ? e.jugador : lista[i - 1], c = puntosMapa[i];
+        c.style.display = p ? '' : 'none';
+        if (!p) continue;
+        c.setAttribute('cx', m.px(p.x)); c.setAttribute('cy', m.pz(p.z)); c.setAttribute('r', i === 0 ? 3.4 : 2);
+        c.setAttribute('class', i === 0 ? 'yo' : p.jefe ? 'jefe' : 'otro');
+      }
+      // Cuatro veces por segundo, o al cambiar tu puesto: dos coches emparejados no hacen parpadear los nombres
+      if ((tOrden -= dt) <= 0 || e.puesto !== tPuesto) {
+        tOrden = 0.25; tPuesto = e.puesto; const o = e.orden || [];
+        while (filas.length < o.length) { const li = document.createElement('li'); li.dataset.n = filas.length + 1; tabla.append(li); filas.push({ li, v: '' }); }
+        filas.forEach((f, i) => { const c = o[i], v = `${c.nombre}${c === e.jugador ? ' yo' : ''}`; if (v !== f.v) { f.v = v; f.li.textContent = c.nombre; f.li.classList.toggle('yo', c === e.jugador); } });
+      }
+      if (tCuenta > 0 && (tCuenta -= dt) <= 0) $('.h-cuenta').textContent = '';
+    },
+    // Barra del jefe. Sin nombre, se esconde
+    jefe(nombre, f = 0, furia = false) {
+      const j = $('.h-jefe'), v = nombre ? Math.round(Math.max(0, f) * 100) : -1; if (ultimo.jefe === v && ultimo.furia === furia) return; ultimo.jefe = v; ultimo.furia = furia;
+      j.hidden = !nombre; if (!nombre) return; j.firstChild.textContent = nombre; j.querySelector('u').style.transform = `scaleX(${v / 100})`; j.setAttribute('aria-valuenow', v); j.classList.toggle('furia', furia);
+    },
+    aviso(titulo, detalle = '', clase = '') {
+      const d = document.createElement('div');
+      d.className = 'h-aviso ' + clase;
+      d.innerHTML = '<b></b><i></i>';
+      d.firstChild.textContent = titulo; d.lastChild.textContent = detalle;
+      avisos.prepend(d);
+      while (avisos.children.length > 3) avisos.lastChild.remove();
+      setTimeout(() => d.remove(), 1800);
+    },
+    cuenta(t) {
+      const c = $('.h-cuenta');
+      c.classList.toggle('ancha', String(t).length > 3); c.textContent = t; tCuenta = t ? 1.1 : 0;
+      c.classList.remove('salta'); void c.offsetWidth; c.classList.add('salta');
+    },
+    cine(b = true) { raiz.classList.toggle('cine', b); if (!b) $('.h-win').classList.remove('on', 'pista'); },
+    pista(nombre, detalle) { this.win(nombre, detalle, false); $('.h-win').classList.add('pista'); },
+    win(titulo, detalle, gana) { const w = $('.h-win'); w.innerHTML = '<b></b><i></i>'; w.firstChild.textContent = titulo; w.lastChild.textContent = detalle; w.classList.toggle('gana', gana); w.classList.add('on'); },
+    destello(ver = true) { const d = $('.h-destello'); d.classList.remove('on'); if (!ver) return; void d.offsetWidth; d.classList.add('on'); }
+  };
+}
