@@ -428,3 +428,10 @@ i, em { font-style: italic; }
 @media (orientation: landscape) and (max-height: 500px) {
   .lema, .pistas .resumen, .pistas .ficha small:last-child { display: none; }
 }
+/* Seis cámaras: en la pausa y con el teléfono de pie, en dos filas de tres */
+.centro .opc > div:has([data-a=vista]) { display: grid; grid-template-columns: repeat(3, 1fr); }
+@media (orientation: portrait) {
+  .opc > div:has([data-a=vista]), .previa .opc:has([data-a=vista]) > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; flex: 1 1 100%; }
+  .menu .opc [data-a=vista] { min-width: 0; padding: .3em .2em; text-align: center; }
+  .previa .opc:has([data-a=vista]) > span { display: none; } /* sitio para las dos filas encima de «A la pista» */
+}

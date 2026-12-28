@@ -30,7 +30,8 @@ const ACCIONES = { acelerar: 'Acelerar', frenar: 'Frenar', izquierda: 'Izquierda
 export const nombreTecla = (c) => ({ Space: 'Espacio', ShiftLeft: 'Mayús izq.', ShiftRight: 'Mayús der.', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Enter: 'Intro', ControlLeft: 'Ctrl izq.', ControlRight: 'Ctrl der.', Tab: 'Tab' }[c] || c.replace(/^(Key|Digit|Numpad)/, ''));
 const din = (n) => `<span class="din">${icono('dinero')}${Math.round(n).toLocaleString('es-ES')}</span>`;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const CAMARAS = [[1, '1.ª persona'], [0, '2.ª persona'], [4, 'Capó'], [3, 'Aérea'], [2, 'De perfil']];
+const CAMARAS = [[1, '1.ª persona'], [0, '3.ª persona'], [5, 'Satélite'], [3, 'Aérea'], [4, 'Capó'], [2, 'De perfil']];
+const DE_CAMARA = { 1: 'A los mandos, desde dentro del vehículo.', 0: 'Detrás del vehículo.', 5: 'Desde arriba del todo, como un mapa que te sigue.', 3: 'Alta y por detrás: se ve el coche y lo que viene.', 4: 'Sobre el morro.', 2: 'Desde un lado.' };
 const DIF = { facil: 'Fácil', normal: 'Normal', dificil: 'Difícil' };
 const hayAlmacen = () => { try { localStorage.setItem('umbral.prueba', '1'); localStorage.removeItem('umbral.prueba'); return true; } catch { return false; } };
 function fantasmaDe(id) { try { const f = JSON.parse(localStorage.getItem('umbral.fantasma.' + id)); return f?.texto ? f : null; } catch { return null; } }
@@ -58,7 +59,7 @@ export function leerCopia(texto, D) {
 export function crearMenu(raiz, op) {
   const D = op.datos;
   let perfil = structuredClone(op.perfil), pantalla = null, info = {}, aviso = '';
-  const E = { pista: D.pistas[0].id, vueltas: 2, rivales: 5, dificultad: 'facil', cruce: true, garaje: 'coches', coche: perfil.coche, tipo: 'todos', hueco: 'frontal', ajustes: 'imagen', volverA: 'inicio', escuchando: null, probar: null, jugadores: 1, coche2: D.coches.find((c) => c.id !== perfil.coche).id };
+  const E = { pista: D.pistas[0].id, vueltas: 2, rivales: 5, dificultad: 'facil', cruce: true, garaje: 'coches', coche: perfil.coche, tipo: 'todos', hueco: 'frontal', ajustes: 'camara', volverA: 'inicio', escuchando: null, probar: null, jugadores: 1, coche2: D.coches.find((c) => c.id !== perfil.coche).id };
   const conTeclado = matchMedia('(any-pointer: fine)').matches, conDedos = matchMedia('(any-pointer: coarse)').matches; // dos jugadores necesitan teclado o mandos
   E.enQue = conDedos ? 'movil' : 'pc';
   // Jugar juntos: yo 0 = aún sin conexión; codigo '' = todavía en ninguna sala
@@ -284,9 +285,10 @@ export function crearMenu(raiz, op) {
       const pct = (v) => Math.round(v * 100) + ' %';
       let cuerpo;
       if (E.ajustes === 'imagen') cuerpo = opciones('Calidad', 'calidad', [['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']], a.imagen.calidad) +
-        opciones('Cámara', 'vista', CAMARAS, perfil.ajustes.imagen.vista) +
-        desliza('imagen.escala', 'Resolución', 0.5, 1, 0.05, pct) + desliza('imagen.fov', 'Campo de visión', 55, 85, 1, (v) => v + '°') +
-        conmutador('imagen', 'desenfoque', 'Desenfoque de velocidad', 'Los bordes se estiran al correr', a.imagen.desenfoque) +
+        desliza('imagen.escala', 'Resolución', 0.5, 1, 0.05, pct) +
+        conmutador('imagen', 'desenfoque', 'Desenfoque de velocidad', 'Los bordes se estiran al correr', a.imagen.desenfoque);
+      else if (E.ajustes === 'camara') cuerpo = opciones('Cámara', 'vista', CAMARAS, a.imagen.vista) + `<p class="nota">${DE_CAMARA[a.imagen.vista]} También se cambia conduciendo, con el botón de la cámara.</p>` +
+        desliza('imagen.fov', 'Campo de visión', 55, 85, 1, (v) => v + '°') +
         conmutador('imagen', 'sacudida', 'Sacudida de cámara', 'Los golpes y el nitro mueven la vista', a.imagen.sacudida);
       else if (E.ajustes === 'sonido') cuerpo = ['general', 'motor', 'efectos', 'musica'].map((k) => desliza('sonido.' + k, { general: 'General', motor: 'Motor', efectos: 'Efectos', musica: 'Música' }[k], 0, 1, 0.05, pct)).join('');
       else if (E.ajustes === 'controles') cuerpo = opciones('Juego con', 'enQue', [['movil', 'Teléfono'], ['pc', 'Teclado'], ['mando', 'Mando']], E.enQue) + (E.enQue === 'movil' ? tactilHtml(a.controles.tactil) : '') +
@@ -300,7 +302,7 @@ export function crearMenu(raiz, op) {
         ${pendiente?.copia ? `<p class="nota" role="alert">La copia tiene ${pendiente.copia.dinero} de dinero y ${Object.keys(pendiente.copia.coches).length} vehículo(s). Sustituirá tu partida actual.</p>
           <div class="todos">${boton('sustituir', 'Sustituir mi partida', { clase: 'grande' })}${boton('noSustituir', 'Cancelar')}</div>` : aviso ? `<p class="nota" role="alert">${esc(aviso)}</p>` : ''}<p><small>Imagen de la Tierra: Solar System Scope (CC BY 4.0), a partir de datos de la NASA; mar y nubes modificados.</small></p>`;
       else cuerpo = `<div class="efectos">${G.EFECTOS.map((k) => conmutador('efecto', k, ...TXT_EFECTOS[k], a.efectos[k])).join('')}${conmutador('imagen', 'suavizar', 'Suavizar destellos', 'Los rayos iluminan poco a poco, sin parpadeo', a.imagen.suavizar)}</div><div class="todos">${boton('todos', 'Activar todos', { v: 1 })}${boton('todos', 'Quitar todos', { v: '' })}</div>`;
-      return `${cabecera('Ajustes')}${pestanas('ajustes', [['imagen', 'Imagen'], ['sonido', 'Sonido'], ['controles', 'Controles'], ['efectos', 'Efectos'], ['partida', 'Partida']], E.ajustes)}<div class="panel lista">${cuerpo}</div>`;
+      return `${cabecera('Ajustes')}${pestanas('ajustes', [['camara', 'Cámara'], ['imagen', 'Imagen'], ['sonido', 'Sonido'], ['controles', 'Controles'], ['efectos', 'Efectos'], ['partida', 'Partida']], E.ajustes)}<div class="panel lista">${cuerpo}</div>`;
     },
 
     pausa: () => `<div class="centro">${cabecera('Pausa', false)}<nav class="principal">${boton('reanudar', 'Reanudar', { clase: 'grande' })}${info.duo ? '' : opciones('Cámara', 'vista', CAMARAS, perfil.ajustes.imagen.vista)}${info.wifi ? '' : boton('reiniciar', 'Reiniciar')}${boton('ir', 'Controles', { v: 'controles' })}${boton('ir', 'Ajustes', { v: 'ajustes' })}${boton('salir', info.wifi ? 'Salir de la carrera' : 'Salir al menú')}</nav></div>`,
