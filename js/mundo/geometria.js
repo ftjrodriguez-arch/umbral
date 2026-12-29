@@ -124,10 +124,10 @@ export function llanura(alt, [x0, z0, x1, z1], lado = 5600, n = 140) {
 
 // Cordillera lejana en anillo: la cumbre baja en espolones y barrancos, y el sol rasante dibuja cada uno
 export function anillo(radio, alto, semilla, { base = -20, puntas = 1, seg = 480 } = {}) {
-  const pos = [], ix = [], filas = 15;
+  const pos = [], ix = [], sur = [], filas = 15;
   for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), en = (k, u, oct) => cresta(c * k + semilla + u, s * k - semilla + u * 0.6, oct); const h = alto * (0.25 + 0.75 * Math.pow(fbm(c * 3.1 + semilla, s * 3.1 + semilla, 5), 1 + puntas * 0.6) * 1.5) * (0.88 + 0.12 * puntas * en(9, 0, 4));
-    for (let j = 0; j < filas; j++) { const u = j / (filas - 1), k = u * (1 - u) * 4, e = en(11, u * 0.9, 5) * 0.65 + en(27, u * 1.7, 3) * 0.35, r = radio * (1 + u * 0.35) - (e - 0.4) * k * radio * 0.09; pos.push(c * r, base + h * (Math.pow(u, 1.15) * 0.98 + (e - 0.45) * k * (0.12 + 0.11 * puntas)), s * r); if (i && j) { const q = (i - 1) * filas + j - 1, w = q + filas; ix.push(q, w, q + 1, w, w + 1, q + 1); } } }
-  const g = malla(pos, ix); if (g.attributes.normal.getY(3) < 0) { g.index.array.reverse(); g.computeVertexNormals(); } return g;
+    for (let j = 0; j < filas; j++) { const u = j / (filas - 1), k = u * (1 - u) * 4, e = en(11, u * 0.9, 5) * 0.65 + en(27, u * 1.7, 3) * 0.35, r = radio * (1 + u * 0.35) - (e - 0.4) * k * radio * 0.09; sur.push(e); pos.push(c * r, base + h * (Math.pow(u, 1.15) * 0.98 + (e - 0.45) * k * (0.12 + 0.11 * puntas)), s * r); if (i && j) { const q = (i - 1) * filas + j - 1, w = q + filas; ix.push(q, w, q + 1, w, w + 1, q + 1); } } }
+  const g = malla(pos, ix, { aSur: [sur, 1] }); if (g.attributes.normal.getY(3) < 0) { g.index.array.reverse(); g.computeVertexNormals(); } return g;
 }
 
 // ── Piezas naturales ──

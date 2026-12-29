@@ -122,6 +122,10 @@ const CHARCOS = `if(uLluvia.x>0.&&char_>.02){ float cr=length(vMundo-cameraPosit
     if(uTipoP==1||uLluvia.y>0.){ vec2 q=w*.35; float o=texture2D(uRuidoTex,q+uTiempo*vec2(.21,.13)).g-texture2D(uRuidoTex,q*1.3-uTiempo*vec2(.17,.2)).g; nor=normalize(nor+mat3(viewMatrix)*vec3(o,0.,o)*.07*char_*fNorm); }`;
 
 // Trozos por tipo de superficie. Cada uno puede cambiar: color, rug (rugosidad), nor (normal de vista), luz (luz añadida al final)
+// Centelleo de la nieve: granos sueltos que destellan y se apagan al moverse la cámara
+const BRILLO = `if(uNieve>0.){ vec3 ve=cameraPosition-vMundo; float d=length(ve); if(d<45.){ vec3 v=ve/d; vec2 g=vMundo.xz*11., c=floor(g); float h=azar1(c*.137), on=step(.965,fract(h*7.3+dot(v,vec3(9.,17.,13.))+dot(c,vec2(.31,.17)))); 
+    luz+=uNieve*on*step(.55,h)*smoothstep(.42,.05,length(fract(g)-.5))*smoothstep(45.,12.,d)*smoothstep(.32,.6,dot(diffuseColor.rgb,vec3(.333)))*(uSolCol*1.6+uCielo)*2.6; } }`;
+
 const TIPOS = {
   // Pájaro: bate las alas a rachas y luego planea. Posado (alas encogidas por la escala) no se mueve
   ave: { cabV: 'uniform float uTiempo;', mueve: '{ float i=float(gl_InstanceID), a=abs(position.x), T=uTiempo*(8.+mod(i,3.))+i*1.7, r=smoothstep(-.35,.25,sin(uTiempo*.7+i*1.1)), v=smoothstep(.5,.9,length(instanceMatrix[0].xyz)/length(instanceMatrix[1].xyz)); transformed.y+=v*a*(.16+r*(.55*sin(T)+.35*max(a-.55,0.)*sin(T-1.1))); }' },
@@ -157,7 +161,7 @@ const TIPOS = {
     fin: 'gl_FragColor.a=0.;' }, // alfa 0 = no se emborrona con la velocidad
   terreno: {
     cabV: 'attribute float aSom; varying float vSom;', vert: 'vSom=aSom;', // sombra larga calculada al montar el mundo (0 si la malla no la trae)
-    cab: 'varying float vSom; uniform float tCra; uniform vec3 tPiso,tRoca,tAlto,tExtra; uniform vec4 tPar; uniform vec3 tCap; uniform float tTer; // x: pendiente de roca, y: altura de tAlto, z: estratos, w: brillo',
+    cab: 'varying float vSom; uniform float tCra; uniform vec3 tPiso,tRoca,tAlto,tExtra; uniform vec4 tPar; uniform vec3 tCap; uniform float tTer; uniform vec2 tOnda; // tOnda: rizos de viento o corriente (por metro, fuerza) · tPar x: pendiente de roca, y: altura de tAlto, z: estratos, w: brillo',
     color: `
     float r1=texture2D(uRuidoTex,vMundo.xz*.0117).r, r2=texture2D(uRuidoTex,vMundo.xz*.083+.3).a, r3=texture2D(uRuidoTex,vMundo.xz*.41).g;
     vec2 pl=abs(vNorM.x)>abs(vNorM.z)?vMundo.zy:vMundo.xy; float rv=texture2D(uRuidoTex,pl*.05).a, rw=texture2D(uRuidoTex,pl*.011).r;
@@ -174,10 +178,12 @@ const TIPOS = {
     if(tTer>0.){ float bt=fract(vMundo.y/tTer+r1*.5), pd=smoothstep(.04,.14,1.-vNorM.y)*(1.-roca)*step(3.,vMundo.y); float mu=smoothstep(.0,.05,bt)*smoothstep(.3,.24,bt); col=mix(col,vec3(.42,.36,.27)*fr,mu*pd*.8); col*=1.-.4*smoothstep(.3,.36,bt)*smoothstep(.6,.36,bt)*pd; }
     vec3 cr=vec3(0.); if(tCra*fNorm>0.&&dt<420.){ cr=crater(vMundo.xz*.052)*smoothstep(420.,160.,dt); if(dt<130.) cr+=crater(vMundo.xz*.19+7.3)*.8*smoothstep(130.,45.,dt); if(dt<34.) cr+=crater(vMundo.xz*.71+3.1)*.6*smoothstep(34.,12.,dt); cr*=(1.-roca)*fNorm; col*=1.+cr.z*.5; }
     col*=1.-.93*vSom;
+    vec2 rz=vec2(0.); if(tOnda.y>0.&&dt<150.){ float fo=dot(vMundo.xz,vec2(.83,.56))*tOnda.x+(r1-.5)*19.+(r2-.5)*4., en=tOnda.y*(1.-roca)*smoothstep(.34,.56,r1*.5+r2*.5)*(1.-smoothstep(.6,2.2,fwidth(fo)))*smoothstep(150.,60.,dt)*fNorm;
+      col*=1.+en*.5*sin(fo+.5*sin(fo)); rz=vec2(.83,.56)*(cos(fo)+.35*cos(fo*2.+.6))*en; }
     diffuseColor.rgb=col;`,
     rug: 'rug=mix(.95,mix(.98,tPar.w,smoothstep(.45,.75,r2)*(1.-roca)),fRug);',
-    nor: 'nor=relieve(nor,mix(.09,.05,roca),mix(1.4,3.6,roca),3); { vec3 tp=rel(tCap.x,up); vec3 dn=mix(vec3(tp.x,0.,tp.y)*.8,relPared(tCap.y,.085,vNorM)*1.3,roca); nor=normalize(nor+mat3(viewMatrix)*dn*fNorm*(1.-lj*.6)); } nor=normalize(nor-mat3(viewMatrix)*vec3(cr.x,0.,cr.y)*1.5);',
-    sss: '(1.-roca)*uNieve',
+    nor: 'nor=relieve(nor,mix(.09,.05,roca),mix(1.4,3.6,roca),3); { vec3 tp=rel(tCap.x,up); vec3 dn=mix(vec3(tp.x,0.,tp.y)*.8,relPared(tCap.y,.085,vNorM)*1.3,roca); nor=normalize(nor+mat3(viewMatrix)*dn*fNorm*(1.-lj*.6)); } nor=normalize(nor-mat3(viewMatrix)*(vec3(cr.x,0.,cr.y)*1.5+vec3(rz.x,0.,rz.y)*.6));',
+    sss: '(1.-roca)*uNieve', luz: BRILLO,
   },
   calzada: {
     cab: 'uniform float aCebra; uniform int uNCo; uniform vec4 uCo[6]; uniform vec2 uFr[6]; uniform sampler2D uParches; uniform vec3 aBase,aLinea,aCob; uniform vec4 aPar; uniform int uTipoP; uniform float aMate; varying vec2 vPis; // aPar: mojado, cobertura, desgaste de las líneas, rodadas',
@@ -210,6 +216,7 @@ const TIPOS = {
     nor: `{ vec3 ta=rel(0.,ua); vec3 la=normalize(cross(vec3(0.,1.,0.),vNorM)+vec3(1e-4,0.,0.)); nor=normalize(nor+mat3(viewMatrix)*vec3(ta.x,0.,ta.y)*.55*(1.-moj*.45)*(1.-.5*ll)*(1.-char_)*fNorm); } if(uTipoP!=1) nor=relieve(nor,.045,.16*(1.-char_)*(1.-.88*ll),2);
     ${CHARCOS}`,
     luz: `
+    ${BRILLO}
     luz=max(luz-reflectedLight.directSpecular*aMate,0.); // con el Sol bajo y de frente, la calzada seca se quemaba
     { vec3 vi=normalize(vViewPosition); float ct=max(dot(normalize(normal),vi),0.), F=.03+.97*pow(1.-ct,5.);
       float m=max(char_,moj*(.55+.2*uLluvia.y))*fRef*uEspVia; vec3 nw=(vec4(normal,0.)*viewMatrix).xyz;
@@ -277,14 +284,26 @@ const TIPOS = {
     diffuseColor.rgb*=foto(2.,ut)*mix(1.,.6+.65*mt,fRuido);`,
     rug: 'rug=mix(.9,rel(2.,ut).z,fRug);', nor: '{ vec3 t=rel(2.,ut); nor=normalize(nor+mat3(viewMatrix)*(tt*t.x+ts*t.y)*1.1*fNorm); }',
   },
+  // Cordillera lejana: estratos, barrancos en sombra (aSur), bosque abajo y nieve arriba según la pendiente
+  sierra: {
+    cab: 'uniform vec4 sPar; uniform float sEst; uniform vec3 sNieve,sBosque; varying float vSur; // sPar: base, alto, nieve desde, bosque hasta (partes del alto); y en sNieve/sBosque sus colores',
+    cabV: 'attribute float aSur; varying float vSur;', vert: 'vSur=aSur;',
+    color: `float an=atan(vMundo.z,vMundo.x)*length(vMundo.xz), n1=texture2D(uRuidoTex,vec2(an,vMundo.y*1.7)*.0019).r, n2=texture2D(uRuidoTex,vec2(an,vMundo.y*2.)*.009).a, n3=texture2D(uRuidoTex,vec2(an,vMundo.y*1.5)*.05).g;
+    float h=(vMundo.y-sPar.x)/sPar.y+(n1-.5)*.34+(n2-.5)*.12, ba=vMundo.y*.028+n1*2.4, es=texture2D(uRuidoTex,vec2(ba*.11,.37)).a, hon=smoothstep(.22,.72,vSur);
+    diffuseColor.rgb*=mix(1.,.5+1.15*smoothstep(.34,.66,es),sEst*fRuido)*mix(1.,.55+.9*hon,fRuido)*(.75+.5*n2);
+    float bm=smoothstep(sPar.w+.05,sPar.w-.05,h+(n3-.5)*.16)*smoothstep(.12,.4,vNorM.y+(n2-.5)*.5); diffuseColor.rgb=mix(diffuseColor.rgb,sBosque*(.45+1.5*n3*n3)*(.7+.6*hon),bm);
+    float ni=smoothstep(sPar.z-.04,sPar.z+.04,h+(.5-hon)*.22)*smoothstep(.16,.46,vNorM.y+(n3-.5)*.45); diffuseColor.rgb=mix(diffuseColor.rgb,sNieve*(.88+.2*n2),ni);`,
+    rug: 'rug=.95;',
+    fin: 'gl_FragColor.rgb=mix(gl_FragColor.rgb,luz,.34); // el aire no se la come del todo: si no, queda una silueta lisa',
+  },
   ladera: { // cordillera habitada: de día casas de colores, de noche luces. uE.x: 0 día, 1 noche; uE.y: hasta qué altura
-    cab: 'uniform vec2 uE; uniform vec3 uTecho;',
+    cab: 'uniform vec2 uE; uniform vec3 uTecho; varying float vSur;', cabV: 'attribute float aSur; varying float vSur;', vert: 'vSur=aSur;',
     color: `float an=atan(vMundo.z,vMundo.x)*length(vMundo.xz), rl=texture2D(uRuidoTex,vec2(an,vMundo.y*1.6)*.0021).r, rm=texture2D(uRuidoTex,vec2(an,vMundo.y)*.011).a; vec3 emi=vec3(0.);
-    diffuseColor.rgb*=mix(1.,.5+.95*rm,fRuido); float pob=smoothstep(uE.x<.5?.36:.44,uE.x<.5?.5:.6,rl+.12*rm)*smoothstep(uE.y,uE.y*.35,vMundo.y);
+    diffuseColor.rgb*=mix(1.,.5+.95*rm,fRuido); if(uE.x<.5){ float hon=smoothstep(.22,.72,vSur), es=texture2D(uRuidoTex,vec2((vMundo.y*.028+rl*2.4)*.11,.37)).a, rf=texture2D(uRuidoTex,vec2(an,vMundo.y*1.5)*.05).g; diffuseColor.rgb*=mix(1.,(.55+.9*hon)*(.7+.65*smoothstep(.34,.66,es)),fRuido); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.095,.035)*(.45+1.6*rf*rf)*(.7+.6*hon),smoothstep(.46,.56,rm*.6+rl*.5)*smoothstep(1.3,.6,vMundo.y/uE.y)*.9); } float pob=smoothstep(uE.x<.5?.36:.44,uE.x<.5?.5:.6,rl+.12*rm)*smoothstep(uE.y,uE.y*.35,vMundo.y);
     vec2 ce=uE.x<.5?vec2(21.,15.):vec2(11.,7.), q=vec2(an,vMundo.y); q.x+=ce.x*.5*mod(floor(q.y/ce.y),2.); vec2 id=floor(q/ce), u=fract(q/ce); float h=azar1(id*.17), h2=azar1(id*.41+3.);
     if(uE.x<.5){ float casa=step(1.-pob*.95,h)*step(.08,u.x)*step(u.y,.55+.4*h2); vec3 c=mix(vec3(.78,.36,.22),vec3(1.05,.88,.64),h2)*(.7+.55*step(.45,u.x)); c=mix(c,uTecho,step(.36+.4*h2,u.y)); vec2 w=fract(q/ce*vec2(4.,3.)); c*=1.-.6*step(.35,w.x)*step(w.x,.65)*step(.3,w.y)*step(w.y,.7)*step(u.y,.36+.4*h2); diffuseColor.rgb=mix(diffuseColor.rgb,c,casa); }
     else { float on=step(1.-pob*.8,h); vec3 t=mix(vec3(1.,.6,.3),vec3(.75,.85,1.),step(.6,h2)); t=mix(t,vec3(1.,.25,.45),step(.86,h2)); t=mix(t,vec3(.2,1.,.8),step(.94,h2)); emi=t*on*smoothstep(.5,.15,length((u-.5)*vec2(1.,1.2)))*(.5+2.2*h2*h2)+vec3(.5,.25,.35)*pob*.05; }`,
-    rug: 'rug=.95;', luz: 'luz+=emi;',
+    rug: 'rug=.95;', luz: 'luz+=emi;', fin: 'if(uE.x<.5) gl_FragColor.rgb=mix(gl_FragColor.rgb,luz,.22);',
   },
   // Viento: la copa se mece más cuanto más alta, y cada planta a su aire
   follaje: { cabV: 'uniform float uTiempo;', mueve: `
@@ -352,6 +371,12 @@ TIPOS.camino = {
     ${CHARCOS}`,
   luz: TIPOS.calzada.luz + 'if(ePar.w>0.) luz+=vec3(1.5,.2,.02)*ePar.w*smoothstep(.2,.02,gri)*smoothstep(.5,.68,r1+.2*r2)*(.65+.35*sin(uTiempo*.8+r1*40.))*(1.-dentro)*(1.-.7*bo);',
 };
+
+// Talud de los caminos: el mismo suelo, cortado en capas que siguen al camino (uv.y = metros subiendo por el perfil)
+TIPOS.talud = { ...TIPOS.terreno, cab: TIPOS.terreno.cab + '\nvarying vec2 vPis;', cabV: TIPOS.terreno.cabV + ' varying vec2 vPis;', vert: TIPOS.terreno.vert + 'vPis=uv;',
+  color: TIPOS.terreno.color + `
+    { float y=vPis.y+(texture2D(uRuidoTex,vec2(vPis.x*.013,.21)).r-.5)*1.5+(r2-.5)*.22, c=texture2D(uRuidoTex,vec2(y*.23,.63)).a, f=1.-smoothstep(.25,.9,fwidth(y*3.));
+      float capa=smoothstep(.40,.60,c), junta=smoothstep(.24,0.,abs(fract(y*1.35)-.5))*f; diffuseColor.rgb*=mix(1.,mix(.58,1.32,capa)*(1.-.18*junta),fRuido); }` };
 
 // Lava que corre: x a lo ancho (0..1), y metros aguas abajo. Placas frías que arrastra la corriente
 TIPOS.rio = {

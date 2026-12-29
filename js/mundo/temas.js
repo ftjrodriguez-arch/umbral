@@ -114,7 +114,7 @@ export const TEMAS = {
       k.espesura(6500, 0, [0.9, 13], [['helecho', 0.7, 1.7, ['#5f7a34', '#7a8a3a', '#8a6a2c', '#4f6a34']], ['helecho', 0.7, 1.5, ['#a8602c', '#6f7f34']], ['mata', 0.5, 1.2, OT]], 0.36); k.aves({ color: '#1d1a1c', tam: 0.9 });
       k.hierba(9000, ['#8a8a42', '#a08a48', '#6f7a38', '#b09a58'], [1.4, 16]);
       for (const f of [0.17, 0.52, 0.76]) k.arcoRoca(f * t.largo, '#8d7a68');
-      k.farolas(75, -1, 'farol'); k.anillo(1500, 560, 21, '#7d6a68', '#e8c8b0', 2);
+      k.farolas(75, -1, 'farol'); k.anillo(1500, 560, 21, '#7d6a68', '#f6e2d0', 2, null, [0.7, 0.42, 0.8, '#2c3320']);
     },
   },
   nieve: {
@@ -137,7 +137,7 @@ export const TEMAS = {
       for (let i = 0; i < 7000; i++) { const s = az() * t.largo, l = az() < 0.55 ? -1 : 1, e = 5 + Math.pow(az(), 1.5) * 230, p = t.punto(s, l * (t.borde + e)), y = k.alt(p.x, p.z); if (!k.libre(p.x, p.z, 4.5) || fbm(p.x * 0.012, p.z * 0.012, 2) < 0.42 || y > 150) continue; k.poner('abeto', p.x, y - 0.5, p.z, { e: 0.8 + az() * 0.95, ry: az() * 6, c: ['#2f4a3c', '#27413a', '#3a5444'][Math.floor(az() * 3)] }); }
       for (let i = 0; i < 520; i++) { const s = az() * t.largo, l = az() < 0.6 ? -1 : 1, p = t.punto(s, l * (t.borde + 6 + az() * 90)), y = k.alt(p.x, p.z); if (k.libre(p.x, p.z, 6)) k.poner('roca', p.x, y - 0.6, p.z, { e: 1.5 + az() * 5.5, ry: az() * 6, c: '#5f6066' }); }
       for (let i = 0; i < 60; i++) { const s = az() * t.largo, l = az() < 0.5 ? -1 : 1, p = t.punto(s, l * (t.borde + 14 + az() * 30)), y = k.alt(p.x, p.z), w = 8 + az() * 4, h = 5.6; if (!k.libre(p.x, p.z, 11)) continue; k.poner('cabana', p.x, y - 3, p.z, { e: [w, h + 3, w * 0.8], ry: p.rumbo + 0.3, c: '#6b4a35' }); k.poner('tejadoNieve', p.x, y + h, p.z, { e: [w * 0.86, 4.2, w * 0.72], ry: p.rumbo + 0.3, c: '#eef3f8' }); }
-      k.aves({ color: '#23262c', tam: 0.8 }); k.farolas(60, -1, 'farol'); k.anillo(1500, 620, 12, '#8fa0b4', '#f0f4fa', 2);
+      k.aves({ color: '#23262c', tam: 0.8 }); k.farolas(60, -1, 'farol'); k.anillo(1500, 620, 12, '#69707c', '#eef3fa', 2, null, [0.36, 0.3, 0.5, '#243a40']);
     },
   },
   desierto: {
@@ -149,7 +149,7 @@ export const TEMAS = {
     via: { base: '#8a7464', linea: '#e6c35a', cob: '#c5844c', par: [0, 0.78, 0.0, 1], tipo: 3 }, lluvia: { tipo: 'arena', n: 2600 },
     tierra: { base: '#b67f55', claro: '#dcac78', borde: '#cc9362', suelta: '#e2bb8c', capas: [6, 4], par: [8.4, 1, 0.7, 0], canto: ['#a5603f', '#b9724c', '#8f5236'] }, oscuro: { color: '#432b18', cielo: '#6a4526', tapa: 0.97, dens: 0.0065, luz: 0.6, aviso: ['TORMENTA', 'Con faros'] }, luzTunel: '#ffd08a', acento: '#ffcf5c',
     caustica: 0, espejo: null, polvo: '#d79a5e',
-    suelo: { capas: [6, 4, 8], piso: '#c49a68', roca: '#a5603f', alto: '#bd8055', extra: '#dcb988', par: [0.8, 70, 1, 0.95] },
+    suelo: { capas: [6, 4, 8], piso: '#c49a68', roca: '#a5603f', alto: '#bd8055', extra: '#dcb988', par: [0.8, 70, 1, 0.95], ondas: [3.4, 0.42] },
     alt: (e, l, yr, x, z) => { const m = fbm(x * 0.0058 + 4, z * 0.0058, 3), q = fbm(x * 0.03, z * 0.03), me = suave(0.44, 0.5, m + (q - 0.5) * 0.12) * 46 + suave(0.56, 0.6, m + (q - 0.5) * 0.1) * 38, dun = 5 * cresta(x * 0.012 + q * 0.4, z * 0.006, 2);
       return yr * lim(1 - e / 260, 0.25, 1) + (me * suave(10, 34, e) + dun * suave(5, 30, e)) * (l < 0 ? 1 : 0.92); },
     vestir(k) {
@@ -157,7 +157,7 @@ export const TEMAS = {
       for (let i = 0; i < 900; i++) { const s = az() * t.largo, l = az() < 0.5 ? -1 : 1, p = t.punto(s, l * (t.borde + 4 + az() * 120)), y = k.alt(p.x, p.z); if (!k.libre(p.x, p.z, 4)) continue; const r = az(); if (r < 0.3) if (Math.abs(k.alt(p.x + 1.5, p.z) - k.alt(p.x - 1.5, p.z)) + Math.abs(k.alt(p.x, p.z + 1.5) - k.alt(p.x, p.z - 1.5)) < 1.6) k.poner('cactus', p.x, y - 0.2, p.z, { e: 0.8 + az() * 0.9, ry: az() * 6, c: '#5f7a42' }); else if (r < 0.65) k.poner('mata', p.x, y - 0.2, p.z, { e: 0.5 + az() * 0.9, ry: az() * 6, c: '#9a8a4e' }); else k.poner('roca', p.x, y - 0.5, p.z, { e: 1 + az() * az() * 9, ry: az() * 6, c: '#a5643f' }); }
       k.espesura(2400, 0, [1, 26], [['mata', 0.35, 0.9, ['#a89a58', '#8f8a4a', '#b8a468']], ['helecho', 0.6, 1.2, ['#8a9a5a', '#a8a860']]], 0.46); k.hierba(4200, ['#c8b070', '#b8a060', '#d8c488'], [0.8, 16]); k.aves({ color: '#2a2220', tam: 1.5, bandadas: 8, posadas: 5, alto: [22, 48] });
       for (const f of [0.08, 0.35, 0.8]) k.arcoRoca(f * t.largo, '#a5603f');
-      for (let i = 0; i < 9; i++) k.aerogenerador(t.largo * (0.2 + i * 0.026), t.borde + 60 + (i % 3) * 38); k.anillo(1800, 260, 20, '#b98663', '#c9976d', 0.4);
+      for (let i = 0; i < 9; i++) k.aerogenerador(t.largo * (0.2 + i * 0.026), t.borde + 60 + (i % 3) * 38); k.anillo(1800, 260, 20, '#b98663', '#c9976d', 0.4, null, [9, -9, 1]);
     },
   },
   volcan: {
@@ -180,7 +180,7 @@ export const TEMAS = {
       for (const l of [-1, 1]) { k.muro([[0, -1.2], [0, 0.75], [0.3, 0.95], [0.7, 0.95], [0.9, -3]], l, 'basalto'); k.muro([[-0.03, 0.3], [-0.03, 0.4]], l, 'ledLava'); }
       for (let i = 0; i < 1500; i++) { const s = az() * t.largo, l = az() < 0.55 ? -1 : 1, p = t.punto(s, l * (t.borde + 4 + az() * 120)), y = k.alt(p.x, p.z); if (k.libre(p.x, p.z, 5)) k.poner(az() < 0.5 ? 'roca' : 'aguja', p.x, y - 0.6, p.z, { e: 1 + az() * az() * 8, ry: az() * 6, c: '#4b4241' }); }
       for (let i = 0; i < 260; i++) { const s = az() * t.largo, l = az() < 0.5 ? -1 : 1, p = t.punto(s, l * (t.borde + 4 + az() * 50)), y = k.alt(p.x, p.z); if (k.libre(p.x, p.z, 3)) k.poner('arbolSeco', p.x, y - 0.3, p.z, { e: 0.8 + az() * 0.8, ry: az() * 6, c: '#1b1716' }); }
-      for (const f of [0.2, 0.52, 0.7]) k.arcoRoca(f * t.largo, '#4a3f3c'); k.volcan(); k.anillo(1700, 420, 33, '#4a2a22', '#1c1012', 1.4);
+      for (const f of [0.2, 0.52, 0.7]) k.arcoRoca(f * t.largo, '#4a3f3c'); k.volcan(); k.anillo(1700, 420, 33, '#4a2a22', '#1c1012', 1.4, null, [9, -9, 0.7]);
     },
   },
   galaxia: { // volcanes en erupción sobre un mar de lava, bajo la Vía Láctea
@@ -245,7 +245,7 @@ export const TEMAS = {
     via: { base: '#3b4a50', linea: '#7dffe8', cob: '#8d8a6c', par: [0.2, 0.66, 0.14, 0.7], tipo: 3 }, lluvia: { tipo: 'burbuja', n: 1500 },
     tierra: { base: '#8a8468', claro: '#b7ac8c', borde: '#c6b98f', suelta: '#ded2a8', capas: [6, 4], par: [9.6, 1, 0.5, 0], canto: ['#5f7672', '#7d8f84', '#4c625f'] }, luzTunel: '#6fe9ff', acento: '#5cf2ff',
     sumergido: 400, caustica: 1.5, espejo: null, polvo: '#9fb7a8',
-    suelo: { capas: [6, 4, 6], piso: '#b7ac8c', roca: '#5d6a78', alto: '#8f94a0', extra: '#d2c49c', par: [0.76, 90, 0, 0.8] },
+    suelo: { capas: [6, 4, 6], piso: '#b7ac8c', roca: '#5d6a78', alto: '#8f94a0', extra: '#d2c49c', par: [0.76, 90, 0, 0.8], ondas: [3.0, 0.5] },
     alt: (e, l, yr, x, z) => yr - 0.6 + (l > 0 ? -suave(20, 260, e) * 40 : suave(20, 260, e) * 50 * fbm(x * 0.006, z * 0.006)) + (cresta(x * 0.013, z * 0.013, 4) - 0.35) * 34 * suave(10, 70, e),
     vestir(k) {
       const { t, az } = k, CO = ['#ff6f7d', '#ffa24d', '#c86bff', '#5df0d0', '#ffd35c', '#ff4fa0'];

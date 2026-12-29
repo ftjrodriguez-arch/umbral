@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { U } from './materiales.js';
 
 const F = /* glsl */`
-uniform sampler2D uRuidoTex; uniform vec3 cCenit,cMedio,cHor,cSol,sDir; uniform vec4 cPar; uniform float uTiempo; uniform vec3 cMar,uRayoD,nLuz,nSom; uniform vec4 uLluvia,uOsc; uniform sampler2D tNube; // cPar: nubes, estrellas, aurora, tamaño del sol · cMar.x: bajo el agua
+uniform sampler2D uRuidoTex; uniform vec3 cCenit,cMedio,cHor,cSol,sDir; uniform vec4 cPar; uniform float uTiempo, uViv; uniform vec3 cMar,uRayoD,nLuz,nSom; uniform vec4 uLluvia,uOsc; uniform sampler2D tNube; // cPar: nubes, estrellas, aurora, tamaño del sol · cMar.x: bajo el agua
 varying vec3 vD;
 float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 #ifdef GALAXIA
@@ -85,6 +85,7 @@ void main(){ vec3 d=normalize(vD); float y=d.y; vec3 c;
     if(cPar.y>0.&&y>0.){ vec3 q=d*170.; vec2 g=floor(vec2(atan(d.z,d.x)*150.,y*170.)); vec2 f=fract(vec2(atan(d.z,d.x)*150.,y*170.))-.5; float e=h(g); c+=vec3(.8,.9,1.)*step(.975,e)*smoothstep(.22,.0,length(f))*cPar.y*(.5+.5*sin(uTiempo*2.+e*900.))*smoothstep(0.,.25,y); }
     if(cPar.z>0.&&y>0.){ vec2 p=d.xz/(y+.22); float a=texture2D(uRuidoTex,vec2(p.x*.06+uTiempo*.004,p.y*.022)).r; float b=pow(max(1.-abs(a-.52)*9.,0.),2.); c+=mix(vec3(.1,.95,.55),vec3(.45,.25,.95),smoothstep(.25,.6,y))*b*cPar.z*smoothstep(.04,.3,y)*(1.-smoothstep(.6,.95,y))*(.6+.4*texture2D(uRuidoTex,vec2(p.x*.7,uTiempo*.03)).g); }
     if(cPar.x>0.&&y>.0){ vec2 p=vec2(atan(d.z,d.x)/6.2831853+.5+uTiempo*.00004,sqrt(y)); vec2 o=texture2D(uRuidoTex,d.xz/(y+.12)*.35+uTiempo*.004).ra-.5; p+=o*vec2(.0012,.004); // el borde hierve despacio
+      if(uViv>0.){ vec2 q=d.xz/(y+.3); vec2 m=texture2D(uRuidoTex,q*.8+uTiempo*vec2(.011,.007)).ra-.5; p+=vec2(sin(uTiempo*.02)*.05*(.5+p.y)+uTiempo*.00025, 0.)+m*vec2(.012,.03)*(.4+y); } // y en calidad alta se desplazan, se estiran y crecen
       vec4 n=textureLod(tNube,p,0.)*smoothstep(.0,.035,y); float le=n.b/max(n.a,.001); c=c*(1.-n.a+n.b)+(nLuz*n.r*(1.-.85*uLluvia.z)+nSom*n.g*(1.-.45*uLluvia.z))*(1.-le); } // con tormenta se apagan
     c=mix(c,cHor*.82,smoothstep(.0,-.12,y));
   }
@@ -99,9 +100,9 @@ void main(){ vec3 d=normalize(vD); float y=d.y; vec3 c;
 let tierra; // se pide solo al correr en la Luna, y se queda
 const laTierra = () => { if (!tierra) { tierra = new THREE.TextureLoader().load('texturas/tierra.jpg'); tierra.colorSpace = THREE.SRGBColorSpace; tierra.wrapS = THREE.RepeatWrapping; tierra.anisotropy = 8; } return tierra; };
 
-export function crearCielo(p, nube = null) { // p: definición visual del tema
+export function crearCielo(p, nube = null, vivo = false) { // p: definición visual del tema
   const solDir = new THREE.Vector3(...p.sol.dir).normalize(), C = (v) => ({ value: new THREE.Color(v) });
-  const u = { uRuidoTex: U.uRuidoTex, uTiempo: U.uTiempo, uLluvia: U.uLluvia, uOsc: U.uOsc, uRayoD: U.uRayoD, cCenit: C(p.cielo.cenit), cMedio: C(p.cielo.medio), cHor: C(p.cielo.horizonte), cSol: { value: new THREE.Color(p.sol.color).multiplyScalar(p.cielo.sol ?? 1) }, tNube: { value: nube }, nSom: C(p.cielo.nube || '#888'), nLuz: { value: new THREE.Color(p.sol.color).multiplyScalar(p.cielo.nubeSol ?? 1) }, sDir: { value: solDir }, cPar: { value: new THREE.Vector4(p.cielo.nubes || 0, p.cielo.estrellas || 0, p.cielo.aurora || 0, p.cielo.disco || 0.9994) }, cMar: { value: new THREE.Vector3(p.cielo.mar ? 1 : 0) } };
+  const u = { uViv: { value: +vivo }, uRuidoTex: U.uRuidoTex, uTiempo: U.uTiempo, uLluvia: U.uLluvia, uOsc: U.uOsc, uRayoD: U.uRayoD, cCenit: C(p.cielo.cenit), cMedio: C(p.cielo.medio), cHor: C(p.cielo.horizonte), cSol: { value: new THREE.Color(p.sol.color).multiplyScalar(p.cielo.sol ?? 1) }, tNube: { value: nube }, nSom: C(p.cielo.nube || '#888'), nLuz: { value: new THREE.Color(p.sol.color).multiplyScalar(p.cielo.nubeSol ?? 1) }, sDir: { value: solDir }, cPar: { value: new THREE.Vector4(p.cielo.nubes || 0, p.cielo.estrellas || 0, p.cielo.aurora || 0, p.cielo.disco || 0.9994) }, cMar: { value: new THREE.Vector3(p.cielo.mar ? 1 : 0) } };
   if (p.cielo.planeta) { u.gPlaneta = { value: new THREE.Vector3(...p.cielo.planeta).normalize() }; u.gLuna = { value: new THREE.Vector3(...p.cielo.luna).normalize() }; }
   if (p.cielo.tierra) { const n = (v) => new THREE.Vector3(...v).normalize(), c = n(p.cielo.centro), h = new THREE.Vector3(0, 1, 0).cross(c).normalize(), a = c.clone().cross(h); u.gTierra = { value: n(p.cielo.tierra) }; u.gCen = { value: c }; u.gVia = { value: h.multiplyScalar(0.72).addScaledVector(a, 0.69).cross(c).normalize() }; u.tTierra = { value: laTierra() }; } // la banda cruza inclinada
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ uniforms: u, defines: p.cielo.planeta ? { GALAXIA: 1 } : p.cielo.tierra ? { GALAXIA: 1, LUNA: 1 } : {}, side: THREE.BackSide, depthWrite: false, depthTest: true, toneMapped: false, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 q=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position*100.,1.); gl_Position=q.xyww; }', fragmentShader: F }));
