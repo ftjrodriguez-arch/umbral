@@ -2,7 +2,7 @@
 // leer() devuelve SIEMPRE el mismo objeto: { acel, freno, giro, mano, nitro,            (entrada del coche)
 //   frontal, techo, trasero, atras (mantenidos),  camara, volver, pausa (una vez por pulsación) }
 import { TECLAS, TACTILES } from '../nucleo/garaje.js';
-import { icono, CORTO } from './iconos.js';
+import { icono, dibujo, CORTO } from './iconos.js';
 
 // Desvío del dedo en radios del aro (x a la derecha, y hacia abajo) → giro y pedales.
 // Cada eje va por su cuenta: en diagonal se puede girar a fondo sin soltar el acelerador.
@@ -45,14 +45,17 @@ export function crearControles(ajustes) {
   function montar() {
     capa = document.createElement('div');
     capa.id = 'tactil';
-    const N = { ...CORTO, frontal: 'Frontal', techo: 'Techo', trasero: 'Trasera' }, b = (id, nombre) => `<button type="button" data-b="${id}" aria-label="${nombre}">${icono(id)}${N[id] ? `<em>${N[id]}</em>` : ''}</button>`, puntas = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M42 17l8-8 8 8M42 83l8 8 8-8M17 42l-8 8 8 8M83 42l8 8-8 8"/></svg>';
+    const N = { ...CORTO, frontal: 'Frontal', techo: 'Techo', trasero: 'Trasera' }, b = (id, nombre) => `<button type="button" data-b="${id}" aria-label="${nombre}">${dibujo(id)}${N[id] ? `<em>${N[id]}</em>` : ''}</button>`, puntas = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M42 17l8-8 8 8M42 83l8 8 8-8M17 42l-8 8 8 8M83 42l8 8-8 8"/></svg>';
     capa.innerHTML = `<div class="t-zona" aria-label="Joystick: gira a los lados, arriba acelera, abajo frena"><i class="t-guia" data-b="palanca"><i></i>${puntas}</i><i class="t-joy" hidden><i></i>${puntas}</i></div>
-      <div class="t-der"><section class="t-armas"><h3>Armas</h3><div class="t-mas"></div><div class="t-fuego">${b('frontal', 'Arma frontal')}${b('techo', 'Arma de techo')}${b('trasero', 'Arma trasera')}</div></section>
-        <section class="t-sis"><h3>Sistemas</h3><div class="t-ex"></div>${b('mano', 'Freno de mano')}${b('nitro', 'Nitro')}</section></div>
+      <div class="t-der"><div class="t-sueltas"><div class="t-mas"></div><button type="button" class="t-abre" aria-label="Más armas" aria-expanded="false" hidden><i></i><b></b></button></div>
+        <div class="t-sis">${b('mano', 'Freno de mano')}<div class="t-ex"></div>${b('nitro', 'Nitro')}</div>
+        <div class="t-fuego">${b('trasero', 'Arma trasera')}${b('techo', 'Arma de techo')}${b('frontal', 'Arma frontal')}</div></div>
       <div class="t-arriba">${b('volver', 'Volver a la pista')}${b('camara', 'Cambiar cámara')}${b('pausa', 'Pausa')}</div>`;
     document.body.append(capa);
     document.body.classList.add('tactil');
-    for (const btn of capa.querySelectorAll('button')) {
+    const abre = capa.querySelector('.t-abre'), T = ajustes?.controles?.tactil || {}, pinta = () => { capa.classList.toggle('abierto', !!T.mas); document.body.classList.toggle('mas-armas', !!T.mas); abre.setAttribute('aria-expanded', !!T.mas); }; pinta();
+    abre.addEventListener('pointerdown', (ev) => { ev.preventDefault(); if (editando) return; T.mas = !T.mas; pinta(); }); // las armas que no van montadas: se despliegan y así se quedan
+    for (const btn of capa.querySelectorAll('button[data-b]')) {
       const id = btn.dataset.b;
       const suelta = () => { tac.delete(id); btn.classList.remove('on'); };
       btn.addEventListener('pointerdown', (ev) => { ev.preventDefault(); if (editando) return; tac.add(id); golpes.add('t:' + id); btn.classList.add('on'); });
@@ -83,7 +86,7 @@ export function crearControles(ajustes) {
   const lado = () => matchMedia('(orientation: portrait)').matches ? 'v' : 'h', pieza = (id) => capa.querySelector(`[data-b=${id}]`);
   function acomodar(sitios = ajustes?.controles?.tactil?.sitios?.[lado()]) {
     if (!capa) return; const a = ajustes?.controles?.tactil || {};
-    capa.dataset.palanca = a.palanca || 'semi'; capa.classList.toggle('zurdo', !!a.zurdo); capa.classList.toggle('nombres', a.nombres !== false); capa.classList.toggle('a-medida', !!sitios);
+    capa.dataset.palanca = a.palanca || 'semi'; capa.classList.toggle('zurdo', !!a.zurdo); document.body.classList.toggle('es-zurdo', !!a.zurdo); capa.classList.toggle('nombres', a.nombres !== false); capa.classList.toggle('a-medida', !!sitios);
     for (const id of TACTILES) { const q = pieza(id).style, s = sitios?.[id]; for (const [n, v] of [['--x', s && s[0] * 100 + '%'], ['--y', s && s[1] * 100 + '%'], ['--k', s && s[2]]]) if (s) q.setProperty(n, v); else q.removeProperty(n); }
     const k = sitios?.palanca[2] || 1; RADIO = 56 * k; capa.style.setProperty('--kp', k);
   }

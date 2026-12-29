@@ -37,15 +37,19 @@ export function crearSonido(ajustes) {
     if (musicaOn) musica(true);
   }
 
-  // motor: tres osciladores desafinados + ruido de admisión, todo por un filtro que se abre al acelerar
-  function crearMotor(lado) {
-    const donde = lado && ac.createStereoPanner ? nodo('createStereoPanner', { pan: lado }, G.motor) : G.motor, sal = gan(0, donde), f = filtro('lowpass', 600, 3, sal);
-    const am = gan(1, f); // petardeo: modula el volumen a la mitad del régimen
-    const lfo = osc('sine', 20); const prof = gan(0.25, am.gain); lfo.connect(prof);
-    const o1 = osc('sawtooth', 60, gan(0.34, am)), o2 = osc('square', 30, gan(0.22, am)), o3 = osc('sawtooth', 90, gan(0.14, am));
-    const fr = filtro('bandpass', 400, 0.8, gan(0.3, am)); bucleRuido(fr);
-    const viento = gan(0, donde), fv = filtro('bandpass', 700, 0.6, viento); bucleRuido(fv);
-    return { sal, f, lfo, prof, o1, o2, o3, fr, viento, fv, donde, marcha: 0 };
+  // Motor. Una onda por tipo (datos/motores.json) que dura un ciclo entero, dos vueltas del cigüeñal: sus armónicos son las explosiones de cada cilindro y lo que no es parejo entre ellas.
+  // Dos bancadas algo desafinadas, el ruido de los gases al compás de la onda, saturación con carga y dos resonancias del escape. Turbo aparte
+  function crearMotor(lado, tipo) {
+    const suena = []; // lo que hay que parar al cambiar de motor
+    const donde = lado && ac.createStereoPanner ? nodo('createStereoPanner', { pan: lado }, G.motor) : G.motor, sal = gan(0, donde), f = filtro('lowpass', 600, 0.9, sal);
+    const r2 = nodo('createBiquadFilter', { type: 'peaking', frequency: tipo.cuerpo[1], Q: 1.1, gain: 6 }, f), r1 = nodo('createBiquadFilter', { type: 'peaking', frequency: tipo.cuerpo[0], Q: 0.9, gain: 7 }, r2);
+    const curva = new Float32Array(257); for (let i = 0; i < 257; i++) curva[i] = Math.tanh((i / 128 - 1) * 2.2) / Math.tanh(2.2); const sat = nodo('createWaveShaper', { curve: curva }, r1), empuje = gan(0.6, sat);
+    const n = Math.max(...Object.keys(tipo.orden).map(Number)), re = new Float32Array(n + 1), im = new Float32Array(n + 1); for (const [k, a] of Object.entries(tipo.orden)) { const fase = k * k * 0.7; re[k] = a * Math.cos(fase); im[k] = a * Math.sin(fase); } // con todas las fases iguales sonaría a zumbador
+    const onda = ac.createPeriodicWave(re, im), banda = (g) => { const o = nodo('createOscillator', {}, gan(g, empuje)); o.setPeriodicWave(onda); o.start(); suena.push(o); return o; }, o1 = banda(0.62), o2 = banda(0.38);
+    const gases = gan(0, r1), fr = filtro('bandpass', 500, 0.7, gases); suena.push(bucleRuido(fr)); const compas = gan(tipo.ruido * 0.8, gases.gain); o1.connect(compas);
+    const silba = tipo.turbo ? gan(0, sal) : null, st = silba && osc('sine', 3000, silba), sr = silba && filtro('bandpass', 5000, 6, silba); if (sr) suena.push(st, bucleRuido(sr));
+    const viento = gan(0, donde), fv = filtro('bandpass', 700, 0.6, viento); suena.push(bucleRuido(fv));
+    return { tipo, suena, sal, f, empuje, o1, o2, gases, fr, silba, st, viento, fv, donde };
   }
 
   function ajustar(a) {
@@ -55,20 +59,21 @@ export function crearSonido(ajustes) {
     lleva(G.general.gain, mudo ? 0 : v.general * (bajo ? 0.4 : 1)); lleva(G.motor.gain, v.motor * 0.55); lleva(G.efectos.gain, v.efectos); lleva(G.musica.gain, v.musica * 0.5);
   }
 
-  // rpm 0..1, carga 0..1 (acelerador), velocidad m/s. Con rpm < 0 se apaga (menús).
-  function motor(rpm, carga = 0, velocidad = 0, enTunel = false, tono = 1, lado = 0) { // tono: 1 coche, 1,45 moto, desde 1,7 eléctrico (sin petardeo)
+  // caja: la de nucleo/motor.js, ya puesta al día en este cuadro; null apaga (menús)
+  function motor(caja, tipo, velocidad = 0, enTunel = false, lado = 0) {
     if (!ac) return;
-    if (rpm < 0) { for (const m of Object.values(motores)) { lleva(m.sal.gain, 0, 0.2); lleva(m.viento.gain, 0, 0.2); } lleva(G.eco.gain, 0, 0.3); return; }
-    const m = motores[lado + 1] ||= crearMotor(lado * 0.6); // lado: 0 en el centro; -1 y 1, uno por jugador
-    // una caída brusca de vueltas es un cambio de marcha: baja rápido y se ahoga un instante
-    const cambio = m.marcha - rpm > 0.18; m.marcha = rpm;
-    const hz = (42 + rpm * 165) * tono; m.prof.gain.value = tono > 1.6 ? 0.03 : 0.25;
-    lleva(m.o1.frequency, hz, 0.03); lleva(m.o2.frequency, hz / 2, 0.03); lleva(m.o3.frequency, hz * 1.505, 0.03);
-    lleva(m.lfo.frequency, hz / 4, 0.05);
-    lleva(m.f.frequency, 260 + rpm * 1500 + carga * 1400); lleva(m.fr.frequency, 300 + rpm * 1600);
-    if (cambio) { m.sal.gain.cancelScheduledValues(ac.currentTime); m.sal.gain.setValueAtTime(0.15, ac.currentTime); }
-    lleva(m.sal.gain, 0.35 + carga * 0.35 + rpm * 0.15, cambio ? 0.09 : 0.06);
-    lleva(m.viento.gain, Math.min(0.55, (velocidad / 90) ** 2), 0.15); lleva(m.fv.frequency, 300 + velocidad * 12, 0.15);
+    if (!caja) { for (const m of Object.values(motores)) { lleva(m.sal.gain, 0, 0.2); lleva(m.viento.gain, 0, 0.2); } lleva(G.eco.gain, 0, 0.3); return; }
+    let m = motores[lado + 1]; if (m?.tipo !== tipo) { if (m) { const v = m; lleva(v.sal.gain, 0, 0.05); lleva(v.viento.gain, 0, 0.05); setTimeout(() => { for (const n of v.suena) { n.stop(); n.disconnect(); } v.donde === G.motor || v.donde.disconnect(); v.sal.disconnect(); v.viento.disconnect(); }, 500); } m = motores[lado + 1] = crearMotor(lado * 0.6, tipo); } // lado: 0 en el centro; -1 y 1, uno por jugador
+    for (const i in motores) if (+i === 1 !== !lado) { lleva(motores[i].sal.gain, 0, 0.1); lleva(motores[i].viento.gain, 0, 0.1); } // o el del centro o los de los lados: al acabar un duelo queda una sola vista
+    const { rpm, carga } = caja, ciclo = Math.max(1, rpm * tipo.corte / 120), t = ac.currentTime, corta = caja.corta > 0, g = carga * (0.6 + 0.4 * rpm);
+    lleva(m.o1.frequency, ciclo, 0.012); lleva(m.o2.frequency, ciclo * 1.004, 0.012);
+    lleva(m.empuje.gain, 0.45 + g * 0.9, 0.025); lleva(m.f.frequency, 320 + tipo.brillo * (0.25 * rpm + 0.95 * g), 0.03); // con gas, el escape se abre; al soltar, suena sordo
+    lleva(m.gases.gain, tipo.ruido * (0.12 + 0.45 * g), 0.03); lleva(m.fr.frequency, 300 + rpm * 1500);
+    lleva(m.sal.gain, (tipo.ralenti ? 1 : Math.min(1, rpm * 4)) * (tipo.nivel ?? 1) * (corta ? 0.08 : 0.24 + 0.1 * rpm + 0.22 * g), corta ? 0.012 : 0.03);
+    if (m.silba) { lleva(m.silba.gain, tipo.turbo * 0.05 * caja.presion ** 2, 0.05); lleva(m.st.frequency, 2200 + 5200 * caja.presion, 0.08); if (caja.soplo) { soplo(m.donde, t, 0.32, 5200, 1100, 0.28 * tipo.turbo * caja.soplo, 'bandpass', 1.6); nota(m.donde, t, 0.2, 3400, 1300, 0.04 * tipo.turbo, 'sine'); } }
+    if (caja.cambio === 'sube' && tipo.petardeo) soplo(m.donde, t + tipo.cambio * 0.6, 0.09, 1300, 160, 0.5 * tipo.petardeo * rpm, 'lowpass', 2); // el estallido del escape al volver el gas
+    else if (carga < 0.05 && !corta && rpm > 0.5 && Math.random() < tipo.petardeo * 0.09) soplo(m.donde, t, 0.05 + Math.random() * 0.04, 900 + Math.random() * 900, 140, 0.28 * tipo.petardeo * Math.random(), 'lowpass', 3); // y al soltarlo, petardea
+    lleva(m.viento.gain, Math.min(0.55, (velocidad / 90) ** 2) * 0.8, 0.15); lleva(m.fv.frequency, 300 + velocidad * 12, 0.15);
     lleva(G.eco.gain, enTunel ? 0.7 : 0, 0.15);
   }
 

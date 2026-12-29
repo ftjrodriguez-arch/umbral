@@ -83,13 +83,13 @@ function destellos(max = 60) {
 }
 
 // Llamarada del nitro: un chorro con volumen, con sus discos de choque; blanca y azul en la boca, naranja en la cola
-function llamaradas(max = 24) {
+function llamaradas(max = 48) { // dos por escape: la llama y, alrededor, su resplandor
   const g = new THREE.LatheGeometry([[0.06, 0], [0.105, 0.12], [0.12, 0.35], [0.105, 0.8], [0.07, 1.35], [0.028, 1.8], [0.001, 2.1]].map(([x, y]) => new THREE.Vector2(x, y)), 14); g.rotateX(-Math.PI / 2); // hacia -z: la trasera
   const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTiempo: U.uTiempo, uRuidoTex: U.uRuidoTex },
-    vertexShader: 'varying float vA,vZ,vI; void main(){ float i=float(gl_InstanceID); vec3 q=position; q.z*=.86+.14*sin(uTiempo*61.+i*2.4)+.10*sin(uTiempo*97.+i); vec4 p=instanceMatrix*vec4(q,1.); vec3 n=normalize(mat3(instanceMatrix)*normal); vA=abs(dot(n,normalize(p.xyz-cameraPosition))); vZ=clamp(-position.z/2.1,0.,1.); vI=i; gl_Position=projectionMatrix*viewMatrix*p; }'.replace('varying', 'uniform float uTiempo; varying'),
-    fragmentShader: 'uniform sampler2D uRuidoTex; uniform float uTiempo; varying float vA,vZ,vI; void main(){ float A=clamp(vA,0.,1.), n=texture2D(uRuidoTex,vec2(vZ*.35-uTiempo*2.3,vI*.17+vA*.12)).a, d=pow(max(cos(vZ*31.),0.),5.)*smoothstep(.62,.05,vZ); vec3 c=mix(vec3(.12,.8,4.6),vec3(4.6,1.05,.05),smoothstep(.06,.34,vZ)); c=mix(c,vec3(7.,5.6,4.),pow(A,4.)*smoothstep(.55,.0,vZ)*(.3+.7*d)); gl_FragColor=vec4(c*pow(A,1.6)*pow(max(1.-vZ,0.),1.4)*(.5+.9*n+.9*d),1.); }' }), max);
+    vertexShader: 'varying float vA,vZ,vI,vH; void main(){ vH=mod(float(gl_InstanceID),2.); float i=floor(float(gl_InstanceID)*.5); vec3 q=position; q.z*=.86+.14*sin(uTiempo*61.+i*2.4)+.10*sin(uTiempo*97.+i); vec4 p=instanceMatrix*vec4(q,1.); vec3 n=normalize(mat3(instanceMatrix)*normal); vA=abs(dot(n,normalize(p.xyz-cameraPosition))); vZ=clamp(-position.z/2.1,0.,1.); vI=i; gl_Position=projectionMatrix*viewMatrix*p; }'.replace('varying', 'uniform float uTiempo; varying'),
+    fragmentShader: 'uniform sampler2D uRuidoTex; uniform float uTiempo; varying float vA,vZ,vI,vH; void main(){ float A=clamp(vA,0.,1.), n=texture2D(uRuidoTex,vec2(vZ*.35-uTiempo*2.3,vI*.17+vA*.12)).a, d=pow(max(cos(vZ*31.),0.),5.)*smoothstep(.62,.05,vZ); vec3 c=mix(vec3(.12,.8,4.6),vec3(4.6,1.05,.05),smoothstep(.06,.34,vZ)); c=mix(c,vec3(7.,5.6,4.),pow(A,4.)*smoothstep(.55,.0,vZ)*(.3+.7*d)); if(vH>.5) gl_FragColor=vec4(mix(vec3(.25,.5,1.5),vec3(1.5,.5,.08),smoothstep(.05,.4,vZ))*A*A*pow(max(1.-vZ,0.),1.8)*(.2+.12*n),1.); else gl_FragColor=vec4(c*pow(A,1.6)*pow(max(1.-vZ,0.),1.4)*(.62+1.1*n+1.1*d),1.); }' }), max);
   m.frustumCulled = false; m.layers.set(1); m.renderOrder = 6; m.count = 0; const M = new THREE.Matrix4(), e = new THREE.Vector3(); let n = 0;
-  return { malla: m, pon(p, q) { if (n < max) m.setMatrixAt(n++, M.compose(p, q, e.set(1, 1, 0.95))); }, paso() { m.count = n; if (n) m.instanceMatrix.needsUpdate = true; n = 0; }, soltar() { g.dispose(); m.material.dispose(); m.dispose(); m.removeFromParent(); } };
+  return { malla: m, pon(p, q) { if (n + 1 < max) { m.setMatrixAt(n++, M.compose(p, q, e.set(1.25, 1.25, 1.25))); m.setMatrixAt(n++, M.compose(p, q, e.set(3.4, 3.4, 1.4))); } }, paso() { m.count = n; if (n) m.instanceMatrix.needsUpdate = true; n = 0; }, soltar() { g.dispose(); m.material.dispose(); m.dispose(); m.removeFromParent(); } };
 }
 
 export function crearEfectos(esc) {

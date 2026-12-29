@@ -1,27 +1,25 @@
 // hud.js — Información en carrera. Solo toca el DOM cuando un valor cambia.
-import { icono, TIPO_ARMA, CORTO, mapaSvg } from './iconos.js';
+import { icono, dibujo, TIPO_ARMA, CORTO, mapaSvg } from './iconos.js';
 import { HUECOS } from '../nucleo/garaje.js';
 const esSistema = (a) => ['pulso', 'escudo'].includes(a.arma); // no apuntan a nadie: van con el nitro y el freno
 
 const tiempoTxt = (t) => { if (!(t >= 0)) return '—'; const c = Math.floor(t * 100); return `${Math.floor(c / 6000)}:${String(Math.floor(c / 100) % 60).padStart(2, '0')}.${String(c % 100).padStart(2, '0')}`; };
 export { tiempoTxt };
 
-// arco del velocímetro: 40 rayitas entre -210° y 30°
-const rayas = () => Array.from({ length: 40 }, (_, i) => {
-  const a = (-200 + i * 220 / 39) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
-  return `<line x1="${(100 + c * 80).toFixed(1)}" y1="${(100 + s * 80).toFixed(1)}" x2="${(100 + c * 93).toFixed(1)}" y2="${(100 + s * 93).toFixed(1)}"/>`;
-}).join('');
+// Cuentarrayas del velocímetro: 40 en un arco tendido
+const rayas = () => Array.from({ length: 40 }, (_, i) => { const x = 3 + i * 194 / 39, y = 4 + ((x - 100) / 100) ** 2 * 7; return `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y + 7).toFixed(1)}"/>`; }).join('');
+const FILAS = 4; // en el teléfono, solo los de alrededor de quien juega
+const cara = (a) => `${dibujo(a.arma)}<s></s><b></b><em>${CORTO[a.arma]}</em>`;
 
 const VA = 320; // metros de camino que se resaltan por delante en el mapa
 export function crearHud(raiz, trazado, segundo = false, deArma = null) { // segundo: el del jugador 2, sin botones táctiles
   const m = mapaSvg(trazado);
-  raiz.classList.add('hud'); raiz.classList.remove('cine');
+  raiz.classList.add('hud'); raiz.classList.remove('cine', 'con-jefe');
   raiz.innerHTML = `
-  <ol class="h-orden" aria-label="Clasificación"></ol>
-  <div class="h-vuelta"><div>VUELTA <b data-k="vuelta">1</b><i>/<span data-k="vueltas">2</span></i></div>
-    <div class="h-tiempo" data-k="tiempo">0:00.00</div><div class="h-mejor">MEJOR <span data-k="mejor">—</span></div></div>
+  <div class="h-izq"><div class="h-cab"><div class="h-puesto"><b data-k="puesto">1</b><i>.º</i><span>/<span data-k="de">1</span></span></div>
+    <div class="h-vuelta"><div>VUELTA <b data-k="vuelta">1</b><i>/<span data-k="vueltas">2</span></i></div><div class="h-tiempo" data-k="tiempo">0:00.00</div></div></div>
+    <div class="h-mejor">MEJOR <span data-k="mejor">—</span></div><ol class="h-orden" aria-label="Clasificación"></ol></div>
   <div class="h-puntos"><div><b data-k="puntos">0</b><i data-k="mult">×1</i></div><div class="h-cadena"><u data-k="cadena"></u></div><div class="h-total">TOTAL <span data-k="total">0</span></div></div>
-  <div class="h-puesto"><b data-k="puesto">1</b><i>.º</i> <span>DE <span data-k="de">1</span></span></div>
   <div class="h-jefe" role="meter" aria-label="Blindaje del jefe" aria-valuemin="0" aria-valuemax="100" hidden><span></span><div><u></u></div></div>
   <div class="h-mira" hidden><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 30V6h24M70 6h24v24M94 70v24H70M30 94H6V70"/></svg><b></b><i></i></div>
   <div class="h-avisos" aria-live="polite"></div>
@@ -29,10 +27,9 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
   <svg class="h-mapa" viewBox="0 0 100 100" role="img" aria-label="Mapa de la pista">
     <path class="m-fondo" d="${m.todo}Z"/><path class="m-base" d="${m.todo}Z"/><path class="m-va" d="${m.todo}Z" pathLength="1" stroke-dasharray="${VA / trazado.largo} ${1 - VA / trazado.largo}"/><path class="m-tunel" d="${m.tunel}"/>
     <path class="m-meta" d="M${m.meta.x - 2.5} ${m.meta.y}h5M${m.meta.x} ${m.meta.y - 2.5}v5"/><g class="m-coches"></g></svg>
-  <div class="h-abajo"><div class="h-vida" role="meter" aria-label="Vida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>BLINDAJE</span><div><u data-k="vida"></u></div></div></div>
   <div class="h-armas"></div>
-  <div class="h-velo">
-    <svg viewBox="0 0 200 130" aria-hidden="true"><g class="v-rayas">${rayas()}</g></svg>
+  <div class="h-velo"><svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><g class="v-rayas">${rayas()}</g></svg>
+    <div class="h-vida" role="meter" aria-label="Vida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>BLINDAJE</span><div><u data-k="vida"></u></div></div>
     <div class="v-num"><b data-k="kmh">0</b><span><i data-k="marcha">1</i><small>km/h</small></span></div>
     <div class="h-nitro"><span>NITRO</span><div><u data-k="nitro"></u></div></div></div>
   <div class="h-cuenta" aria-live="assertive"></div><div class="h-destello"></div><div class="h-win" role="status"></div>`;
@@ -49,20 +46,18 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
   function montarArmas(huecos, arsenal) {
     document.body.classList.toggle('sin-armas', !HUECOS.some((h) => huecos?.[h])); // contrarreloj: nada que enseñar
     if (arsenal) { // todas las que tienes, cada una con su botón: se toca y dispara
-      const L = Object.values(arsenal).sort((a, b) => esSistema(a) - esSistema(b)), mas = document.querySelector('#tactil .t-mas'), sis = document.querySelector('#tactil .t-ex'), boton = (a) => `<button type="button" data-arma="${a.arma}" class="a-${TIPO_ARMA[a.arma]}" aria-label="${a.nombre}">${icono(TIPO_ARMA[a.arma])}<b></b><em>${CORTO[a.arma]}</em></button>`, sueltas = L.filter((a) => !HUECOS.some((h) => huecos[h] === a)); armas.innerHTML = L.map((a) => `<button type="button" tabindex="-1" class="h-arma a-${TIPO_ARMA[a.arma]}${esSistema(a) ? ' sis' : ''}">${icono(TIPO_ARMA[a.arma])}<span>${a.nombre}</span><b></b><u></u></button>`).join('');
-      if (mas) { mas.innerHTML = sueltas.filter((a) => !esSistema(a)).map(boton).join(''); sis.innerHTML = sueltas.filter(esSistema).map(boton).join(''); }
-      casillas = L.map((a, i) => { const c = armas.children[i], h = HUECOS.find((k) => huecos[k] === a); let t = h ? document.querySelector(`#tactil [data-b=${h}]`) : document.querySelector(`#tactil [data-arma=${a.arma}]`); if (t && h) { t.innerHTML = icono(TIPO_ARMA[a.arma]) + `<b></b><em>${CORTO[a.arma]}</em>`; t.classList.remove('vacio'); for (const k of [...t.classList]) if (k.startsWith('a-')) t.classList.remove(k); t.classList.add('a-' + TIPO_ARMA[a.arma]); } deArma?.(c, a.arma); if (t && !h) deArma?.(t, a.arma); return { a, c, t, b: c.querySelector('b'), u: c.querySelector('u'), v: '', f: -1 }; });
-      for (const h of HUECOS) if (!huecos[h]) { const t = document.querySelector(`#tactil [data-b=${h}]`); if (t) { t.innerHTML = icono(h) + '<b></b><em>Vacío</em>'; t.classList.add('vacio'); } }
+      const L = Object.values(arsenal).sort((a, b) => esSistema(a) - esSistema(b)), q = (s) => document.querySelector('#tactil ' + s), mas = q('.t-mas'), montada = (a) => HUECOS.find((h) => huecos[h] === a), sueltas = L.filter((a) => !montada(a)), boton = (a) => `<button type="button" data-arma="${a.arma}" class="a-${TIPO_ARMA[a.arma]}" aria-label="${a.nombre}">${cara(a)}</button>`;
+      armas.innerHTML = [...L].reverse().sort((a, b) => !!montada(a) - !!montada(b)).map((a) => `<button type="button" tabindex="-1" data-arma="${a.arma}" class="h-arma a-${TIPO_ARMA[a.arma]}${montada(a) ? ' puesta' : ''}" aria-label="${a.nombre}">${cara(a)}</button>`).join('');
+      if (mas) { const x = sueltas.filter((a) => !esSistema(a)); mas.innerHTML = x.map(boton).join(''); q('.t-ex').innerHTML = sueltas.filter(esSistema).map(boton).join(''); q('.t-abre').hidden = !x.length; q('.t-abre b').textContent = x.length || ''; }
+      casillas = L.map((a) => { const c = armas.querySelector(`[data-arma=${a.arma}]`), h = montada(a), t = q(h ? `[data-b=${h}]` : `[data-arma=${a.arma}]`); if (t && h) { t.innerHTML = cara(a); t.classList.remove('vacio'); for (const k of [...t.classList]) if (k.startsWith('a-')) t.classList.remove(k); t.classList.add('a-' + TIPO_ARMA[a.arma]); } deArma?.(c, a.arma); if (t && !h) deArma?.(t, a.arma); return { a, c, t, b: c.querySelector('b'), v: '', f: -1, n: a.municion }; });
+      for (const h of HUECOS) if (!huecos[h]) { const t = q(`[data-b=${h}]`); if (t) { t.innerHTML = icono(h) + '<b></b><em>Vacío</em>'; t.classList.add('vacio'); } }
       return;
     }
-    armas.innerHTML = HUECOS.map((h) => {
-      const a = huecos?.[h];
-      return `<div class="h-arma${a ? '' : ' vacio'}">${icono(a ? TIPO_ARMA[a.arma] : h)}<span>${a ? a.nombre || a.arma : 'Vacío'}</span><b></b><u></u></div>`;
-    }).join('');
+    armas.innerHTML = HUECOS.map((h) => { const a = huecos?.[h]; return `<div class="h-arma puesta${a ? ' a-' + TIPO_ARMA[a.arma] : ' vacio'}">${a ? cara(a) : icono(h) + '<b></b>'}</div>`; }).join('');
     casillas = [...armas.children].map((c, i) => {
       const a = huecos?.[HUECOS[i]], t = segundo ? null : document.querySelector(`#tactil [data-b=${HUECOS[i]}]`);
-      if (t) { t.innerHTML = icono(a ? TIPO_ARMA[a.arma] : HUECOS[i]) + `<b></b><em>${a ? CORTO[a.arma] || '' : 'Vacío'}</em>`; t.classList.toggle('vacio', !a); }
-      return { c, t, b: c.querySelector('b'), u: c.querySelector('u'), v: '', f: -1 };
+      if (t) { t.innerHTML = a ? cara(a) : icono(HUECOS[i]) + '<b></b><em>Vacío</em>'; t.classList.toggle('vacio', !a); }
+      return { c, t, b: c.querySelector('b'), v: '', f: -1, n: a?.municion };
     });
   }
 
@@ -72,7 +67,7 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
       texto('vuelta', e.vuelta); texto('vueltas', e.vueltas); texto('tiempo', tiempoTxt(e.tiempo)); texto('mejor', tiempoTxt(e.mejor));
       texto('puntos', Math.round(e.puntos || 0)); texto('mult', '×' + (e.multiplicador || 1)); barra('cadena', e.cadena ?? 0); texto('total', Math.round(e.puntosTotal ?? 0));
       texto('puesto', e.puesto); texto('de', e.total); raiz.classList.toggle('solo', e.total < 2);
-      texto('kmh', Math.round(e.kmh)); texto('marcha', e.marcha); barra('nitro', e.nitro); barra('vida', e.vida);
+      texto('kmh', Math.round(e.kmh)); texto('marcha', e.marcha); barra('nitro', e.nitro); barra('vida', e.vida); if (!segundo && ultimo.nitro !== ultimo.ani) { ultimo.ani = ultimo.nitro; document.querySelector('#tactil [data-b=nitro]')?.style.setProperty('--f', ultimo.nitro); } raiz.classList.toggle('sin-puntos', !(e.puntos > 0));
       const pv = Math.round(Math.max(0, e.vida) * 100); if (pv !== ultimo.pv) { ultimo.pv = pv; k.vida.closest('[role=meter]').setAttribute('aria-valuenow', pv); }
       raiz.classList.toggle('herido', e.vida < 0.3); raiz.classList.toggle('turbo', !!e.jugador?.usaNitro);
       raiz.classList.toggle('contramano', !!e.contramano); raiz.classList.toggle('en-cabina', !!e.cabina);
@@ -81,14 +76,16 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
 
       let firma = document.body.classList.contains('tactil') ? 't' : '';
       for (const h of HUECOS) firma += (e.huecos?.[h]?.arma || '-') + ' '; if (e.arsenal) firma += Object.keys(e.arsenal);
-      if (firma !== firmaArmas) { firmaArmas = firma; montarArmas(e.huecos, e.arsenal); }
+      if (firma !== firmaArmas) { firmaArmas = firma; ultimo.ani = -1; montarArmas(e.huecos, e.arsenal); }
       for (let i = 0; i < casillas.length; i++) {
         const c = casillas[i], a = c.a || e.huecos?.[HUECOS[i]];
         if (!a) continue;
         const recargando = a.municion <= 0, v = recargando ? '…' : String(a.municion);
         const f = recargando && a.recarga ? Math.round((1 - a.espera / a.recarga) * 50) / 50 : 1;
         if (v !== c.v) { c.v = v; c.b.textContent = v; c.c.classList.toggle('recarga', recargando); if (c.t) { c.t.querySelector('b').textContent = v; c.t.classList.toggle('recarga', recargando); } }
-        if (f !== c.f) { c.f = f; c.u.style.transform = `scaleX(${f})`; c.t?.style.setProperty('--f', f); }
+        if (f !== c.f) { c.f = f; c.c.style.setProperty('--f', f); c.t?.style.setProperty('--f', f); }
+        if (a.municion < c.n) for (const q of [c.c, c.t]) q?.querySelector('s')?.animate([{ opacity: .8, transform: 'scale(.8)' }, { opacity: 0, transform: 'scale(1.45)' }], 240); // toque de luz al disparar
+        c.n = a.municion;
       }
 
       if ((tMapa -= dt) <= 0) { tMapa = 0.045; // el mapa, unas 20 veces por segundo: redibujarlo en cada fotograma costaba más que se notaba
@@ -109,14 +106,14 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
       if ((tOrden -= dt) <= 0 || e.puesto !== tPuesto) {
         tOrden = 0.25; tPuesto = e.puesto; const o = e.orden || [];
         while (filas.length < o.length) { const li = document.createElement('li'); li.dataset.n = filas.length + 1; tabla.append(li); filas.push({ li, v: '' }); }
-        filas.forEach((f, i) => { const c = f.c = o[i], v = `${c.nombre}${c === e.jugador ? ' yo' : ''}`; if (v !== f.v) { f.v = v; f.li.textContent = c.nombre; f.li.classList.toggle('yo', c === e.jugador); } });
+        const ini = Math.max(0, Math.min(o.length - FILAS, o.indexOf(e.jugador) - 1)); filas.forEach((f, i) => { f.li.classList.toggle('lejos', i < ini || i >= ini + FILAS); const c = f.c = o[i], v = `${c.nombre}${c === e.jugador ? ' yo' : ''}`; if (v !== f.v) { f.v = v; f.li.textContent = c.nombre; f.li.classList.toggle('yo', c === e.jugador); } });
       }
       if (tCuenta > 0 && (tCuenta -= dt) <= 0) $('.h-cuenta').textContent = '';
     },
     // Barra del jefe. Sin nombre, se esconde
     jefe(nombre, f = 0, furia = false) {
       const j = $('.h-jefe'), v = nombre ? Math.round(Math.max(0, f) * 100) : -1; if (ultimo.jefe === v && ultimo.furia === furia) return; ultimo.jefe = v; ultimo.furia = furia;
-      j.hidden = !nombre; if (!nombre) return; j.firstChild.textContent = nombre; j.querySelector('u').style.transform = `scaleX(${v / 100})`; j.setAttribute('aria-valuenow', v); j.classList.toggle('furia', furia);
+      j.hidden = !nombre; raiz.classList.toggle('con-jefe', !!nombre); if (!nombre) return; j.firstChild.textContent = nombre; j.querySelector('u').style.transform = `scaleX(${v / 100})`; j.setAttribute('aria-valuenow', v); j.classList.toggle('furia', furia);
     },
     habla(ids) { for (const f of filas) f.li.classList.toggle('habla', ids.includes(f.c?.humano)); }, // quién está hablando
     // Uno cada vez, y los de puntos («leve») no quitan de en medio a los importantes

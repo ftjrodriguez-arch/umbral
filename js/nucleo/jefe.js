@@ -1,5 +1,5 @@
 // jefe.js — El jefe final: cuál toca, cuándo aparece, dónde quiere estar y qué paga. Lógica pura.
-export const STATS_JEFE = { largo: 6.8, ancho: 2.75, alto: 2.6, velMax: 82, acel: 17, freno: 30, agarre: 1.12, manejo: 1.0, masa: 3, nitroMax: 3, nitroEmpuje: 12, rolido: 1.6 };
+export const STATS_JEFE = { largo: 6.8, ancho: 2.75, alto: 2.6, velMax: 82, acel: 17, freno: 30, agarre: 1.12, manejo: 1.0, masa: 3, nitroMax: 6, nitroEmpuje: 12, rolido: 1.6 };
 const REPETIDO = 0.3, FASES = [[13, 22], [14, -18]]; // [segundos, metros por delante del jugador]: de cara deja trampas; detrás dispara
 
 // En una copa, el suyo; en una carrera suelta, según la dificultad y la pista

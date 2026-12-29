@@ -73,8 +73,9 @@ export function pasoCoche(c, t, clima, dt, tiempo) {
   let vf = c.vx * fx + c.vz * fz, vl = -c.vx * fz + c.vz * fx; // vl > 0: se va a la derecha
 
   if (!c.enAire) {
-    const tope = st.velMax * (e.nitro && c.nitro > 0 && !parado ? 1.2 : 1);
-    if (e.nitro && c.nitro > 0 && acel > 0 && !parado) { c.nitro = Math.max(0, c.nitro - dt); if (vf < tope) vf += st.nitroEmpuje * dt; c.usaNitro = true; } else c.usaNitro = false;
+    if (c.nitro <= 0) c.seco = true; else if (c.nitro > (e.nitro ? 0.5 : 0.15)) c.seco = false; // vacío, se apaga hasta soltar el botón o recargar medio segundo: la recarga no lo mantiene encendido, ni da fogonazos a cada toque
+    const sopla = e.nitro && !c.seco && !parado, tope = st.velMax * (sopla ? 1.2 : 1);
+    if (sopla && acel > 0) { c.nitro = Math.max(0, c.nitro - dt); if (!c.nitro) c.seco = true; if (vf < tope) vf += st.nitroEmpuje * dt; c.usaNitro = true; } else c.usaNitro = false;
     // El motor empuja menos al acercarse al tope y según el agarre de la superficie
     const traccion = lim(0.45 + 0.55 * ag, 0.4, 1.15);
     if (acel > 0) { const u = lim(vf / tope, 0, 1); if (vf < tope) vf += st.acel * acel * traccion * (1 - u * u) * dt; }

@@ -15,7 +15,7 @@ export const TECLAS = {
 export const ajustesNuevos = () => ({
   imagen: { calidad: 'alta', escala: 1, desenfoque: true, sacudida: true, suavizar: false, fov: 68, vista: 0 },
   sonido: { general: 0.8, motor: 0.7, efectos: 0.8, musica: 0.35 },
-  controles: { autoAcelerar: false, horizontal: false, ayudaGiro: true, teclas: structuredClone(TECLAS), tactil: { palanca: 'semi', zurdo: false, nombres: true, sitios: {} } },
+  controles: { autoAcelerar: false, horizontal: false, ayudaGiro: true, teclas: structuredClone(TECLAS), tactil: { palanca: 'semi', zurdo: false, nombres: true, mas: false, sitios: {} } },
   efectos: Object.fromEntries(EFECTOS.map((e) => [e, true]))
 });
 

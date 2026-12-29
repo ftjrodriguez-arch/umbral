@@ -6,7 +6,7 @@
   {"id":"frenos","nombre":"Frenos","descripcion":"Frenas más tarde.","precios":[500,900,1500,2300,3400],"efecto":{"freno":0.07}},
   {"id":"suspension","nombre":"Suspensión","descripcion":"Gira mejor y se agarra un poco más.","precios":[600,1100,1800,2700,4000],"efecto":{"manejo":0.05,"agarre":0.015}},
   {"id":"blindaje","nombre":"Blindaje","descripcion":"Aguanta más y pesa algo más.","precios":[600,1100,1800,2700,4000],"efecto":{"vidaMax":0.12,"masa":0.04}},
-  {"id":"nitro","nombre":"Nitro","descripcion":"Más segundos y más empuje.","precios":[500,900,1500,2300,3400],"efecto":{"nitroMax":0.15,"nitroEmpuje":0.07}}
+  {"id":"nitro","nombre":"Nitro","descripcion":"Más segundos y más empuje.","precios":[500,900,1500,2300,3400],"efecto":{"nitroMax":0.075,"nitroEmpuje":0.07}}
  ],
  "neumaticos":[
   {"id":"calle","nombre":"Calle","precio":0,"descripcion":"El mejor en asfalto seco.",

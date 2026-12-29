@@ -250,7 +250,7 @@ export function crearMenu(raiz, op) {
       const c = D.coches.find((x) => x.id === E.coche), mio = perfil.coches[E.coche];
       const barras = (antes, despues) => {
         const sup = (s) => Object.values(s.superficie).reduce((a, b) => a + b, 0) / 6;
-        const filas = [['Punta', 'velMax', 100], ['Aceleración', 'acel', 23], ['Frenos', 'freno', 44], ['Manejo', 'manejo', 1.5], ['Agarre', 'agarre', 1.25], ['Blindaje', 'vidaMax', 300], ['Nitro', 'nitroMax', 6]];
+        const filas = [['Punta', 'velMax', 100], ['Aceleración', 'acel', 23], ['Frenos', 'freno', 44], ['Manejo', 'manejo', 1.5], ['Agarre', 'agarre', 1.25], ['Blindaje', 'vidaMax', 300], ['Nitro', 'nitroMax', 10]];
         return `<div class="barras">${filas.map(([n, k, max]) => {
           const a = antes[k] / max, b = (despues || antes)[k] / max;
           return `<div role="img" aria-label="${n}: ${Math.round(b * 100)} de 100${b > a ? ', sube' : b < a ? ', baja' : ''}"><span>${n}</span><div class="barra"><u style="width:${Math.min(a, b) * 100}%"></u>${b !== a ? `<u class="${b > a ? 'mas' : 'menos'}" style="left:${Math.min(a, b) * 100}%;width:${Math.abs(b - a) * 100}%"></u>` : ''}</div><b${b < a ? ' class="mal"' : ''}>${b > a ? '▲' : b < a ? '▼' : ''}</b></div>`;

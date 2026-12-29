@@ -14,6 +14,21 @@ const P = {
   dinero: 'M12 2 21 12 12 22 3 12zM12 8v8M9 12h6'
 };
 export const icono = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${P[n] || P.bala}"/></svg>`;
+// Dibujos rellenos de los botones de ataque, en una rejilla de 48: cada arma se reconoce de un vistazo. currentColor, el color del arma
+const MIS = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0-21c4 4 5 8 5 12V8H-5V-9c0-4 1-8 5-12zM-5-1l-6 8v4l6-3zM5-1l6 8v4L5 8z"/><path d="M0-21c4 4 5 8 5 12V8H0z" fill="#000" opacity=".28"/><path d="M-5-8H5v3H-5z" fill="#fff"/><path d="M-3.500 9h7c0 5-2 8-3.500 12C-1.500 17-3.500 14-3.500 9z" fill="#ffd97a"/></g>`;
+const DIBUJO = {
+  ametralladora: '<g transform="rotate(-24 24 24)"><path d="M21 15h23v3.500H21zM21 21h23v3.500H21zM7 12h17v16H10l-3-4zM12 28h7l-1 9h-6z"/><path d="M7 20h17v8H10l-3-4z" fill="#000" opacity=".28"/><path d="M38 13h4v13h-4z" fill="#fff"/></g><path d="M26 33v6M31 31v6M36 29v6" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+  riel: '<g transform="rotate(-28 24 24)"><path d="M5 13h38v5H5zM5 30h38v5H5z"/><path d="M11 18h4v12h-4zM21 18h4v12h-4zM31 18h4v12h-4z" opacity=".55"/><path d="M2 22.500h44v3H2z" fill="#fff"/></g>',
+  lanzallamas: '<path d="M26 3c1 9 13 14 13 26a15 15 0 0 1-30 0c0-7 4-11 7-14 0 5 2 7 4 8 3-6 1-13 6-20z"/><path d="M25 23c1 5 7 7 7 13a8 8 0 0 1-16 0c0-4 3-6 4-8 1 2 2 3 3 3 2-3 1-5 2-8z" fill="#ffe9a8"/>',
+  misil: `<g transform="rotate(42 24 24)">${MIS(24, 24, 1.05)}</g>`,
+  enjambre: `<g transform="rotate(42 24 24)">${MIS(11, 28, 0.62)}${MIS(24, 20, 0.7)}${MIS(37, 28, 0.62)}</g>`,
+  pulso: '<circle cx="24" cy="24" r="6" fill="#fff"/><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M15.500 15.500a12 12 0 0 0 0 17M32.500 15.500a12 12 0 0 1 0 17"/><path d="M9 9a21 21 0 0 0 0 30M39 9a21 21 0 0 1 0 30" opacity=".6"/></g>',
+  escudo: '<path d="M24 3l17 6v13c0 12-8 18-17 23C15 40 7 34 7 22V9z"/><path d="M24 3l17 6v13c0 12-8 18-17 23z" fill="#000" opacity=".28"/><path d="M22 13h4v8h8v4h-8v8h-4v-8h-8v-4h8z" fill="#fff"/>',
+  mina: '<g stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M24 4v8M7 11l6 6M41 11l-6 6M3 28h6M39 28h6M10 43l4-5M38 43l-4-5"/></g><circle cx="24" cy="28" r="14"/><path d="M10 28a14 14 0 0 0 28 0z" fill="#000" opacity=".3"/><circle cx="24" cy="25" r="5" fill="#fff"/>',
+  aceite: '<ellipse cx="24" cy="42" rx="20" ry="4" opacity=".55"/><path d="M24 3s14 15 14 24a14 14 0 0 1-28 0C10 18 24 3 24 3z"/><path d="M17 27a7 7 0 0 0 6 8" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/>',
+  nitro: '<g transform="rotate(18 24 24)"><path d="M20 3h8v7h-8zM14 16a6 6 0 0 1 6-6h8a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6h-8a6 6 0 0 1-6-6z"/><path d="M26 15l-9 13h6l-1 11 9-14h-6z" fill="#fff"/></g>'
+};
+export const dibujo = (arma) => DIBUJO[arma] ? `<svg viewBox="0 0 48 48" aria-hidden="true" fill="currentColor">${DIBUJO[arma]}</svg>` : icono(TIPO_ARMA[arma] || arma);
 // id de arma → tipo (para el HUD, que no recibe los datos)
 export const TIPO_ARMA = { ametralladora: 'bala', riel: 'rayo', lanzallamas: 'llama', misil: 'guiado', enjambre: 'guiado', pulso: 'pulso', escudo: 'escudo', mina: 'mina', aceite: 'mancha' };
 
