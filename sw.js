@@ -9,11 +9,11 @@ const ARCHIVOS = ['index.html', 'mando.html', 'manifest.webmanifest', 'icono.svg
   'js/red.js',
   ...de('js/ui', 'js', 'controles despierta giro hud iconos menu'),
   ...de('datos', 'json', 'armas coches copas jefes mejoras motores pistas portada retos temas'),
-  ...de('modelos', 'bin', 'armas aro cabina cabra camion coloso cuna dardo filo jefe furgoneta jabali levita musculo rally tridente turismo voltio'),
+  ...de('modelos', 'bin', 'armas aro cabina cabra camion centella coloso cuna dardo filo jefe furgoneta jabali levita mantarraya musculo obsidiana rally tridente turismo vendaval voltio zarpa'),
   ...de('texturas', 'jpg', 'color relieve color_512 relieve_512 tierra'),
   ...de('fotos', 'jpg', 'costa ciudad nieve desierto volcan abismo galaxia luna puerto').flatMap((f) => [f, f.replace('.jpg', '_mini.jpg')]),
   'fotos/portada.jpg', 'fotos/portada_n.jpg', 'fotos/portada_z.png',
-  ...de('fotos', 'jpg', 'aro cabra coloso cuna dardo filo jabali levita musculo rally tridente voltio').map((f) => f.replace('fotos/', 'fotos/coche_')),
+  ...de('fotos', 'jpg', 'aro cabra centella coloso cuna dardo filo jabali levita mantarraya musculo obsidiana rally tridente vendaval voltio zarpa').map((f) => f.replace('fotos/', 'fotos/coche_')),
   ...de('libs/three/build', 'js', 'three.core three.module'),
   ...de('libs/three/addons', 'js', 'loaders/GLTFLoader postprocessing/Pass postprocessing/UnrealBloomPass shaders/CopyShader shaders/LuminosityHighPassShader utils/BufferGeometryUtils utils/SkeletonUtils')];
 const PRE = 'umbral-', SELLO = 'copia-completa';

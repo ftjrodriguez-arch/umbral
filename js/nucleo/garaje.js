@@ -29,10 +29,13 @@ export const espejo = (s) => Object.fromEntries(Object.entries(s).map(([o, q]) =
 
 // Con esto sale todo el mundo: un arma montada por hueco, y las demás sueltas pero a mano. En el garaje se elige cuáles van montadas (recargan antes) y se mejoran
 const DE_SERIE = { frontal: 'ametralladora', techo: 'misil', trasero: 'mina' };
-const cocheNuevo = () => ({ color: null, neumatico: 'calle', neumaticos: ['calle'], mejoras: {}, huecos: { ...DE_SERIE } });
+const cocheNuevo = (c) => ({ color: null, neumatico: 'calle', neumaticos: ['calle'], mejoras: {}, huecos: conTorreta(c, { ...DE_SERIE }) });
+// Los superdeportivos (coches.json, `torreta`) se tienen desde el principio, y su torreta va fija en el techo. Esa arma no se monta en ningún otro
+export const conTorreta = (c, huecos) => c?.torreta ? { ...huecos, techo: c.torreta } : huecos;
+export const encajan = (armas, c, hueco) => armas.filter((a) => a.hueco === hueco && (hueco === 'techo' && c?.torreta ? a.id === c.torreta : !a.torreta));
 
 export const perfilNuevo = (datos) => ({
-  v: 1, dinero: datos?.mejoras?.dineroInicial ?? 1500, coche: 'cuna', coches: { cuna: cocheNuevo() },
+  v: 1, dinero: datos?.mejoras?.dineroInicial ?? 1500, coche: 'cuna', coches: { cuna: cocheNuevo(), ...Object.fromEntries((datos?.coches || []).filter((c) => c.torreta).map((c) => [c.id, cocheNuevo(c)])) },
   armas: Object.fromEntries((datos?.armas?.map((a) => a.id) || Object.values(DE_SERIE)).map((id) => [id, 1])), records: {}, ajustes: ajustesNuevos(),
   copa: null, copas: {}, retos: {}, jefes: {}
 });
@@ -67,7 +70,7 @@ export function cargarPerfil(texto, datos) {
   if (!esObj(g)) return p;
   p.dinero = Math.max(0, num(g.dinero, p.dinero));
   if (esObj(g.coches)) for (const [id, c] of Object.entries(g.coches)) {
-    const n = fundir(cocheNuevo(), c);
+    const n = fundir(cocheNuevo(), c), cat = datos?.coches?.find((x) => x.id === id);
     if (esObj(c)) {
       if (typeof c.color === 'string') n.color = c.color;
       if (esObj(c.mejoras)) for (const [m, niv] of Object.entries(c.mejoras)) if (Number.isFinite(niv)) n.mejoras[m] = lim(Math.floor(niv), 0, 5);
@@ -75,7 +78,7 @@ export function cargarPerfil(texto, datos) {
     }
     if (!n.neumaticos.includes('calle')) n.neumaticos.unshift('calle');
     if (!n.neumaticos.includes(n.neumatico)) n.neumaticos.push(n.neumatico);
-    p.coches[id] = n;
+    n.huecos = conTorreta(cat, n.huecos); p.coches[id] = n;
   }
   if (esObj(g.armas)) for (const [id, niv] of Object.entries(g.armas)) if (Number.isFinite(niv)) p.armas[id] = lim(Math.floor(niv), 1, 3);
   if (esObj(g.armas) && !g.armas.misil && !g.armas.mina) for (const c of Object.values(p.coches)) for (const h of HUECOS) c.huecos[h] ||= DE_SERIE[h]; // partida de antes de que todos llevaran un arma por hueco
@@ -140,6 +143,7 @@ export function equiparArma(perfil, cocheId, hueco, armaId, datos) {
     if (!perfil.armas[armaId]) return no('Primero compra el arma');
     if (busca(datos.armas, armaId)?.hueco !== hueco) return no('No encaja en ese hueco');
   }
+  const c = busca(datos.coches, cocheId); if (hueco === 'techo' && c?.torreta && armaId !== c.torreta) return no('La torreta va fija en este coche'); if (armaId && !encajan(datos.armas, c, hueco).some((a) => a.id === armaId)) return no('Solo en los superdeportivos');
   const p = structuredClone(perfil); p.coches[cocheId].huecos[hueco] = armaId; return si(p);
 }
 export function pintar(perfil, cocheId, color, datos) {

@@ -99,6 +99,8 @@ export function crearSonido(ajustes) {
     lanzallamas: (d, t) => soplo(d, t, 0.22, 900, 300, 0.35, 'lowpass'),
     misil: (d, t) => { soplo(d, t, 0.6, 600, 2800, 0.45); nota(d, t, 0.4, 180, 420, 0.15, 'sawtooth'); },
     enjambre: (d, t) => { for (let i = 0; i < 6; i++) soplo(d, t + i * 0.05, 0.3, 900 + i * 200, 3200, 0.22); },
+    tierraaire: (d, t) => { soplo(d, t, 1.0, 380, 3600, 0.6); soplo(d, t, 0.25, 1800, 200, 0.6, 'lowpass'); nota(d, t, 0.5, 120, 520, 0.18, 'sawtooth'); },
+    fijando: (d, t) => nota(d, t, 0.05, 1500, 1500, 0.14, 'square'), fijado: (d, t) => { for (let i = 0; i < 3; i++) nota(d, t + i * 0.07, 0.055, 2300, 2300, 0.2, 'square'); }, // tierra-aire: buscando, y ya lo tiene
     pulso: (d, t) => { nota(d, t, 0.7, 500, 35, 0.7); nota(d, t, 0.5, 1000, 70, 0.2, 'square'); },
     escudo: (d, t) => { nota(d, t, 0.6, 300, 900, 0.25, 'triangle'); nota(d, t + 0.05, 0.6, 450, 1350, 0.18); },
     mina: (d, t) => { nota(d, t, 0.08, 900, 900, 0.25, 'square'); nota(d, t + 0.12, 0.08, 1200, 1200, 0.25, 'square'); },

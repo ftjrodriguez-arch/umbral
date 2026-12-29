@@ -97,7 +97,7 @@ i, em { font-style: italic; }
 .h-vida u { background: var(--texto); }
 .herido .h-vida u { background: var(--rojo); }
 .herido .h-vida span { color: var(--rojo); }
-.a-bala { --ar: #ffc24b; } .a-rayo { --ar: #6fe3ff; } .a-llama { --ar: #ff7a30; } .a-guiado { --ar: #ff4b4b; } .a-pulso { --ar: #c38bff; } .a-escudo { --ar: #5ff0a8; } .a-mina { --ar: #ff9d3c; } .a-mancha { --ar: #b9a98f; }
+.a-bala { --ar: #ffc24b; } .a-rayo { --ar: #6fe3ff; } .a-llama { --ar: #ff7a30; } .a-guiado { --ar: #ff4b4b; } .a-antiaereo { --ar: #ff5fb4; } .a-pulso { --ar: #c38bff; } .a-escudo { --ar: #5ff0a8; } .a-mina { --ar: #ff9d3c; } .a-mancha { --ar: #b9a98f; }
 /* Botón de ataque: redondo, con cuerpo y con el dibujo de su arma. Se hunde al pulsarlo. El mismo en el teléfono y en el ordenador */
 .h-arma, #tactil .t-der button { position: relative; display: grid; place-items: center; padding: 0; font: inherit; border-radius: 50%; border: 2px solid var(--ar, #fff); color: var(--ar, #fff); cursor: pointer; touch-action: none; pointer-events: auto;
   background: radial-gradient(circle at 50% 22%, color-mix(in srgb, var(--ar, #cfc8dc) 46%, #1b1424) 0, #17101f 62%, #0d0914 100%); box-shadow: inset 0 2px 1px rgba(255,255,255,.35), inset 0 -4px 6px rgba(0,0,0,.45), 0 3px 0 color-mix(in srgb, var(--ar, #cfc8dc) 42%, #000), 0 5px 9px rgba(0,0,0,.5); transition: transform .06s; }
@@ -107,7 +107,8 @@ i, em { font-style: italic; }
 :is(.h-arma, #tactil .t-der button) > s { position: absolute; inset: -5px; border-radius: 50%; background: radial-gradient(circle, #fff, var(--ar) 45%, transparent 72%); opacity: 0; pointer-events: none; }
 :is(.h-arma, #tactil .t-der button).recarga { border-color: transparent; } .recarga > svg { opacity: .4; }
 :is(.h-arma, #tactil .t-der button).recarga::before, #tactil .t-der [data-b=nitro]::before { content: ""; position: absolute; inset: -2px; border-radius: 50%; background: conic-gradient(var(--ar) calc(var(--f, 0) * 360deg), rgba(255,255,255,.22) 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
-.marcado :is(.h-arma, #tactil .t-der button):is(.a-bala, .a-rayo, .a-guiado):not(.recarga, .on) { border-color: #fff; box-shadow: inset 0 2px 1px rgba(255,255,255,.35), 0 3px 0 color-mix(in srgb, var(--ar) 42%, #000), 0 0 13px 2px var(--ar); } /* con un coche marcado, brillan las que van solas hacia él */
+.marcado :is(.h-arma, #tactil .t-der button):is(.a-bala, .a-rayo, .a-guiado, .a-antiaereo):not(.recarga, .on) { border-color: #fff; box-shadow: inset 0 2px 1px rgba(255,255,255,.35), 0 3px 0 color-mix(in srgb, var(--ar) 42%, #000), 0 0 13px 2px var(--ar); } /* con un coche marcado, brillan las que van solas hacia él */
+.fijado :is(.h-arma, #tactil .t-der button).a-antiaereo:not(.recarga, .on) { background: radial-gradient(circle at 50% 30%, #fff, var(--ar) 75%); color: var(--tinta); box-shadow: 0 0 0 3px #fff, 0 0 20px var(--ar); } /* fijado: ahora sí salen */
 :is(.h-arma, #tactil .t-der button).vacio { opacity: .4; }
 .h-armas { right: 1.6vw; bottom: 2.6vh; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: calc(12 * var(--e)); width: calc(412 * var(--e)); }
 .h-arma { width: calc(58 * var(--e)); height: calc(58 * var(--e)); } .h-arma.puesta { width: calc(82 * var(--e)); height: calc(82 * var(--e)); } .h-arma em { display: none; }
@@ -115,7 +116,8 @@ i, em { font-style: italic; }
 .h-mira { left: 0; top: 0; width: 0; height: 0; pointer-events: none; color: #fff; text-align: center; }
 .h-mira svg { position: absolute; width: var(--l); height: var(--l); left: calc(var(--l) / -2); top: calc(var(--l) / -2); overflow: visible; fill: none; stroke: currentColor; stroke-width: 7; filter: drop-shadow(0 0 3px #000); }
 .h-mira b, .h-mira i { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; line-height: 1; } .h-mira b { bottom: calc(var(--l) / 2 + 5px); font-size: max(13px, calc(18 * var(--e))); } .h-mira i { top: calc(var(--l) / 2 + 5px); font-size: max(12px, calc(17 * var(--e))); }
-.h-mira.fija { color: #ff4b3a; } .h-mira.fija svg { animation: late .5s ease-in-out infinite alternate; } @keyframes late { from { stroke-width: 7; } to { stroke-width: 11; } }
+.h-mira .m-fija { display: none; stroke: #ff5fb4; stroke-width: 9; stroke-dasharray: var(--fj, 0) 1; transform: rotate(-90deg); transform-origin: 50px 50px; } .h-mira.busca .m-fija { display: block; } .h-mira.fijado .m-fija { stroke-width: 13; }
+.h-mira.fija { color: #ff4b3a; } .h-mira.fija.fijado { color: #ff5fb4; } .h-mira.fija svg { animation: late .5s ease-in-out infinite alternate; } @keyframes late { from { stroke-width: 7; } to { stroke-width: 11; } }
 .h-cuenta { left: 0; right: 0; top: 24%; text-align: center; font-size: calc(130 * var(--e)); }
 .h-cuenta.salta { animation: salta .5s cubic-bezier(.2, 1.5, .4, 1); }
 @keyframes salta { from { transform: scale(1.8); opacity: 0; } }

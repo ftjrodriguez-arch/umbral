@@ -98,9 +98,10 @@ export function crearMenu(raiz, op) {
     if (reducido()) { a.imagen.sacudida = a.imagen.desenfoque = false; a.imagen.suavizar = true; }
     op.alAjustes?.(a);
   };
+  const enGaraje = [...D.coches].sort((a, b) => !b.precio - !a.precio); // primero los que se tienen desde el principio
   function vitrina() {
     if (pantalla === 'jefe') { op.alVitrina?.({ jefe: pide.def }); return; }
-    if (pantalla === 'sala' && S.gente.length) { const L = S.gente.map((g, i) => { const c = D.coches.find((x) => x.id === g.coche) || D.coches[0]; return { cocheId: c.id, color: c.colores[i % c.colores.length], nombre: g.nombre, huecos: { frontal: 'ametralladora', techo: 'misil', trasero: 'mina' }, yo: g.id === S.yo }; }); op.alVitrina?.({ lista: L.sort((a, b) => b.yo - a.yo) }); return; } // el tuyo, delante
+    if (pantalla === 'sala' && S.gente.length) { const L = S.gente.map((g, i) => { const c = D.coches.find((x) => x.id === g.coche) || D.coches[0]; return { cocheId: c.id, color: c.colores[i % c.colores.length], nombre: g.nombre, huecos: G.conTorreta(c, { frontal: 'ametralladora', techo: 'misil', trasero: 'mina' }), yo: g.id === S.yo }; }); op.alVitrina?.({ lista: L.sort((a, b) => b.yo - a.yo) }); return; } // el tuyo, delante
     if (pantalla !== 'garaje') { op.alVitrina?.({ trailer: 1 }); return; }
     const id = pantalla === 'garaje' ? E.coche : perfil.coche, c = perfil.coches[id];
     op.alVitrina?.({ taller: 1, cocheId: id, color: G.colorDe(perfil, id, D), huecos: c ? { ...c.huecos } : { frontal: null, techo: null, trasero: null } });
@@ -263,7 +264,7 @@ export function crearMenu(raiz, op) {
       const T = { todos: 'Todos', coche: 'Coches', moto: 'Motos', tres: '3 ruedas', futuro: 'Futuristas' }, usa = D.coches.find((x) => x.id === perfil.coche); let cuerpo = '', filtro = '';
       if (E.garaje === 'coches') {
         filtro = Object.entries(T).map(([k, n]) => boton('tipo', n, { v: k, pulsado: k === E.tipo })).join('');
-        cuerpo = D.coches.filter((x) => E.tipo === 'todos' || x.tipo === E.tipo).map((x) => boton('ver', `<img src="fotos/coche_${x.id}.jpg" alt="" width="320" height="180"><b>${x.nombre}</b><small>${perfil.coche === x.id ? 'En uso' : perfil.coches[x.id] ? 'Tuyo' : din(x.precio)}</small>`, { v: x.id, clase: 'carta' + (x.id === E.coche ? ' sel' : '') + (perfil.coches[x.id] ? '' : ' ajeno'), pulsado: x.id === E.coche })).join('');
+        cuerpo = enGaraje.filter((x) => E.tipo === 'todos' || x.tipo === E.tipo).map((x) => boton('ver', `<img src="fotos/coche_${x.id}.jpg" alt="" width="320" height="180"><b>${x.nombre}</b><small>${perfil.coche === x.id ? 'En uso' : perfil.coches[x.id] ? 'Tuyo' : din(x.precio)}</small>`, { v: x.id, clase: 'carta' + (x.id === E.coche ? ' sel' : '') + (perfil.coches[x.id] ? '' : ' ajeno'), pulsado: x.id === E.coche })).join('');
       } else if (!mio) {
         cuerpo = `<p class="nota">Compra ${c.nombre} para prepararlo.</p>`;
       } else if (E.garaje === 'mejoras') {
@@ -281,11 +282,11 @@ export function crearMenu(raiz, op) {
         }).join('');
       } else if (E.garaje === 'armas') {
         filtro = G.HUECOS.map((h) => boton('hueco', NOMBRE_HUECO[h], { v: h, pulsado: h === E.hueco })).join('');
-        cuerpo = D.armas.filter((a) => a.hueco === E.hueco).map((a) => {
+        cuerpo = G.encajan(D.armas, D.coches.find((x) => x.id === perfil.coche), E.hueco).map((a) => {
             const n = perfil.armas[a.id] || 0, puesta = mio.huecos[E.hueco] === a.id, x = armaEnNivel(a, n || 1), sig = n && a.niveles[n];
             const datos = a.tipo === 'escudo' ? `Dura ${x.duracion} s · recarga ${x.recarga} s` : a.tipo === 'mancha' ? `${x.municion} cargas · recarga ${x.recarga} s` : `Daño ${String(x.dano).replace('.', ',')}${x.cantidad > 1 ? ' ×' + x.cantidad : ''} · munición ${x.municion} · recarga ${x.recarga} s`;
             return `<div class="fila arma${puesta ? ' sel' : ''}"><span class="ico">${icono(a.tipo)}</span><div class="nombre"><b>${a.nombre}${n ? ` <i>Nv ${n}</i>` : ''}</b><small>${a.descripcion}</small><small>${datos}</small>${sig ? `<small class="sig">Siguiente: ${sig.texto}</small>` : ''}</div>
-              <div class="acc">${n ? boton('equipar', puesta ? 'Quitar' : 'Montar', { v: puesta ? '' : a.id }) : boton('comprarArma', din(a.precio), { v: a.id, off: perfil.dinero < a.precio, clase: 'compra', etiqueta: `Comprar ${a.nombre} por ${a.precio}` })}
+              <div class="acc">${a.torreta ? '<em>Fija</em>' : n ? boton('equipar', puesta ? 'Quitar' : 'Montar', { v: puesta ? '' : a.id }) : boton('comprarArma', din(a.precio), { v: a.id, off: perfil.dinero < a.precio, clase: 'compra', etiqueta: `Comprar ${a.nombre} por ${a.precio}` })}
               ${sig ? boton('mejorarArma', 'Mejorar ' + din(sig.precio), { v: a.id, off: perfil.dinero < sig.precio, clase: 'compra' }) : ''}</div></div>`;
           }).join('');
       } else {
@@ -435,7 +436,7 @@ export function crearMenu(raiz, op) {
     correr: () => { const o = { modo: E.probar ? 'prueba' : 'carrera', pista: E.pista, vueltas: E.vueltas, rivales: E.rivales, dificultad: E.dificultad, cruce: E.cruce }; if (E.probar) o.coche = E.probar; else if (conTeclado && E.jugadores === 2) Object.assign(o, { modo: 'duelo', coche2: E.coche2, cruce: false }); const va = (jefe) => { cerrar(); op.alCorrer?.({ ...o, jefe }); }; if (o.modo === 'prueba') va(false); else preguntarJefe({ duo: o.modo === 'duelo' }, va); },
     garaje: (v) => { E.garaje = v; aviso = ''; pintar(); alInicio(); },
     ver: (v) => { E.coche = v; aviso = ''; vitrina(); pintar(); },
-    tipo: (v) => { E.tipo = v; const l = D.coches.filter((x) => v === 'todos' || x.tipo === v); if (!l.some((x) => x.id === E.coche)) { E.coche = l[0].id; aviso = ''; vitrina(); } pintar(); alInicio(); },
+    tipo: (v) => { E.tipo = v; const l = enGaraje.filter((x) => v === 'todos' || x.tipo === v); if (!l.some((x) => x.id === E.coche)) { E.coche = l[0].id; aviso = ''; vitrina(); } pintar(); alInicio(); },
     elegir: (v) => { E.coche = v; transaccion(G.elegirCoche(perfil, v)); },
     comprarCoche: (v) => { E.coche = v; transaccion(G.comprarCoche(perfil, v, D)); },
     mejorar: (v) => transaccion(G.mejorarCoche(perfil, E.coche, v, D)),

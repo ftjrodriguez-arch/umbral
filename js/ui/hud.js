@@ -21,7 +21,7 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
     <div class="h-mejor">MEJOR <span data-k="mejor">—</span></div><ol class="h-orden" aria-label="Clasificación"></ol></div>
   <div class="h-puntos"><div><b data-k="puntos">0</b><i data-k="mult">×1</i></div><div class="h-cadena"><u data-k="cadena"></u></div><div class="h-total">TOTAL <span data-k="total">0</span></div></div>
   <div class="h-jefe" role="meter" aria-label="Blindaje del jefe" aria-valuemin="0" aria-valuemax="100" hidden><span></span><div><u></u></div></div>
-  <div class="h-mira" hidden><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 30V6h24M70 6h24v24M94 70v24H70M30 94H6V70"/></svg><b></b><i></i></div>
+  <div class="h-mira" hidden><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 30V6h24M70 6h24v24M94 70v24H70M30 94H6V70"/><circle class="m-fija" cx="50" cy="50" r="62" pathLength="1"/></svg><b></b><i></i></div>
   <div class="h-avisos" aria-live="polite"></div>
   <div class="h-contra">SENTIDO CONTRARIO</div>
   <svg class="h-mapa" viewBox="0 0 100 100" role="img" aria-label="Mapa de la pista">
@@ -120,8 +120,10 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
     // Mira sobre el coche marcado. x, y y lado en píxeles; f: de 0 (apuntando) a 1 (marcado). Sin nombre, se esconde
     mira(nombre, x, y, lado, f, m) {
       const q = $('.h-mira'); if (q.hidden === !!nombre) { q.hidden = !nombre; if (!nombre) document.body.classList.remove('marcado'); } if (!nombre) return; q.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; const l = Math.round(lado * (1.5 - 0.5 * f)); if (ultimo.miraL !== l) { ultimo.miraL = l; q.style.setProperty('--l', l + 'px'); }
-      q.classList.toggle('fija', f >= 1); document.body.classList.toggle('marcado', f >= 1); if (ultimo.miraN !== nombre) { ultimo.miraN = nombre; q.querySelector('b').textContent = nombre; } const t = (f >= 1 ? 'MARCADO · ' : '') + m + ' m'; if (ultimo.miraT !== t) { ultimo.miraT = t; q.querySelector('i').textContent = t; }
+      q.classList.toggle('fija', f >= 1); document.body.classList.toggle('marcado', f >= 1); if (ultimo.miraN !== nombre) { ultimo.miraN = nombre; q.querySelector('b').textContent = nombre; } const t = (ultimo.fija >= 1 ? 'FIJADO · ' : ultimo.fija > 0 ? 'FIJANDO · ' : f >= 1 ? 'MARCADO · ' : '') + m + ' m'; if (ultimo.miraT !== t) { ultimo.miraT = t; q.querySelector('i').textContent = t; }
     },
+    // Tierra-aire: un aro que se cierra alrededor de la mira; entero y con rombo, fijado. f: 0..1
+    fija(f) { const v = Math.round(f * 24) / 24; if (ultimo.fija === v) return; ultimo.fija = v; const q = $('.h-mira'); q.style.setProperty('--fj', v); q.classList.toggle('busca', v > 0); q.classList.toggle('fijado', v >= 1); if (!segundo) document.body.classList.toggle('fijado', v >= 1); },
     aviso(titulo, detalle = '', clase = '') {
       const hay = avisos.firstChild; if (clase === 'leve' && hay && !hay.classList.contains('leve')) return;
       const d = document.createElement('div');

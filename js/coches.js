@@ -100,8 +100,9 @@ export function crearVista(o) { // o: { modelo, color, huecos:{frontal:armaId|nu
   if (man) { man.updateMatrix(); bra?.updateMatrix(); }
   const M0 = man?.matrix.clone().invert(), B0 = bra?.matrix.clone();
   const armas = {}, AR = modelos.armas;
-  const montar = (huecos) => { for (const h of ['frontal', 'techo', 'trasero']) { if (armas[h]) { armas[h].removeFromParent(); armas[h] = null; } const id = huecos?.[h], q = de('hueco_' + h), a = id && AR?.getObjectByName('arma_' + id); if (a && q) { const c = vestir(a.clone(true), { acento }); c.position.set(0, 0, 0); if (o.modelo === 'jefe') c.scale.setScalar(1.6); q.add(c); armas[h] = c; } } menudas.length = 0; g.traverse((m) => { if (m.userData.sombra && !sombraR.includes(m) && m.parent.name !== 'carroceria') menudas.push(m); }); };
-  montar(o.huecos); let lejos = false, simple = null; const ocultas = []; // c.lejos: ver deLejos
+  let gT = null; // lo que gira de la torreta
+  const montar = (huecos) => { for (const h of ['frontal', 'techo', 'trasero']) { if (armas[h]) { armas[h].removeFromParent(); armas[h] = null; } const id = huecos?.[h], q = de('hueco_' + h), a = id && AR?.getObjectByName('arma_' + id); if (a && q) { const c = vestir(a.clone(true), { acento }); c.position.set(0, 0, 0); if (o.modelo === 'jefe') c.scale.setScalar(1.6); q.add(c); armas[h] = c; } } gT = armas.techo?.getObjectByName('torreta_gira'); menudas.length = 0; g.traverse((m) => { if (m.userData.sombra && !sombraR.includes(m) && m.parent.name !== 'carroceria') menudas.push(m); }); };
+  montar(o.huecos); let aT = 0, lejos = false, simple = null; const ocultas = []; // c.lejos: ver deLejos
   const alejar = (n) => { if (!simple && modelos[o.modelo]) { simple = new THREE.Mesh(deLejos(o.modelo, n === 2 && '#' + pint.color.getHexString()), M('junto')); simple.visible = false; g.add(simple); } return simple; };
   const escudo = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec3 n,v,p; void main(){ p=position; vec4 q=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); v=normalize(-q.xyz); gl_Position=projectionMatrix*q; }', fragmentShader: 'varying vec3 n,v,p; uniform float t; void main(){ float f=pow(1.-abs(dot(n,v)),2.2); float h=smoothstep(.9,1.,sin(p.y*26.-t*7.)); gl_FragColor=vec4(vec3(.25,.85,1.)*(f*1.5+h*.12),1.); }' }));
   escudo.scale.set((st.ancho || 2) * 0.875 + (moto ? 0.35 : 0), Math.max(1.35, (st.alto || 1.1) * 0.95), largo * 0.65); escudo.position.y = 0.5; escudo.visible = false; grupo.add(escudo);
@@ -142,6 +143,7 @@ export function crearVista(o) { // o: { modelo, color, huecos:{frontal:armaId|nu
         girado = gm; man.quaternion.copy(man0).multiply(qd.setFromAxisAngle(ejeDir, gm)); man.updateMatrix();
         if (bra) { mB.copy(B0).invert().multiply(man.matrix).multiply(M0).multiply(B0); for (const { p, b } of piel) { for (let i = 0; i < b.count; i++) { const w = THREE.MathUtils.smoothstep((b.getZ(i) - zA) / (zB - zA), 0.3, 0.68); vB.fromBufferAttribute(b, i); const x = vB.x, y = vB.y, z = vB.z; vB.applyMatrix4(mB); p.setXYZ(i, x + (vB.x - x) * w, y + (vB.y - y) * w, z + (vB.z - z) * w); } p.needsUpdate = true; } }
       }
+      if (gT) { const q = c.apunta || 0; aT += Math.atan2(Math.sin(q - aT), Math.cos(q - aT)) * Math.min(1, dt * 7); gT.rotation.y = aT; } // la torreta sigue a quien marca la mira
       piloto.emissiveIntensity = (e.freno > 0.1 || e.mano) ? 7 : 2.0; escudo.visible = c.escudo > 0; escudo.material.uniforms.t.value = tt;
       if (c.destruido > 0) { if (!moto) caja.rotation.z += dt * 0.6; pint.color.lerp(new THREE.Color('#080808'), Math.min(1, dt * 6)); } else if (c.quemado) pint.color.set(o.color); c.quemado = c.destruido > 0;
     },

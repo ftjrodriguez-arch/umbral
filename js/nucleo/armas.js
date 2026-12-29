@@ -30,7 +30,7 @@ export function crearHuecos(montadas, niveles, armas) {
 export const SUELTA = 2;
 export function crearArsenal(huecos, niveles, armas) {
   const o = {};
-  for (const h of HUECOS) for (const a of armas) if (a.hueco === h && niveles?.[a.id]) { if (huecos[h]?.arma === a.id) { o[a.id] = huecos[h]; continue; } const f = o[a.id] = crearHuecos({ [h]: a.id }, niveles, armas)[h]; f.recarga *= SUELTA; f.suelta = SUELTA; }
+  for (const h of HUECOS) for (const a of armas) if (a.hueco === h && niveles?.[a.id] && (!a.torreta || huecos[h]?.arma === a.id)) { if (huecos[h]?.arma === a.id) { o[a.id] = huecos[h]; continue; } const f = o[a.id] = crearHuecos({ [h]: a.id }, niveles, armas)[h]; f.recarga *= SUELTA; f.suelta = SUELTA; }
   return o;
 }
 
@@ -45,6 +45,10 @@ export function buscarBlanco(c, coches, T, previo, elegido) {
   }
   return mejor;
 }
+
+// Fijar para los misiles tierra-aire: hay que tener al mismo rival en la mira `seg` segundos. q: { id, t }; devuelve de 0 a 1
+export function fijar(q, id, dt, seg) { if (q.id !== id) { q.id = id; q.t = 0; } else if (id != null) q.t = Math.min(seg, q.t + dt); return id != null ? q.t / seg : 0; }
+export const TECHO_TUNEL = 5; // metros: dentro del túnel no suben más
 
 export function crearCombate({ armas, trazado, azar }) {
   const T = trazado, proyectiles = [], trampas = [], eventos = [], inmune = new Map(), P = {};
@@ -70,6 +74,7 @@ export function crearCombate({ armas, trazado, azar }) {
   // El daño que de verdad quita se apunta en `autor.danoHecho`: es lo que puntúa (puntos.js).
   function golpear(c, a, autor, { dano = a.dano, frena = 0, lado = 0, aturde = a.aturde, firme = false } = {}) { // firme: ya decidido (trampa, o aviso de quien disparó)
     const de = autor.id; if (!firme && autor.ajeno && !c.ajeno && !c.trafico) return true; // disparo de otro teléfono: aquí solo se ve pasar, y si acierta lo dirá él
+    if (a.torreta && !autor.jugador) dano *= 0.5; // en manos de los rivales, a la mitad: seis seguidos decidían la carrera
     if (autor.jefe) dano *= autor.jefe.dano ?? 1; // los primeros jefes pegan más flojo
     if (c.jefe && !autor.jugador) dano *= 0.25; // el jefe es cosa del jugador: que no lo tumben los rivales
     if (c.escudo > 0) { ev('bloqueado', a.id, de, c.id, c); return false; }
@@ -141,7 +146,7 @@ export function crearCombate({ armas, trazado, azar }) {
       for (let i = 0; i < n; i++) {
         const abre = n > 1 ? (i / (n - 1) - 0.5) * 2 : 0;
         proyectiles.push({ id: ++serie, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s + 2.5), d: c.d, h: 1.3, vs: Math.max(c.vel, 30) + a.velocidad + (n > 1 ? azar() * 6 : 0),
-          vd: abre * 9, vida: 5, objetivo, desvio: abre * 0.9, fino: !!c.jugador && objetivo != null });
+          vd: abre * 9, vh: 0, vida: 5, objetivo, desvio: abre * 0.9, fino: !!c.jugador && objetivo != null });
       }
     },
     pulso(c, a, coches) {
@@ -161,7 +166,7 @@ export function crearCombate({ armas, trazado, azar }) {
     const h = coche.huecos?.[cual] || coche.arsenal?.[cual];
     if (!h || !vivo(coche) || coche.aturdido > 0 || h.espera > 0 || h.municion <= 0) return false;
     const def = armas.find((x) => x.id === h.arma);
-    if (!def) return false;
+    if (!def || def.fija && coche.jugador && !coche.ajeno && !(blanco && vivo(blanco))) return false; // sin fijar a nadie no salen, ni se gastan
     const a = { ...armaEnNivel(def, h.nivel), nivel: h.nivel };
     h.municion--;
     h.espera = h.municion > 0 ? a.cadencia : a.recarga * (h.suelta || 1);
@@ -202,12 +207,16 @@ export function crearCombate({ armas, trazado, azar }) {
         if (p.fino && q > 0) corre = Math.min(corre, Math.max(o.vel, 0) + q / Math.max(Math.abs(falta) / 28, 0.01)); // si aún está de lado, espera a ponerse en línea
         if (p.fino) { let alto = 1.3; for (const c of coches) if (c.trafico && Math.abs(c.d - p.d) < 2.5) { const k = T.dif(c.s, p.s); if (k > -6 && k < 22) alto = Math.max(alto, (c.stats.masa > 2 ? 3.2 : 1.6) + 1); } p.h += lim(alto - p.h, -5 * dt, 14 * dt); }
       }
+      if (a.sube) { // tierra-aire: sube a plomo, pasa por encima de todos y cae sobre el suyo; si llega antes de haber bajado, espera encima
+        if (!o || !vivo(o)) p.vida = Math.min(p.vida, 0.5); const q = o ? T.dif(o.s, p.s) : 0, techo = T.enTunel(p.s) || T.enTunel(p.s + 30) ? TECHO_TUNEL : a.sube, quiere = 5 - p.vida < 0.45 ? techo : lim(q * 0.5, 0.9, techo), h = p.h; p.h += lim(quiere - p.h, -42 * dt, 34 * dt); p.vh = (p.h - h) / dt;
+        if (o && q > -30) corre = Math.min(corre, Math.max(0, Math.max(o.vel, 0) + q / (q > 0 ? Math.max((p.h - 1.2) / 40, 0.01) : 0.2))); // si se pasa (con retraso de red el suyo salta atrás), frena y lo espera
+      }
       const antes = p.s, avance = corre * dt;
       p.s = T.vuelta(p.s + avance);
       p.d = lim(p.d + p.vd * dt, -T.medio, T.medio); // nunca cruza el muro
       let dado = null;
       for (const c of coches) {
-        if (c.id === p.de || !vivo(c) || p.fino && c.trafico) continue;
+        if (c.id === p.de || !vivo(c) || p.fino && c.trafico || a.sube && (c.id !== p.objetivo || p.h > 3)) continue;
         const q = T.dif(c.s, antes); // barrido: no se salta coches aunque vaya muy rápido
         if (q >= -medioLargo(c) && q <= avance + medioLargo(c) && Math.abs(c.d - p.d) <= medioAncho(c) + (a.tipo === 'guiado' ? 0.4 : 0.1)) { dado = c; break; }
       }

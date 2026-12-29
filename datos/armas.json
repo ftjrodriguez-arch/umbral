@@ -34,5 +34,9 @@
  {"id":"aceite","nombre":"Mancha de aceite","hueco":"trasero","tipo":"mancha","precio":900,"modelo":"arma_aceite",
   "descripcion":"Deja un charco: quien lo pisa resbala.",
   "dano":0,"municion":2,"cadencia":0.8,"recarga":9.0,"duracion":15,"ancho":2.5,"largo":5,"resbala":1.2,
-  "niveles":[{"texto":"De serie"},{"precio":800,"texto":"Charco más ancho","cambios":{"ancho":3.8}},{"precio":1700,"texto":"Resbalón de 1,8 s","cambios":{"resbala":1.8}}]}
+  "niveles":[{"texto":"De serie"},{"precio":800,"texto":"Charco más ancho","cambios":{"ancho":3.8}},{"precio":1700,"texto":"Resbalón de 1,8 s","cambios":{"resbala":1.8}}]},
+ {"id":"tierraaire","nombre":"Misiles tierra-aire","hueco":"techo","tipo":"guiado","precio":0,"modelo":"arma_tierraaire","torreta":1,
+  "descripcion":"Torreta de seis misiles. Fija al rival, suben y le caen encima. Solo en los superdeportivos.",
+  "dano":40,"municion":6,"cadencia":0.5,"recarga":26.0,"alcance":170,"velocidad":48,"giro":14,"cantidad":1,"aturde":0.7,"fija":0.8,"sube":13,
+  "niveles":[{"texto":"De serie"},{"precio":2600,"texto":"Recarga en 20 s","cambios":{"recarga":20.0}},{"precio":4600,"texto":"Cabeza mayor: daño 52","cambios":{"dano":52}}]}
 ]

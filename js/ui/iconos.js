@@ -4,7 +4,7 @@ const P = {
   mano: 'M12 3a9 9 0 1 0 .1 0M10 16V8h3a2.5 2.5 0 0 1 0 5h-3', nitro: 'M13 2 5 14h6l-1 8 9-13h-6z', camara: 'M3 7h13v11H3zM16 11l5-3v9l-5-3', pausa: 'M8 5v14M16 5v14', volver: 'M4 4v6h6M4.5 10a8 8 0 1 1-.4 4',
   frontal: 'M3 12h12M15 8l6 4-6 4zM3 8h6M3 16h6', techo: 'M12 3c3 3 3 8 0 13-3-5-3-10 0-13zM9 14l-3 5h4M15 14l3 5h-4', trasero: 'M12 8a6 6 0 1 0 .1 0M12 2v6M4 8l4 4M20 8l-4 4',
   bala: 'M3 8h9M3 12h13M3 16h9M16 8h2a4 4 0 0 1 0 8h-2', rayo: 'M2 12h20M5 8l4 8M11 8l4 8M17 9l3 6', llama: 'M12 2c1 5 7 7 7 12a7 7 0 0 1-14 0c0-3 2-5 3-6 0 3 2 4 3 4 1-4-1-6 1-10z',
-  guiado: 'M20 4c-6 0-10 3-13 9l4 4c6-3 9-7 9-13zM7 13l-4 1 3-5 4-1M11 17l-1 4 5-3 1-4M5 19l-2 2', pulso: 'M12 10a2 2 0 1 0 .1 0M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a12 12 0 0 0 0 16M20 4a12 12 0 0 1 0 16',
+  antiaereo: 'M8 14V6l2-3 2 3v8zM14 14V8l2-3 2 3v6zM5 14h16M9 14v3h8v-3M7 21h12M13 17v4', guiado: 'M20 4c-6 0-10 3-13 9l4 4c6-3 9-7 9-13zM7 13l-4 1 3-5 4-1M11 17l-1 4 5-3 1-4M5 19l-2 2', pulso: 'M12 10a2 2 0 1 0 .1 0M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a12 12 0 0 0 0 16M20 4a12 12 0 0 1 0 16',
   escudo: 'M12 2l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5z', mina: 'M12 7a6 6 0 1 0 .1 0M12 2v5M12 19v3M2 13h4M18 13h4M5 6l3 3M19 6l-3 3', mancha: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11zM4 21h16',
   correr: 'M5 21V4M5 4c5-3 8 3 14 0v9c-6 3-9-3-14 0', copa: 'M7 4h10v6a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 15v4M8 20h8', crono: 'M12 6a7.500 7.500 0 1 0 .1 0M12 9v5l3 2M9 2h6', retos: 'M12 3a9 9 0 1 0 .1 0M12 7.500a4.500 4.500 0 1 0 .1 0M12 11.500v1',
   rueda: 'M12 3a9 9 0 1 0 .1 0M12 8a4 4 0 1 0 .1 0M12 3v5M12 16v5M3.500 9.500l4.700 1.500M15.800 13l4.700 1.500', pintura: 'M4 4h13v6H4zM17 7h3v6h-9v3M9.500 16h3v5h-3z', mejoras: 'M13 21 21 13M14 4a5 5 0 0 0-5 7l-6 6 3 3 6-6a5 5 0 0 0 7-5l-3 2-3-1-1-3z',
@@ -22,6 +22,7 @@ const DIBUJO = {
   lanzallamas: '<path d="M26 3c1 9 13 14 13 26a15 15 0 0 1-30 0c0-7 4-11 7-14 0 5 2 7 4 8 3-6 1-13 6-20z"/><path d="M25 23c1 5 7 7 7 13a8 8 0 0 1-16 0c0-4 3-6 4-8 1 2 2 3 3 3 2-3 1-5 2-8z" fill="#ffe9a8"/>',
   misil: `<g transform="rotate(42 24 24)">${MIS(24, 24, 1.05)}</g>`,
   enjambre: `<g transform="rotate(42 24 24)">${MIS(11, 28, 0.62)}${MIS(24, 20, 0.7)}${MIS(37, 28, 0.62)}</g>`,
+  tierraaire: `${MIS(14, 22, 0.72)}${MIS(27, 22, 0.72)}<path d="M4 39h32v5H4z"/><path d="M38 6l6 7h-4v14h-4V13h-4z" fill="#fff"/>`,
   pulso: '<circle cx="24" cy="24" r="6" fill="#fff"/><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M15.500 15.500a12 12 0 0 0 0 17M32.500 15.500a12 12 0 0 1 0 17"/><path d="M9 9a21 21 0 0 0 0 30M39 9a21 21 0 0 1 0 30" opacity=".6"/></g>',
   escudo: '<path d="M24 3l17 6v13c0 12-8 18-17 23C15 40 7 34 7 22V9z"/><path d="M24 3l17 6v13c0 12-8 18-17 23z" fill="#000" opacity=".28"/><path d="M22 13h4v8h8v4h-8v8h-4v-8h-8v-4h8z" fill="#fff"/>',
   mina: '<g stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M24 4v8M7 11l6 6M41 11l-6 6M3 28h6M39 28h6M10 43l4-5M38 43l-4-5"/></g><circle cx="24" cy="28" r="14"/><path d="M10 28a14 14 0 0 0 28 0z" fill="#000" opacity=".3"/><circle cx="24" cy="25" r="5" fill="#fff"/>',
@@ -30,10 +31,10 @@ const DIBUJO = {
 };
 export const dibujo = (arma) => DIBUJO[arma] ? `<svg viewBox="0 0 48 48" aria-hidden="true" fill="currentColor">${DIBUJO[arma]}</svg>` : icono(TIPO_ARMA[arma] || arma);
 // id de arma → tipo (para el HUD, que no recibe los datos)
-export const TIPO_ARMA = { ametralladora: 'bala', riel: 'rayo', lanzallamas: 'llama', misil: 'guiado', enjambre: 'guiado', pulso: 'pulso', escudo: 'escudo', mina: 'mina', aceite: 'mancha' };
+export const TIPO_ARMA = { ametralladora: 'bala', riel: 'rayo', lanzallamas: 'llama', misil: 'guiado', enjambre: 'guiado', tierraaire: 'antiaereo', pulso: 'pulso', escudo: 'escudo', mina: 'mina', aceite: 'mancha' };
 
 // Una palabra que cabe debajo del botón
-export const CORTO = { ametralladora: 'Balas', riel: 'Riel', lanzallamas: 'Fuego', misil: 'Misil', enjambre: 'Cohetes', pulso: 'Pulso', escudo: 'Escudo', mina: 'Mina', aceite: 'Aceite', mano: 'Freno', nitro: 'Nitro' };
+export const CORTO = { ametralladora: 'Balas', riel: 'Riel', lanzallamas: 'Fuego', misil: 'Misil', enjambre: 'Cohetes', tierraaire: 'Tierra-aire', pulso: 'Pulso', escudo: 'Escudo', mina: 'Mina', aceite: 'Aceite', mano: 'Derrape', nitro: 'Nitro' };
 
 // Trazado → recorrido SVG ajustado a un cuadro de lado 100
 export function mapaSvg(t) {
