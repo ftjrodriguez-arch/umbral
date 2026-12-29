@@ -109,6 +109,7 @@ export function crearSonido(ajustes) {
     salpica: (d, t) => { soplo(d, t, 0.5, 2200, 380, 1.3, 'bandpass', 0.7); soplo(d, t + 0.05, 0.3, 6000, 2500, 0.35, 'highpass'); },
     casi: (d, t) => soplo(d, t, 0.35, 3500, 350, 0.45, 'bandpass', 2.5),
     cruce: (d, t) => { soplo(d, t, 1.8, 120, 7000, 0.45, 'bandpass', 2); for (const [i, h] of [220, 330, 440, 660].entries()) nota(d, t + i * 0.09, 1.6, h, h * 1.5, 0.14, 'triangle'); },
+    marca: (d, t) => { nota(d, t, 0.06, 1320, 1320, 0.22, 'square'); nota(d, t + 0.08, 0.09, 1760, 1760, 0.22, 'square'); }, // la mira ya tiene a alguien
     cuenta: (d, t) => nota(d, t, 0.18, 440, 440, 0.35, 'square'),
     salida: (d, t) => nota(d, t, 0.6, 880, 880, 0.4, 'square'),
     victoria: (d, t) => { for (const [i, h, l] of [[0, 392, 0.22], [1, 523, 0.22], [2, 659, 0.22], [3, 784, 0.5], [5, 659, 0.22], [6, 1047, 1.6]]) for (const k of [1, 1.26, 0.5]) nota(d, t + i * 0.13, l * 1.6, h * k, h * k, k === 1 ? 0.3 : 0.13, 'sawtooth'); soplo(d, t + 0.5, 2.6, 900, 1700, 0.3, 'bandpass', 0.6); },

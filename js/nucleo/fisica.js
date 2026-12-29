@@ -11,7 +11,7 @@ export const apoyo = (v) => 1 + 0.4 * lim((v - 20) / 45, 0, 1);
 // Ayuda al giro. Con las manos quietas sigue la vía (`ayuda`: 0 nada, 1 entera; la pone la dificultad); si giras hacia la curva, suma siempre entera; si giras al otro lado, mandas tú.
 // Si llega más rápido de lo que la curva aguanta, suelta gas y, si hace falta, toca el freno (c.alivio, 0..1).
 export function guiar(c, t, clima, g, dt, ayuda = 1) {
-  const e = c.entrada, v = Math.max(0, c.vel); c.alivio = 0;
+  const e = c.entrada, v = Math.max(0, c.vel), g0 = Math.abs(g) > 0.08; c.alivio = 0;
   if (ayuda && !c.contramano) {
     const q = t.punto(c.s + 12 + v * 0.35, t.esquiva(c.s + 12, lim(c.d * 0.92, 2.6 - t.medio, t.medio - 2.6), 1.6, v * 0.8)); let a = Math.atan2(q.x - c.x, q.z - c.z) - c.rumbo; a = Math.atan2(Math.sin(a), Math.cos(a));
     // A mucha velocidad, un volantazo no cruza el coche: el giro afloja cuando el morro ya apunta de sobra hacia ese lado (con el freno de mano, no: ahí se quiere derrapar)
@@ -23,7 +23,12 @@ export function guiar(c, t, clima, g, dt, ayuda = 1) {
       c.alivio = lim(sobra / 5, 0, 1); e.acel *= 1 - c.alivio; e.freno = Math.max(e.freno, c.alivio * 0.7);
     }
   }
-  e.giro = volante(e.giro, g, dt, v);
+  // Quien conduce no se come el muro: si en 0,6 s va a tocarlo, el volante se abre solo un poco. No actúa con las manos quietas
+  c.manos = g0 ? 0.8 : Math.max(0, (c.manos || 0) - dt);
+  if (ayuda && c.manos > 0 && v > 12 && !e.mano && !c.enAire && !c.contramano) { const q = t.cercano(c.x + c.vx * 0.6, c.z + c.vz * 0.6, c.s), l = t.borde - 1.9, pasa = Math.abs(q.d) - l; if (pasa > 0) { const k = lim(pasa / 2.5, 0, 1), sg = Math.sign(q.d); g = lim(g * (g * sg > 0 ? 1 - k : 1) - sg * k * 0.55, -1, 1); } }
+  // A mucha velocidad, el volante a fondo gira algo menos: se dosifica mejor. En las curvas que lo piden, gira entero
+  const pide = ayuda && !e.mano && !c.contramano && v > 30 ? lim(Math.abs(t.curvatura(c.s + v * 0.3)) * v * v / (AGARRE_LAT * agarreEn(c, clima) * apoyo(v)) * 1.1, 0, 1) : 1;
+  e.giro = volante(e.giro, g * (1 - 0.4 * (1 - pide) * lim((v - 30) / 40, 0, 1)), dt, v);
 }
 
 export function crearCoche(o) {
@@ -42,10 +47,13 @@ export function colocar(c, t, s, d) {
   c.vx = c.vy = c.vz = c.velGiro = 0; c.enAire = false; c.tAire = 0;
 }
 
+// Quien juega lleva el coche mejor sujeto que los rivales: algo más de agarre, y nunca menos de MINIMO aunque pise hielo o aceite. Así el volante siempre responde
+const SUJETO = 1.08, MINIMO = 0.5;
 // clima: { superficie, parche (agarre que queda dentro de un parche), gravedad, viento (m/s²), agua (0..1, suelo mojado por la tormenta), muro (cuánto frena rozarlo: 1 en Fácil) }
 export function agarreEn(c, clima) {
   const S = c.stats.superficie, seco = S?.[clima.superficie] ?? 1, w = clima.agua || 0, sup = mezcla(seco, Math.min(seco, S?.mojado ?? 1), w), f = c.stats.flota ? 0.3 : 1; // el que flota apenas nota el suelo
-  return c.stats.agarre * mezcla(1, sup, f) * mezcla(1, mezcla(clima.parche, Math.min(clima.parche, 0.55), w), c.parche * f) * (c.resbala > 0 ? 0.28 : 1);
+  const ag = c.stats.agarre * mezcla(1, sup, f) * mezcla(1, mezcla(clima.parche, Math.min(clima.parche, 0.55), w), c.parche * f) * (c.resbala > 0 ? 0.28 : 1);
+  return c.jugador ? Math.max(ag * SUJETO, c.resbala > 0 ? 0 : MINIMO) : ag;
 }
 
 export function vientoEn(s, tiempo, clima) {
@@ -86,7 +94,7 @@ export function pasoCoche(c, t, clima, dt, tiempo) {
     // La velocidad no gira con el morro: el neumático la va enderezando. Eso es el derrape.
     vf = c.vx * fx + c.vz * fz + (vf - (c.vx * Math.sin(c.rumbo - c.velGiro * dt) + c.vz * Math.cos(c.rumbo - c.velGiro * dt)));
     vl = -c.vx * fz + c.vz * fx;
-    const sujeta = lat * (e.mano ? 0.42 : 1.05) * dt;
+    const sujeta = lat * (e.mano ? 0.42 : c.jugador ? 1.9 : 1.05) * dt; // cuánto tarda en dejar de irse de lado
     const antes = Math.abs(vl); vl = acercar(vl, 0, sujeta); vf += (antes - Math.abs(vl)) * 0.35 * Math.sign(vf || 1);
     vl += vientoEn(c.s, tiempo, clima) * dt;
     c.derrape = lim((Math.abs(vl) - 1.6) / 9, 0, 1) * lim(av / 12, 0, 1);

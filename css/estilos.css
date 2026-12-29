@@ -99,7 +99,14 @@ i, em { font-style: italic; }
 .h-vida u { background: var(--texto); }
 .herido .h-vida u { background: var(--rojo); }
 .herido .h-vida span { color: var(--rojo); }
-.h-armas { right: 1.6vw; bottom: calc(2.4vh + 188 * var(--e)); width: calc(200 * var(--e)); display: grid; gap: calc(4 * var(--e)); }
+.h-armas { right: 1.6vw; bottom: calc(2.4vh + 188 * var(--e)); width: calc(268 * var(--e)); display: grid; gap: calc(6 * var(--e)); }
+.a-bala { --ar: #ffc24b; } .a-rayo { --ar: #6fe3ff; } .a-llama { --ar: #ff7a30; } .a-guiado { --ar: #ff4b4b; } .a-pulso { --ar: #c38bff; } .a-escudo { --ar: #5ff0a8; } .a-mina { --ar: #ff9d3c; } .a-mancha { --ar: #b9a98f; }
+button.h-arma { pointer-events: auto; cursor: pointer; color: inherit; font: inherit; border: 0; border-left: calc(5 * var(--e)) solid var(--ar); text-align: left; touch-action: none; font-size: calc(19 * var(--e)); font-weight: 700; background: rgba(20,14,28,.82); } button.h-arma svg { width: calc(32 * var(--e)); height: calc(32 * var(--e)); color: var(--ar); } button.h-arma b { font-size: calc(28 * var(--e)); } button.h-arma u { background: var(--ar); height: 4px; } button.h-arma:hover, button.h-arma.on { background: var(--ar); color: var(--tinta); } button.h-arma:is(:hover, .on) svg { color: var(--tinta); }
+/* Mira sobre el coche marcado */
+.h-mira { left: 0; top: 0; width: 0; height: 0; pointer-events: none; color: #fff; text-align: center; }
+.h-mira svg { position: absolute; width: var(--l); height: var(--l); left: calc(var(--l) / -2); top: calc(var(--l) / -2); overflow: visible; fill: none; stroke: currentColor; stroke-width: 7; filter: drop-shadow(0 0 3px #000); }
+.h-mira b, .h-mira i { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; line-height: 1; } .h-mira b { bottom: calc(var(--l) / 2 + 5px); font-size: max(13px, calc(18 * var(--e))); } .h-mira i { top: calc(var(--l) / 2 + 5px); font-size: max(12px, calc(17 * var(--e))); }
+.h-mira.fija { color: #ff4b3a; } .h-mira.fija svg { animation: late .5s ease-in-out infinite alternate; } @keyframes late { from { stroke-width: 7; } to { stroke-width: 11; } }
 .h-arma { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: calc(8 * var(--e)); padding: calc(5 * var(--e)) calc(10 * var(--e)) calc(7 * var(--e)); background: rgba(20,14,28,.6);
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); font-size: calc(15 * var(--e)); }
 .h-arma svg { width: calc(23 * var(--e)); height: calc(23 * var(--e)); }
@@ -307,6 +314,11 @@ i, em { font-style: italic; }
 .t-der { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, auto); gap: 10px; place-items: center; }
 .t-der [data-b=mano] { grid-column: 2; }
 #tactil .t-der [data-b=nitro] { border-color: #53c8ff; }
+/* Disparo: grandes, de color y siempre a la vista. Las armas de más, en una fila encima */
+#tactil .t-der :is([data-b=frontal], [data-b=techo], [data-b=trasero]):not(.vacio) { width: 72px; height: 72px; border: 3px solid var(--ar); background: rgba(16,11,22,.72); color: var(--ar); } #tactil .t-der :is([data-b=frontal], [data-b=techo], [data-b=trasero]).on, #tactil .t-mas .on { background: var(--ar); color: var(--tinta); }
+.t-mas { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: 192px; display: grid; grid-template-columns: repeat(6, auto); gap: 9px; justify-content: end; }
+#tactil .t-mas button { width: 47px; height: 47px; border: 3px solid var(--ar); background: rgba(16,11,22,.72); color: var(--ar); } .zurdo .t-mas { right: auto; left: max(12px, env(safe-area-inset-left)); }
+#tactil .t-mas b { position: absolute; right: -4px; top: -5px; min-width: 20px; padding: 0 4px; border-radius: 10px; background: var(--placa); color: var(--tinta); font-size: 14px; line-height: 19px; }
 #tactil .t-der b { position: absolute; right: -4px; top: -5px; min-width: 22px; padding: 0 5px; border-radius: 11px; background: var(--placa); color: var(--tinta); font-size: 15px; line-height: 21px; }
 #tactil .t-der b:empty { display: none; }
 #tactil em { display: none; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: -1px; font-size: 13px; line-height: 15px; font-style: normal; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
@@ -325,7 +337,7 @@ i, em { font-style: italic; }
 #tactil .t-editor button { width: auto; min-width: 48px; height: 46px; padding: 0 14px; border: 0; border-radius: 0; background: var(--placa); color: var(--tinta); font-size: 18px; font-weight: 700; }
 #tactil .t-editor [data-e=si] { background: var(--ambar); }
 #tactil .recarga { border-color: transparent; color: var(--tenue); }
-#tactil .recarga::before { content: ""; position: absolute; inset: -2px; border-radius: 50%; background: conic-gradient(var(--ambar) calc(var(--f, 0) * 360deg), rgba(255,255,255,.2) 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 0); mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 0); }
+#tactil .recarga::before { content: ""; position: absolute; inset: -2px; border-radius: 50%; background: conic-gradient(var(--ar, var(--ambar)) calc(var(--f, 0) * 360deg), rgba(255,255,255,.2) 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 0); mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 0); }
 #tactil .vacio { opacity: .4; }
 .t-arriba { position: absolute; right: max(12px, env(safe-area-inset-right)); top: calc(56px + env(safe-area-inset-top)); display: flex; gap: 8px; }
 #tactil .t-arriba button { width: 44px; height: 44px; }
@@ -339,6 +351,8 @@ i, em { font-style: italic; }
 .tactil .v-num b { font-size: 40px; }
 .tactil .h-nitro { margin: 2px 0 0; }
 .tactil .h-nitro span, .tactil .h-vida span { width: 52px; text-align: right; font-size: 11px; }
+
+@media (orientation: landscape) { .tactil:has(.t-mas button) .h-velo { right: 180px; top: 42px; } .tactil:has(.t-mas button) .h-abajo { right: 180px; top: 96px; } } /* con más de tres armas, la velocidad deja sitio a la fila de disparo */
 
 /* ── Pantallas estrechas o bajas ── */
 @media (max-height: 520px) {

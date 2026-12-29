@@ -11,7 +11,7 @@ const rayas = () => Array.from({ length: 40 }, (_, i) => {
   return `<line x1="${(100 + c * 80).toFixed(1)}" y1="${(100 + s * 80).toFixed(1)}" x2="${(100 + c * 93).toFixed(1)}" y2="${(100 + s * 93).toFixed(1)}"/>`;
 }).join('');
 
-export function crearHud(raiz, trazado, segundo = false) { // segundo: el del jugador 2, sin botones táctiles
+export function crearHud(raiz, trazado, segundo = false, deArma = null) { // segundo: el del jugador 2, sin botones táctiles
   const m = mapaSvg(trazado);
   raiz.classList.add('hud'); raiz.classList.remove('cine');
   raiz.innerHTML = `
@@ -21,6 +21,7 @@ export function crearHud(raiz, trazado, segundo = false) { // segundo: el del ju
   <div class="h-puntos"><div><b data-k="puntos">0</b><i data-k="mult">×1</i></div><div class="h-cadena"><u data-k="cadena"></u></div><div class="h-total">TOTAL <span data-k="total">0</span></div></div>
   <div class="h-puesto"><b data-k="puesto">1</b><i>.º</i> <span>DE <span data-k="de">1</span></span></div>
   <div class="h-jefe" role="meter" aria-label="Blindaje del jefe" aria-valuemin="0" aria-valuemax="100" hidden><span></span><div><u></u></div></div>
+  <div class="h-mira" hidden><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 30V6h24M70 6h24v24M94 70v24H70M30 94H6V70"/></svg><b></b><i></i></div>
   <div class="h-avisos" aria-live="polite"></div>
   <div class="h-contra">SENTIDO CONTRARIO</div>
   <svg class="h-mapa" viewBox="0 0 100 100" role="img" aria-label="Mapa de la pista">
@@ -43,8 +44,15 @@ export function crearHud(raiz, trazado, segundo = false) { // segundo: el del ju
   const barra = (n, f) => { const v = Math.round(Math.max(0, Math.min(1, f)) * 200) / 200; if (ultimo[n] !== v) { ultimo[n] = v; k[n].style.transform = `scaleX(${v})`; } };
 
   // En pantalla táctil la munición y la recarga se ven en los propios botones de disparo
-  function montarArmas(huecos) {
+  function montarArmas(huecos, arsenal) {
     document.body.classList.toggle('sin-armas', !HUECOS.some((h) => huecos?.[h])); // contrarreloj: nada que enseñar
+    if (arsenal) { // todas las que tienes, cada una con su botón: se toca y dispara
+      const L = Object.values(arsenal), mas = document.querySelector('#tactil .t-mas'), sueltas = L.filter((a) => !HUECOS.some((h) => huecos[h] === a)); armas.innerHTML = L.map((a) => `<button type="button" tabindex="-1" class="h-arma a-${TIPO_ARMA[a.arma]}">${icono(TIPO_ARMA[a.arma])}<span>${a.nombre}</span><b></b><u></u></button>`).join('');
+      if (mas) mas.innerHTML = sueltas.map((a) => `<button type="button" class="a-${TIPO_ARMA[a.arma]}" aria-label="${a.nombre}">${icono(TIPO_ARMA[a.arma])}<b></b><em>${CORTO[a.arma]}</em></button>`).join('');
+      casillas = L.map((a, i) => { const c = armas.children[i], h = HUECOS.find((k) => huecos[k] === a); let t = h ? document.querySelector(`#tactil [data-b=${h}]`) : mas?.children[sueltas.indexOf(a)]; if (t && h) { t.innerHTML = icono(TIPO_ARMA[a.arma]) + `<b></b><em>${CORTO[a.arma]}</em>`; t.classList.remove('vacio'); for (const k of [...t.classList]) if (k.startsWith('a-')) t.classList.remove(k); t.classList.add('a-' + TIPO_ARMA[a.arma]); } deArma?.(c, a.arma); if (t && !h) deArma?.(t, a.arma); return { a, c, t, b: c.querySelector('b'), u: c.querySelector('u'), v: '', f: -1 }; });
+      for (const h of HUECOS) if (!huecos[h]) { const t = document.querySelector(`#tactil [data-b=${h}]`); if (t) { t.innerHTML = icono(h) + '<b></b><em>Vacío</em>'; t.classList.add('vacio'); } }
+      return;
+    }
     armas.innerHTML = HUECOS.map((h) => {
       const a = huecos?.[h];
       return `<div class="h-arma${a ? '' : ' vacio'}">${icono(a ? TIPO_ARMA[a.arma] : h)}<span>${a ? a.nombre || a.arma : 'Vacío'}</span><b></b><u></u></div>`;
@@ -70,10 +78,10 @@ export function crearHud(raiz, trazado, segundo = false) { // segundo: el del ju
       if (on !== rayasOn) { rayasOn = on; rayitas.forEach((r, i) => r.classList.toggle('on', i < on)); }
 
       let firma = document.body.classList.contains('tactil') ? 't' : '';
-      for (const h of HUECOS) firma += (e.huecos?.[h]?.arma || '-') + ' ';
-      if (firma !== firmaArmas) { firmaArmas = firma; montarArmas(e.huecos); }
-      for (let i = 0; i < 3; i++) {
-        const a = e.huecos?.[HUECOS[i]], c = casillas[i];
+      for (const h of HUECOS) firma += (e.huecos?.[h]?.arma || '-') + ' '; if (e.arsenal) firma += Object.keys(e.arsenal);
+      if (firma !== firmaArmas) { firmaArmas = firma; montarArmas(e.huecos, e.arsenal); }
+      for (let i = 0; i < casillas.length; i++) {
+        const c = casillas[i], a = c.a || e.huecos?.[HUECOS[i]];
         if (!a) continue;
         const recargando = a.municion <= 0, v = recargando ? '…' : String(a.municion);
         const f = recargando && a.recarga ? Math.round((1 - a.espera / a.recarga) * 50) / 50 : 1;
@@ -107,6 +115,11 @@ export function crearHud(raiz, trazado, segundo = false) { // segundo: el del ju
       j.hidden = !nombre; if (!nombre) return; j.firstChild.textContent = nombre; j.querySelector('u').style.transform = `scaleX(${v / 100})`; j.setAttribute('aria-valuenow', v); j.classList.toggle('furia', furia);
     },
     // Uno cada vez, y los de puntos («leve») no quitan de en medio a los importantes
+    // Mira sobre el coche marcado. x, y y lado en píxeles; f: de 0 (apuntando) a 1 (marcado). Sin nombre, se esconde
+    mira(nombre, x, y, lado, f, m) {
+      const q = $('.h-mira'); if (q.hidden === !!nombre) q.hidden = !nombre; if (!nombre) return; q.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; const l = Math.round(lado * (1.5 - 0.5 * f)); if (ultimo.miraL !== l) { ultimo.miraL = l; q.style.setProperty('--l', l + 'px'); }
+      q.classList.toggle('fija', f >= 1); if (ultimo.miraN !== nombre) { ultimo.miraN = nombre; q.querySelector('b').textContent = nombre; } const t = (f >= 1 ? 'MARCADO · ' : '') + m + ' m'; if (ultimo.miraT !== t) { ultimo.miraT = t; q.querySelector('i').textContent = t; }
+    },
     aviso(titulo, detalle = '', clase = '') {
       const hay = avisos.firstChild; if (clase === 'leve' && hay && !hay.classList.contains('leve')) return;
       const d = document.createElement('div');

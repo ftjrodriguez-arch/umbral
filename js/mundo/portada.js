@@ -27,10 +27,10 @@ export function crearPortada(D) {
       void main(){ vec2 u=vec2(v.x,1.-v.y)*rec.xy+rec.zw; float z=lejos(u); vec3 r=rayo(u), d=normalize(r), P=ojo+r*z, p, c, n=texture2D(tN,u).rgb*2.-1.; n=normalize(der*n.x+arr*n.y-del*n.z); float D=length(r)*z, L=length(P-ojo); vec3 luz=vec3(0.);
         if(agua(u,z,p)){ float at=1./(1.+D*.0045); vec3 o=ola(p.xz); vec3 q=p+vec3(o.x,0.,o.y)*3.2-ojo; float k=dot(q,del); vec2 w=vec2(dot(q,der)/k/h.x*.5+.5,.5-dot(q,arr)/k/h.y*.5); vec3 p2; if(agua(w,lejos(w),p2)) c=texture2D(tC,w).rgb; else c=texture2D(tC,u).rgb;
           c*=mix(1.,.62+.95*o.z,at); c+=vec3(.55,.62,.72)*smoothstep(.74,1.,o.z+.55*texture2D(rui,p.xz*.05+tp*.012).a-.2)*.16*at; n=normalize(vec3(-o.x*.30*at,1.,-o.y*.30*at));
-          vec3 a=normalize(normalize(lam-p)-d); float es=pow(max(dot(n,a),0.),150.); luz+=CAL*es*(.55+9.*haz(p))*fz+CAL*haz(p)*.05*fz;
+          vec3 a=normalize(normalize(lam-p)-d); float es=pow(max(dot(n,a),0.),150.); luz+=CAL*es*(.05+1.1*haz(p))*fz; // el agua solo devuelve un poco: la luz fuerte es la de arriba
         } else c=texture2D(tC,u).rgb;
         if(z<2600.) luz+=CAL*haz(P)*(c*9.+.018)*(.22+.78*max(dot(n,normalize(lam-P)),0.))*fz;
-        luz+=aire(d,D)*.34*fz; vec3 e=normalize(lam-ojo); float q=length(d-e*dot(d,e)), k=pow(abs(dot(normalize((ojo-lam).xz),vec2(sin(an),cos(an)))),140.); luz+=CAL*(exp(-q*70.)*.7+k*(exp(-q*13.)*.95+exp(-abs(dot(d-e,arr))*260.)*exp(-q*5.)*1.2))*fz*step(-40.,D-distance(lam,ojo)); // la linterna, y el destello cuando mira hacia aquí
+        luz+=aire(d,D)*.46*fz; vec3 e=normalize(lam-ojo); float q=length(d-e*dot(d,e)), k=pow(abs(dot(normalize((ojo-lam).xz),vec2(sin(an),cos(an)))),140.); luz+=CAL*(exp(-q*70.)*.7+k*(exp(-q*13.)*.95+exp(-abs(dot(d-e,arr))*260.)*exp(-q*5.)*1.2))*fz*step(-40.,D-distance(lam,ojo)); // la linterna, y el destello cuando mira hacia aquí
         c=1.-(1.-min(c,1.))*exp(-luz); c*=1.-.35*dot(v-.5,v-.5); c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c)); gl_FragColor=vec4(c+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5)-.5)*.012,1.); }` }));
     await D.r.compileAsync(new THREE.Mesh(q._mesh.geometry, q.material), new THREE.PerspectiveCamera());
   }

@@ -25,6 +25,25 @@ export function crearHuecos(montadas, niveles, armas) {
   return o;
 }
 
+// Todas las armas que tienes, listas para disparar. Las que van montadas son las mismas fichas que `huecos`: munición y recarga no se cuentan dos veces
+export function crearArsenal(huecos, niveles, armas) {
+  const o = {};
+  for (const h of HUECOS) for (const a of armas) if (a.hueco === h && niveles?.[a.id]) o[a.id] = huecos[h]?.arma === a.id ? huecos[h] : crearHuecos({ [h]: a.id }, niveles, armas)[h];
+  return o;
+}
+
+// A quién apunta la mira: al rival de delante más a mano. Con uno ya marcado hace falta otro bastante mejor para cambiar: si no, bailaría entre dos
+export const MARCA = 0.3, ALCANCE_MIRA = 170;
+export function buscarBlanco(c, coches, T, previo, elegido) {
+  let mejor = null, mp = Infinity;
+  for (const o of coches) {
+    if (o === c || o.trafico || o.destruido > 0) continue;
+    const q = T.dif(o.s, c.s), l = Math.abs(o.d - c.d); if (q < 3 || q > ALCANCE_MIRA) continue;
+    const p = o.id === elegido ? -1 : q + l * 4 - (o.id === previo ? 30 : 0); if (p < mp) { mp = p; mejor = o; }
+  }
+  return mejor;
+}
+
 export function crearCombate({ armas, trazado, azar }) {
   const T = trazado, proyectiles = [], trampas = [], eventos = [], inmune = new Map(), P = {};
   let t = 0, serie = 0;
@@ -87,11 +106,11 @@ export function crearCombate({ armas, trazado, azar }) {
   }
 
   const DISPARO = {
-    bala(c, a) {
-      proyectiles.push({ id: ++serie, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s + 2.5), d: c.d, h: 0.8, vs: Math.max(c.vel, 0) + a.velocidad, vd: 0, vida: a.alcance / a.velocidad });
+    bala(c, a, coches, blanco) {
+      proyectiles.push({ id: ++serie, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s + 2.5), d: c.d, h: 0.8, vs: Math.max(c.vel, 0) + a.velocidad, vd: 0, vida: a.alcance / a.velocidad, objetivo: blanco?.id });
     },
-    rayo(c, a, coches) {
-      const o = delante(c, coches, a.alcance, a.ancho);
+    rayo(c, a, coches, blanco) {
+      const o = blanco && T.dif(blanco.s, c.s) <= a.alcance ? blanco : delante(c, coches, a.alcance, a.ancho);
       const ini = { x: c.x, y: c.y + 1, z: c.z };
       if (o && hayLinea(c, o.x, o.z)) { ev('rayo', a.id, c.id, o.id, ini, { x: o.x, y: o.y + 0.8, z: o.z }); golpear(o, a, c, { frena: 0.3 }); return; }
       let q = 8;
@@ -106,9 +125,9 @@ export function crearCombate({ armas, trazado, azar }) {
         if (q > 0 && q <= a.alcance && Math.abs(o.d - c.d) <= 1 + (a.ancho - 1) * q / a.alcance) golpear(o, a, c, { frena: 0.01 });
       }
     },
-    guiado(c, a, coches) {
-      let objetivo = null, md = a.alcance;
-      for (const o of coches) {
+    guiado(c, a, coches, blanco) {
+      let objetivo = blanco?.id ?? null, md = a.alcance;
+      if (!blanco) for (const o of coches) {
         if (o === c || !vivo(o) || o.trafico) continue;
         const q = T.dif(o.s, c.s);
         if (q > 0 && q < md) { md = q; objetivo = o.id; }
@@ -132,8 +151,9 @@ export function crearCombate({ armas, trazado, azar }) {
     trampas.push({ id: ++serie, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s - 4.5), d: lim(c.d, -T.medio, T.medio), vida: a.duracion, edad: 0, pisada: new Set() });
   }
 
-  function disparar(coche, hueco, coches) {
-    const h = coche.huecos?.[hueco];
+  // cual: hueco o arma del arsenal. blanco: el coche marcado por la mira; balas, riel, misiles y cohetes van a por él
+  function disparar(coche, cual, coches, blanco) {
+    const h = coche.huecos?.[cual] || coche.arsenal?.[cual];
     if (!h || !vivo(coche) || coche.aturdido > 0 || h.espera > 0 || h.municion <= 0) return false;
     const def = armas.find((x) => x.id === h.arma);
     if (!def) return false;
@@ -141,7 +161,7 @@ export function crearCombate({ armas, trazado, azar }) {
     h.municion--;
     h.espera = h.municion > 0 ? a.cadencia : a.recarga;
     ev('disparo', a.id, coche.id, null, coche);
-    DISPARO[a.tipo](coche, a, coches);
+    DISPARO[a.tipo](coche, a, coches, blanco && vivo(blanco) ? blanco : null);
     return true;
   }
 
@@ -156,8 +176,7 @@ export function crearCombate({ armas, trazado, azar }) {
         if (c.destruido <= 0) { c.destruido = 0; c.vida = c.stats.vidaMax; c.escudo = ESCUDO_REAPARECE; }
       }
       if (!c.huecos) continue;
-      for (const k of HUECOS) {
-        const h = c.huecos[k];
+      for (const h of Object.values(c.arsenal || c.huecos)) {
         if (!h || !(h.espera > 0)) continue;
         h.espera = Math.max(0, h.espera - dt);
         if (h.espera === 0 && h.municion <= 0) h.municion = h.max;
@@ -168,6 +187,7 @@ export function crearCombate({ armas, trazado, azar }) {
       const p = proyectiles[i], a = p.def;
       p.vida -= dt;
       let o = null;
+      if (a.tipo === 'bala' && p.objetivo != null) { const b = coches.find((c) => c.id === p.objetivo); if (b && T.dif(b.s, p.s) > 0) p.vd = lim((b.d - p.d) * 9, -20, 20); }
       if (a.tipo === 'guiado') {
         if (p.objetivo != null) for (const c of coches) if (c.id === p.objetivo) { o = c; break; }
         // primero se abre en abanico y luego gira hacia el objetivo con velocidad lateral limitada

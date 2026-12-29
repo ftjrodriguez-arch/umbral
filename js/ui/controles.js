@@ -20,7 +20,7 @@ export const DUO = [
 ];
 
 export function crearControles(ajustes) {
-  const bajo = new Set(), golpes = new Set(), tac = new Set(), nueva = () => ({ acel: 0, freno: 0, giro: 0, mano: false, nitro: false, frontal: false, techo: false, trasero: false, atras: false, camara: false, volver: false, pausa: false }), lugares = [0, 1].map(() => ({ e: nueva(), antes: {}, conMando: false }));
+  const bajo = new Set(), golpes = new Set(), tac = new Set(), nueva = () => ({ acel: 0, freno: 0, giro: 0, mano: false, nitro: false, frontal: false, techo: false, trasero: false, armas: [], atras: false, camara: false, volver: false, pausa: false }), lugares = [0, 1].map(() => ({ e: nueva(), antes: {}, conMando: false }));
   let duo = false;
   const teclas = (i = 0) => duo ? DUO[i] : ajustes?.controles?.teclas || TECLAS;
   const joy = { id: null, x: 0, y: 0, giro: 0, acel: 0, freno: 0 };
@@ -48,6 +48,7 @@ export function crearControles(ajustes) {
     const N = { ...CORTO, frontal: 'Frontal', techo: 'Techo', trasero: 'Trasera' }, b = (id, nombre) => `<button type="button" data-b="${id}" aria-label="${nombre}">${icono(id)}${N[id] ? `<em>${N[id]}</em>` : ''}</button>`, puntas = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M42 17l8-8 8 8M42 83l8 8 8-8M17 42l-8 8 8 8M83 42l8 8-8 8"/></svg>';
     capa.innerHTML = `<div class="t-zona" aria-label="Joystick: gira a los lados, arriba acelera, abajo frena"><i class="t-guia" data-b="palanca"><i></i>${puntas}</i><i class="t-joy" hidden><i></i>${puntas}</i></div>
       <div class="t-der">${b('frontal', 'Arma frontal')}${b('techo', 'Arma de techo')}${b('trasero', 'Arma trasera')}${b('mano', 'Freno de mano')}${b('nitro', 'Nitro')}</div>
+      <div class="t-mas"></div>
       <div class="t-arriba">${b('volver', 'Volver a la pista')}${b('camara', 'Cambiar cámara')}${b('pausa', 'Pausa')}</div>`;
     document.body.append(capa);
     document.body.classList.add('tactil');
@@ -133,6 +134,7 @@ export function crearControles(ajustes) {
     e.frontal = mantenida('frontal') || pulsada('frontal') || boton(2) > 0.5;
     e.techo = mantenida('techo') || pulsada('techo') || boton(3) > 0.5;
     e.trasero = mantenida('trasero') || pulsada('trasero') || boton(5) > 0.5;
+    e.armas = duo ? [] : [...new Set([...tac, ...golpes])].filter((k) => k.startsWith('arma:')).map((k) => k.slice(5));
     e.atras = mantenida('atras') || boton(4) > 0.5;
     const camara = nuevo(12), volver = nuevo(8), pausa = nuevo(9);
     e.camara = pulsada('camara') || camara;
@@ -144,5 +146,10 @@ export function crearControles(ajustes) {
     else if (!g && L.conMando) { L.conMando = false; e.pausa = true; }
     return e;
   }
-  return { leer, tactil, acomodar: () => acomodar(), editar, dos(b) { duo = b; for (const L of lugares) L.conMando = false; } };
+  // Botón de un arma concreta, en la pantalla táctil o en la lista del marcador
+  function deArma(btn, id) {
+    const k = 'arma:' + id, suelta = () => { tac.delete(k); btn.classList.remove('on'); };
+    btn.addEventListener('pointerdown', (ev) => { ev.preventDefault(); if (editando) return; tac.add(k); golpes.add(k); btn.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) btn.addEventListener(n, suelta); btn.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  }
+  return { leer, deArma, tactil, acomodar: () => acomodar(), editar, dos(b) { duo = b; for (const L of lugares) L.conMando = false; } };
 }

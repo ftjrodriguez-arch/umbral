@@ -27,11 +27,13 @@ export function sitiosLegibles(s) {
 // Cambiar la palanca de lado lleva los botones al otro
 export const espejo = (s) => Object.fromEntries(Object.entries(s).map(([o, q]) => [o, Object.fromEntries(Object.entries(q).map(([id, [x, y, k]]) => [id, [['volver', 'camara', 'pausa'].includes(id) ? x : 1 - x, y, k]]))]));
 
-const cocheNuevo = () => ({ color: null, neumatico: 'calle', neumaticos: ['calle'], mejoras: {}, huecos: { frontal: 'ametralladora', techo: null, trasero: null } });
+// Con esto sale todo el mundo: un arma por hueco, para que siempre haya algo que disparar
+const DE_SERIE = { frontal: 'ametralladora', techo: 'misil', trasero: 'mina' };
+const cocheNuevo = () => ({ color: null, neumatico: 'calle', neumaticos: ['calle'], mejoras: {}, huecos: { ...DE_SERIE } });
 
 export const perfilNuevo = (datos) => ({
   v: 1, dinero: datos?.mejoras?.dineroInicial ?? 1500, coche: 'cuna', coches: { cuna: cocheNuevo() },
-  armas: { ametralladora: 1 }, records: {}, ajustes: ajustesNuevos(),
+  armas: { ametralladora: 1, misil: 1, mina: 1 }, records: {}, ajustes: ajustesNuevos(),
   copa: null, copas: {}, retos: {}, jefes: {}
 });
 
@@ -76,6 +78,7 @@ export function cargarPerfil(texto, datos) {
     p.coches[id] = n;
   }
   if (esObj(g.armas)) for (const [id, niv] of Object.entries(g.armas)) if (Number.isFinite(niv)) p.armas[id] = lim(Math.floor(niv), 1, 3);
+  if (esObj(g.armas) && !g.armas.misil && !g.armas.mina) for (const c of Object.values(p.coches)) for (const h of HUECOS) c.huecos[h] ||= DE_SERIE[h]; // partida de antes de que todos llevaran un arma por hueco
   if (p.coches[g.coche]) p.coche = g.coche;
   if (esObj(g.records)) for (const [id, r] of Object.entries(g.records)) if (esObj(r) && (r.rev || 1) === (datos.pistas?.find((x) => x.id === id)?.rev || 1)) p.records[id] = { ...r }; // si la pista cambió de trazado, aquella marca ya no vale
   fundir(p.ajustes, g.ajustes); { const q = p.ajustes.controles.tactil; q.sitios = sitiosLegibles(g.ajustes?.controles?.tactil?.sitios); if (!['semi', 'toque', 'invisible'].includes(q.palanca)) q.palanca = 'semi'; }
