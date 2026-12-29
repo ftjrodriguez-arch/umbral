@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="claude:search" content="Umbral: juego web de carreras con armas en tres dimensiones. Al cruzar un túnel, la misma carretera aparece en otro mundo en la vuelta siguiente. Seis pistas, garaje con coches, mejoras, neumáticos y armas, y control por teclado, mando o pantalla táctil.">
+<meta name="claude:search" content="Umbral: juego web de carreras con armas en tres dimensiones. Al cruzar un túnel, la misma carretera aparece en otro mundo en la vuelta siguiente. Nueve pistas, garaje con coches, mejoras, neumáticos y armas, y control por teclado, mando o pantalla táctil.">
 <title>Umbral — carreras entre mundos</title>
 <link rel="icon" href="icono.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="iconos/180.png">
@@ -49,9 +49,7 @@ addEventListener('appinstalled', () => document.querySelector('[data-a=instalar]
 // Instalable y sin conexión: solo como web normal, ni dentro de un marco ni en pruebas
 if (/^https?:$/.test(location.protocol) && window.top === window && 'serviceWorker' in navigator && !new URLSearchParams(location.search).has('qa')) {
   document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#100b16">');
-  addEventListener('carga', function guarda(e) {
-    if (e.detail.f < 1) return;
-    removeEventListener('carga', guarda);
+  addEventListener('completo', () => {
     navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => r.active.postMessage('guardar')).catch(() => {});
   });
 }

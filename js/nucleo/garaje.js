@@ -77,7 +77,7 @@ export function cargarPerfil(texto, datos) {
   }
   if (esObj(g.armas)) for (const [id, niv] of Object.entries(g.armas)) if (Number.isFinite(niv)) p.armas[id] = lim(Math.floor(niv), 1, 3);
   if (p.coches[g.coche]) p.coche = g.coche;
-  if (esObj(g.records)) for (const [id, r] of Object.entries(g.records)) if (esObj(r)) p.records[id] = { ...r };
+  if (esObj(g.records)) for (const [id, r] of Object.entries(g.records)) if (esObj(r) && (r.rev || 1) === (datos.pistas?.find((x) => x.id === id)?.rev || 1)) p.records[id] = { ...r }; // si la pista cambió de trazado, aquella marca ya no vale
   fundir(p.ajustes, g.ajustes); { const q = p.ajustes.controles.tactil; q.sitios = sitiosLegibles(g.ajustes?.controles?.tactil?.sitios); if (!['semi', 'toque', 'invisible'].includes(q.palanca)) q.palanca = 'semi'; }
   if (esObj(g.copas)) for (const [id, n] of Object.entries(g.copas)) if (Number.isInteger(n) && n > 0) p.copas[id] = n;
   if (esObj(g.retos)) for (const [id, v] of Object.entries(g.retos)) if (v === true) p.retos[id] = true;
@@ -192,7 +192,7 @@ export function aplicarResultado(perfil, resultado, datos) {
     : desglosePremio({ ...resultado, record: mejora }, datos);
   p.dinero += desglose.total;
   if (resultado.pista) {
-    const r = p.records[resultado.pista] = { ...antes };
+    const r = p.records[resultado.pista] = { ...antes }, rev = datos.pistas?.find((x) => x.id === resultado.pista)?.rev; if (rev) r.rev = rev;
     if (record) r.vuelta = resultado.mejorVuelta;
     if (!crono && resultado.tiempo > 0 && !(antes.total <= resultado.tiempo)) r.total = resultado.tiempo;
   }

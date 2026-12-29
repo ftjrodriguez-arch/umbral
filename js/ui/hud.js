@@ -106,13 +106,14 @@ export function crearHud(raiz, trazado, segundo = false) { // segundo: el del ju
       const j = $('.h-jefe'), v = nombre ? Math.round(Math.max(0, f) * 100) : -1; if (ultimo.jefe === v && ultimo.furia === furia) return; ultimo.jefe = v; ultimo.furia = furia;
       j.hidden = !nombre; if (!nombre) return; j.firstChild.textContent = nombre; j.querySelector('u').style.transform = `scaleX(${v / 100})`; j.setAttribute('aria-valuenow', v); j.classList.toggle('furia', furia);
     },
+    // Uno cada vez, y los de puntos («leve») no quitan de en medio a los importantes
     aviso(titulo, detalle = '', clase = '') {
+      const hay = avisos.firstChild; if (clase === 'leve' && hay && !hay.classList.contains('leve')) return;
       const d = document.createElement('div');
       d.className = 'h-aviso ' + clase;
       d.innerHTML = '<b></b><i></i>';
       d.firstChild.textContent = titulo; d.lastChild.textContent = detalle;
-      avisos.prepend(d);
-      while (avisos.children.length > 3) avisos.lastChild.remove();
+      avisos.replaceChildren(d);
       setTimeout(() => d.remove(), 1800);
     },
     cuenta(t) {

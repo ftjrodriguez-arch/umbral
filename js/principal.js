@@ -17,13 +17,14 @@ import { crearCombate, crearHuecos } from './nucleo/armas.js';
 import { crearPuntos } from './nucleo/puntos.js';
 import { crearRitmo } from './nucleo/ritmo.js';
 import { empezarCopa, carreraDeCopa, anotarCopa } from './nucleo/copa.js';
-import { crearGrabadora, crearFantasma } from './nucleo/fantasma.js';
+import { crearGrabadora, crearFantasma, claveFantasma } from './nucleo/fantasma.js';
 import { comprobarRetos } from './nucleo/retos.js';
 import * as GA from './nucleo/garaje.js';
 import { crearAzar, lim, mezcla, acercar, ladoMuro } from './nucleo/util.js';
 import { crearHud, tiempoTxt } from './ui/hud.js';
 import { crearMenu } from './ui/menu.js';
 import { crearEscaparate } from './mundo/escaparate.js';
+import { crearPortada } from './mundo/portada.js';
 import { crearControles } from './ui/controles.js';
 import { crearSonido } from './sonido.js';
 import { STATS_JEFE, jefePara, vidaJefe, entraJefe, sitioJefe, furioso, cobrarJefe } from './nucleo/jefe.js';
@@ -46,7 +47,9 @@ if (Q.get('calidad')) aj.imagen.calidad = Q.get('calidad');
 iniciarMateriales();
 const D = crearDibujo($('lienzo')), cams = [0, 1].map(() => new THREE.PerspectiveCamera(62, 1, 0.3, 6500)), camR = new THREE.PerspectiveCamera(24, 512 / 144, 0.5, 700);
 let cam = cams[0]; // la de la vista que se está atendiendo
-carga(0.08, 'Cargando coches'); const modeloDe = (id) => coches.find((c) => c.id === id).modelo; await Promise.all([cargarModelos(['turismo', 'furgoneta', 'camion', 'armas', 'cabina', modeloDe(perfil.coche)], (f) => carga(0.08 + f * 0.5)), cargarTexturas(aj.imagen.calidad === 'baja' ? 512 : 1024)]);
+carga(0.08, 'Cargando coches'); const modeloDe = (id) => coches.find((c) => c.id === id).modelo; await cargarModelos(['armas', modeloDe(perfil.coche)], (f) => carga(0.08 + f * 0.5));
+// El menú solo necesita tu coche. Lo demás llega por detrás mientras se mira la portada, y correr() espera lo que falte
+const texturas = () => cargarTexturas(aj.imagen.calidad === 'baja' ? 512 : 1024), DE_CARRERA = ['turismo', 'furgoneta', 'camion', 'armas', 'cabina']; let vestido = false;
 // Las cinco vistas. Se eligen en el menú y el botón de la cámara las recorre en este orden.
 const VISTAS = { 1: ['Primera persona', 'A los mandos'], 0: ['Tercera persona', 'Detrás del coche'], 3: ['Vista aérea', 'Alta y por detrás'], 5: ['Satélite', 'Desde arriba del todo'], 2: ['De perfil', 'Desde un lado'], 4: ['Capó', 'Sobre el morro'] }, SIGUE = { 0: 3, 3: 5, 5: 2, 2: 1, 1: 4, 4: 0 };
 const controles = crearControles(aj), sonido = crearSonido(aj); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => sonido.despertar());
@@ -107,7 +110,7 @@ async function correr(cfg) {
   if (wifi) Object.assign(jug, { id: 'w' + red.yo, humano: red.yo, nombre: cfg.gente[puestoW].nombre }); const gente = wifi ? cfg.gente.map((g, i) => i === puestoW ? jug : cocheWifi(g, i, def.tema)) : [];
   // Rivales: coches del mismo catálogo con las mejoras que pide la dificultad
   const nivel = (DIFICULTAD[cfg.dificultad] || DIFICULTAD.normal).mejoras, porH = (h) => armas.filter((a) => a.hueco === h).map((a) => a.id);
-  const otros = GA.rivales(coches, wifi ? cfg.gente[0].coche : cocheJ.id, wifi ? Math.min(cfg.rivales, 8 - gente.length) : cfg.rivales, az), duo = cfg.modo === 'duelo', dos = duo && cocheDos(cfg.coche2, jug.color, pj); if (duo) jug.nombre = 'Jugador 1'; await cargarModelos([cocheJ.modelo, ...(dos ? [dos.c.modelo] : []), ...gente.map((c) => c.modelo), ...otros.map((c) => c.modelo)]);
+  const otros = GA.rivales(coches, wifi ? cfg.gente[0].coche : cocheJ.id, wifi ? Math.min(cfg.rivales, 8 - gente.length) : cfg.rivales, az), duo = cfg.modo === 'duelo', dos = duo && cocheDos(cfg.coche2, jug.color, pj); if (duo) jug.nombre = 'Jugador 1'; carga(0.8, 'Cargando coches'); await texturas(); await cargarModelos([...DE_CARRERA, cocheJ.modelo, ...(dos ? [dos.c.modelo] : []), ...gente.map((c) => c.modelo), ...otros.map((c) => c.modelo)]);
   for (const [i, c] of otros.entries()) {
     const pf = GA.perfilNuevo(datos), goma = GA.mejorNeumatico(GA.SUPERFICIE_DE[def.tema], datos).id; pf.coches[c.id] = { color: c.colores[(i * 3 + 1) % c.colores.length], neumatico: nivel ? goma : 'calle', neumaticos: ['calle', goma], mejoras: Object.fromEntries(mejoras.mejoras.map((m) => [m.id, nivel])), huecos: {} };
     const de = (h) => porH(h)[Math.floor(az() * porH(h).length)], hu = { frontal: de('frontal'), techo: az() < 0.4 + nivel * 0.12 ? de('techo') : null, trasero: az() < 0.4 + nivel * 0.12 ? de('trasero') : null };
@@ -121,7 +124,7 @@ async function correr(cfg) {
   const cabina = duo || jug.vista.abierto ? null : crearCabina(jug.color); if (cabina) { cabina.espejo(D.retroTex); esc.add(cabina.grupo); }
   const restos = crearRestos(esc, t, crearAzar(def.semilla), aj.imagen.calidad === 'baja' ? 0.5 : 1); restos.ver(aj.efectos.destrozos);
   const combate = crearCombate({ armas, trazado: t, azar: az }), hud = crearHud($('hud'), t);
-  C = { cfg, coche: cocheJ, vMax: -1, crono: crono ? { graba: null } : null, res: resumen(), def, t, esc, az, mundos, luces, ef, restos, jug, foco: jug, lista, trafico, todos, jefe: jefe && { c: jefe, def: jefe.jefe, fase: 'espera', t: 0 }, cabina, combate, puntos: crearPuntos(), peligros: crearPeligros(t, wifi ? crearAzar(cfg.semilla + 1) : az), tormentas: claves.map((k, i) => temas[k].tormenta ? crearTormenta(temas[k].tormenta, wifi ? crearAzar(cfg.semilla + 2 + i) : az) : null), hud, iM: -1, clima: null, T: 0, tVuelta: 0, mejor: null, cuenta: 4.2, ultCuenta: 9, acum: 0, vista: QA && Q.get('vista') ? +Q.get('vista') : VISTAS[aj.imagen.vista] ? aj.imagen.vista : 0, fin: null, sacude: 0, camP: new THREE.Vector3(), camL: new THREE.Vector3(), camIni: false, ocultar: [], tVista: 0, llegados: [], desenf: 0, tunel: 0 };
+  C = { cfg, dif: DIFICULTAD[cfg.dificultad] || DIFICULTAD.normal, coche: cocheJ, vMax: -1, crono: crono ? { graba: null } : null, res: resumen(), def, t, esc, az, mundos, luces, ef, restos, jug, foco: jug, lista, trafico, todos, jefe: jefe && { c: jefe, def: jefe.jefe, fase: 'espera', t: 0 }, cabina, combate, puntos: crearPuntos(), peligros: crearPeligros(t, wifi ? crearAzar(cfg.semilla + 1) : az), tormentas: claves.map((k, i) => temas[k].tormenta ? crearTormenta(temas[k].tormenta, wifi ? crearAzar(cfg.semilla + 2 + i) : az) : null), hud, iM: -1, clima: null, T: 0, tVuelta: 0, mejor: null, cuenta: 4.2, ultCuenta: 9, acum: 0, vista: QA && Q.get('vista') ? +Q.get('vista') : VISTAS[aj.imagen.vista] ? aj.imagen.vista : 0, fin: null, sacude: 0, camP: new THREE.Vector3(), camL: new THREE.Vector3(), camIni: false, ocultar: [], tVista: 0, llegados: [], desenf: 0, tunel: 0 };
   C.v = { i: 0, cam, jug }; C.vs = [C.v]; jug.mando = C.v;
   if (wifi) { C.red = { dentro: new Set(cfg.gente.map((g) => g.id)), dormidos: new Set(), jefe: 0, t0: 0, tE: 0, n: 0, aviso: 0 }; C.espera = true; repartir(); }
   if (dos) { if (C.vista === 1) C.vista = 0; const v = { i: 1, cam: cams[1], jug: dos.j, foco: dos.j, vista: C.vista, hud: crearHud($('hud2'), t, true), puntos: crearPuntos(), res: resumen(), vMax: -1, tVuelta: 0, mejor: null, camIni: false, sacude: 0, tunel: 0, desenf: 0 }; dos.j.mando = v; C.vs.push(v); partir(2); }
@@ -129,6 +132,8 @@ async function correr(cfg) {
     if (!C.crono.vista) { const g = crearGrabadora(); g.paso(0, jug); sombra({ coche: cocheJ.id, tiempo: Infinity, texto: g.texto() }); C.crono.previo = false; } } // sin fantasma aún, uno vacío prepara el dibujo y evita el tirón en la segunda vuelta. Y siempre el mismo tiempo: si no, el fantasma no sería justo
   for (const m of mundos) if (m.aparcados.length) { await cargarModelos(['turismo', 'furgoneta']); const g = crearAparcados(m.aparcados, aj.imagen.calidad !== 'baja'); m.grupo.add(g); g.updateMatrixWorld(true); m.estorbos.push(...g.children); }
   carga(0.82, 'Encendiendo los motores'); await respiro();
+  // Todos los sombreadores a la vez y sin parar la página: uno tras otro, al dibujar, eran 6 s en el ordenador
+  ponerMundo(mundos.length - 1, true); D.r.setRenderTarget(D.post.destino); await D.r.compileAsync(esc, cam);
   // Se dibujan los dos mundos una vez detrás de la pantalla de carga, con lluvia y rayo: así ni el cruce ni la tormenta dan tirones
   for (let i = mundos.length - 1; i >= 0; i--) { ponerMundo(i, true); if (C.tor) { const q = C.tor; ef.rayoCae(cam.position, 0, 500); Object.assign(q, { lluvia: 1, agua: 1, brillo: 1 }); tiempoTormenta(0); pinta(0.016); await respiro(); Object.assign(q, { lluvia: temas[mundos[i].clave].tormenta.min, agua: temas[mundos[i].clave].tormenta.min > 0 ? 1 : 0, brillo: 0 }); tiempoTormenta(0); } camara(0.016, 1); if (jug.vista.abierto) jug.vista.primera(false); mundos[i].paso(0, cam.position); ef.muestra(jug.s + 8, jug, t); restos.muestra(jug); for (const c of todos) { c.vista.grupo.visible = true; c.vista.escudo.visible = true; } if (cabina) cabina.grupo.visible = true;
     esc.traverse((o) => { o.userData.fc = o.frustumCulled; o.frustumCulled = false; }); pinta(0.016); esc.traverse((o) => { o.frustumCulled = o.userData.fc; }); await respiro(); }
@@ -142,7 +147,7 @@ async function correr(cfg) {
 function terminar() { if (!C) return; for (const c of C.lista) if (c.rotulo) { c.rotulo.removeFromParent(); c.rotulo.material.map.dispose(); c.rotulo.material.dispose(); } cam = cams[0]; $('hud').hidden = $('hud2').hidden = true; if (D.partes > 1) partir(1); controles.tactil(false); sonido.motor(-1); sonido.musica(false); sonido.lluvia(0); sonido.ambiente(null); for (const c of C.todos) c.vista.soltar(); if (C.jefe && !C.todos.includes(C.jefe.c)) C.jefe.c.vista.soltar(); C.crono?.vista?.soltar(); C.crono?.mat?.dispose(); C.restos.soltar(); C.ef.soltar(); C.mundos.forEach((m) => m.soltar()); C.luces.sol.shadow.map?.dispose(); C = null; D.post.cortar(); }
 
 function ponerMundo(i, callado) {
-  if (C.iM === i) return; C.mundos.forEach((m, k) => k !== i && m.desactivar()); C.iM = i; const m = C.mundos[i], p = m.p; m.activar(C.esc, C.luces); C.clima = { ...temas[m.clave].fisica, tema: m.clave };
+  if (C.iM === i) return; C.mundos.forEach((m, k) => k !== i && m.desactivar()); C.iM = i; const m = C.mundos[i], p = m.p; m.activar(C.esc, C.luces); C.clima = { ...temas[m.clave].fisica, tema: m.clave, muro: C.dif.muro };
   C.tor = C.tormentas[i]; C.moja = 0; C.ef.clima(p.lluvia, aj.imagen.calidad === 'baja' ? 0.4 : 1, !!C.tor); C.ef.colorHuella(p.nieve ? '#6f7f90' : m.clave === 'desierto' ? '#6b4527' : '#060607'); C.ocultar = C.cabina ? [C.cabina.grupo] : []; m.grupo.traverse((o) => { if (o.userData.via || o.userData.agua) C.ocultar.push(o); });
   C.luces.foco.intensity = p.faros * 900; for (const c of C.todos) c.vista.faros(p.faros > 0.5); sonido.ambiente(m.clave); if (estado === 'carrera') sonido.musica(true, C.jefe?.fase === 'dentro' ? 'jefe' : m.clave);
   if (!callado) { C.hud.destello(); sonido.efecto('cruce', 1); C.hud.aviso('CRUCE DE MUNDO', temas[m.clave].nombre, 'cruce'); C.flash = 1; D.post.cortar(); }
@@ -160,7 +165,7 @@ function paso(dt) { // un paso fijo de física y reglas
     if (c.ajeno) { if (performance.now() - c.oido > 900) Object.assign(c.entrada, { acel: 0, freno: 1, nitro: false }); // sin noticias suyas: que frene
     } else if (c.mando && !C.fin && !c.llego && !C.auto) {
       const k = c.mando === C.v ? C.ent : c.mando.ent, en = c.entrada; en.acel = k.acel; en.freno = k.freno; en.mano = k.mano; en.nitro = k.nitro;
-      guiar(c, t, clima, k.giro, dt, aj.controles.ayudaGiro);
+      guiar(c, t, clima, k.giro, dt, aj.controles.ayudaGiro ? C.dif.ayuda : 0);
       if (corre) for (const h of GA.HUECOS) if (k[h]) combateDispara(c, h);
     } else { c.piloto ||= crearPiloto('normal', C.az, 0); const u = pensar(c, c.piloto, t, clima, todos, c.mando ? null : lider, dt); if (u && corre && C.T > 5) combateDispara(c, u); if (c.piloto.atasco > 2.5) { colocar2(c); c.piloto.atasco = 0; } }
     if (!corre) { c.entrada.acel = 0; c.entrada.freno = 1; c.entrada.nitro = false; if (Math.abs(c.vel) < 0.5) { c.vx = c.vz = 0; } }
@@ -238,8 +243,8 @@ function emite(dt) {
 }
 function llegaWifi(c) { C.puntos.guardar(); C.hud.cuenta(orden().indexOf(c) + 1 + '.º'); C.hud.aviso('HAS LLEGADO', 'Esperando a los demás'); sonido.efecto('salida', 1); }
 function finWifi(tabla) {
-  const g = C.lista.find((c) => c.id === tabla[0].id); if (C.enMenu) { C.enMenu = false; menu.cerrar(); }
-  g.llego = tabla[0].tiempo; C.llegados = [g]; C.fin = { t: 0, puesto: tabla.find((f) => f.id === C.jug.id).puesto }; menuFin = { modo: 'wifi', tabla: tabla.map((f) => ({ ...f, jugador: f.id === C.jug.id })), perfil, jefe: C.jefe && { nombre: C.jefe.def.nombre, vencido: !!C.jefe.vencido, por: C.jefe.por } }; festejo();
+  const gana = tabla.find((f) => C.lista.find((c) => c.id === f.id).humano) || tabla[0], g = C.lista.find((c) => c.id === gana.id); /* la escena es para la mejor persona, no para un rival inventado */ if (C.enMenu) { C.enMenu = false; menu.cerrar(); }
+  g.llego = gana.tiempo; C.llegados = [g]; C.fin = { t: 0, puesto: tabla.find((f) => f.id === C.jug.id).puesto }; menuFin = { modo: 'wifi', cfg: (({ pista, vueltas, rivales, dificultad, cruce, jefe }) => ({ pista, vueltas, rivales, dificultad, cruce, jefe }))(C.cfg), tabla: tabla.map((f) => ({ ...f, jugador: f.id === C.jug.id, humano: !!C.lista.find((c) => c.id === f.id).humano })), perfil, jefe: C.jefe && { nombre: C.jefe.def.nombre, vencido: !!C.jefe.vencido, por: C.jefe.por } }; festejo();
 }
 const enPista = () => C?.red && !C.red.solo && !C.fin, porId = (id) => id === 'jefe' ? C.jefe?.fase === 'dentro' && C.jefe.c : C.lista.find((c) => c.id === id);
 const red = SERVIDOR ? crearRed({
@@ -259,7 +264,7 @@ const red = SERVIDOR ? crearRed({
   fin(m) { if (enPista()) finWifi(m.tabla); },
   corte() { menu.sala({ yo: 0, salas: [], gente: [] }); if (C?.red) { C.red.solo = true; for (const i of [...C.red.dentro]) if (i !== C.jug.humano) C.red.dentro.delete(i); if (C.espera) this.ya(); repartir(); C.hud.aviso('SIN CONEXIÓN', 'Sigues tú solo', 'malo'); } },
 }, SERVIDOR) : null;
-function colocar2(c, v = 8) { const vu = c.vuelta; colocar(c, C.t, c.s, lim(c.d, -2.5, 2.5)); c.vuelta = vu; const p = C.t.punto(c.s); c.vx = p.tx * v; c.vz = p.tz * v; c.px = c.x; c.py = c.y; c.pz = c.z; c.pr = c.rumbo; }
+function colocar2(c, v = 8) { const vu = c.vuelta; colocar(c, C.t, c.s, C.t.esquiva(c.s, lim(c.d, -2.5, 2.5), 2, 25)); c.vuelta = vu; const p = C.t.punto(c.s); c.vx = p.tx * v; c.vz = p.tz * v; c.px = c.x; c.py = c.y; c.pz = c.z; c.pr = c.rumbo; }
 
 const orden = () => [...C.lista].sort((a, b) => (a.llego && b.llego ? a.llego - b.llego : a.llego ? -1 : b.llego ? 1 : b.avance - a.avance));
 // Una vuelta más del jugador, contada dentro de la física: la última también entra en la mejor marca
@@ -272,7 +277,7 @@ function vueltaHecha() {
   if (k) k.graba = crearGrabadora();
 }
 // El fantasma: tu mejor vuelta en esta pista, translúcida y sin choques
-const huecoFantasma = { mem: {}, leer(id) { try { return JSON.parse(QA ? this.mem[id] || null : localStorage.getItem('umbral.fantasma.' + id)); } catch { return null; } }, poner(id, f) { try { if (QA) this.mem[id] = JSON.stringify(f); else localStorage.setItem('umbral.fantasma.' + id, JSON.stringify(f)); } catch { /* sin almacenamiento: vale para esta carrera */ } } };
+const huecoFantasma = { mem: {}, leer(id) { try { return JSON.parse(QA ? this.mem[id] || null : localStorage.getItem(claveFantasma(pistas.find((p) => p.id === id)))); } catch { return null; } }, poner(id, f) { try { if (QA) this.mem[id] = JSON.stringify(f); else localStorage.setItem(claveFantasma(pistas.find((p) => p.id === id)), JSON.stringify(f)); } catch { /* sin almacenamiento: vale para esta carrera */ } } };
 function sombra(f) {
   const k = C.crono, def = coches.find((c) => c.id === f?.coche), viaje = f && crearFantasma(f.texto); if (!def || !viaje || !hay(def.modelo)) return;
   k.vista?.soltar(); k.mat ||= new THREE.ShaderMaterial({ transparent: true, vertexShader: 'varying vec3 n,v; void main(){ vec4 q=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); v=normalize(-q.xyz); gl_Position=projectionMatrix*q; }', fragmentShader: 'varying vec3 n,v; void main(){ float f=pow(1.-abs(dot(normalize(n),normalize(v))),1.6); gl_FragColor=vec4(mix(vec3(.05,.22,.34),vec3(.35,.85,1.),f),.28+f*.55); }' });
@@ -361,7 +366,7 @@ function sucesos(dt) { // sonido y chispas de lo que ha pasado en este fotograma
   restos.paso(dt, C.vs.map((v) => v.jug));
   for (const g of C.peligros.golpes.splice(0)) { ef.explosion(g.x, g.y, g.z, g.chorro ? 0.6 : 1.2); sonido.efecto('explosion', vol(g), pan(g)); tiembla(g, 0.7); }
   cada(() => { const { jug, hud, puntos } = C;
-  for (const e of puntos.quitarEventos()) { const cu = CUENTA[e.tipo]; if (cu) C.res[cu]++; hud.aviso(e.titulo, e.detalle); if (/CASI/.test(e.titulo)) sonido.efecto('casi', 0.7); }
+  for (const e of puntos.quitarEventos()) { const cu = CUENTA[e.tipo]; if (cu) C.res[cu]++; hud.aviso(e.titulo, e.detalle, 'leve'); if (/CASI/.test(e.titulo)) sonido.efecto('casi', 0.7); }
   if (jug.choque > 3 || jug.topa > 3) { const f = Math.max(jug.choque, jug.topa || 0); if (!C.tGolpe || C.tGolpe < 0) { sonido.efecto('choque', lim(f / 16, 0.2, 1)); C.tGolpe = 0.22; C.res.choques++; C.sacude = Math.max(C.sacude, lim(f / 18, 0, 1)); if (f > 8) puntos.golpe(); } } jug.topa = 0; C.tGolpe -= dt; });
   if (C.fin?.f && C.fin.f.t < 5) for (let n = lim(C.foco.derrape * 1.4, 0, 1) * 55 * dt; n > Math.random(); n--) for (const [l, b] of C.foco.vista.huellas.length ? C.foco.vista.huellas : FLOTA) { const c = C.foco, sx = Math.sin(c.rumbo), cz = Math.cos(c.rumbo), wx = c.x - cam.position.x, wz = c.z - cam.position.z, w = Math.hypot(wx, wz) || 1; ef.quemado(c.x - sx * b - cz * l, c.y, c.z - cz * b + sx * l, c.vx, c.vz, p.polvo, wx / w, wz / w, (sx * wx + cz * wz) / w > 0 ? 0.16 : 0.62); } // delante del coche, un velo: que se le vea
   for (const c of C.fin?.f ? [C.foco] : C.jefe?.fase === 'dentro' ? [...C.lista, C.jefe.c] : C.lista) {
@@ -373,7 +378,7 @@ function sucesos(dt) { // sonido y chispas de lo que ha pasado en este fotograma
     if (c.stats.flota && ve > 8 && !c.enAire && Math.random() < 30 * dt) ef.polvo(c.x - sx * 1.8, c.y, c.z - cz * 1.8, c.vx, c.vz, 0.35, p.polvo, 0.8);
     for (const [l, b] of c.vista.huellas) { const x = c.x - sx * b + rx * l, z = c.z - cz * b + rz * l; if (f > 0.15 && !C.fin?.f && Math.random() < Math.min(1, f * 60 * dt)) ef[p.vacio ? 'regolito' : 'polvo'](x, c.y, z, c.vx, c.vz, Math.min(1, f), p.polvo, mojado ? 0.8 : 1); C.t.punto(c.s, c.d, P); ef.huella(c.id + l, x, c.y, z, rx, rz, c.enAire ? 0 : Math.max(c.derrape, c.entrada.mano && ve > 6 ? 0.6 : 0, c.vel > 8 ? c.entrada.freno * 0.55 : 0, suelto && ve > 4 ? 0.3 : 0)); }
     { const k = c.vel > 8 && !c.enAire && !(c.aturdido > 0) ? c.entrada.freno * lim((ve - 6) / 22, 0.25, 1) * (mojado ? 0.5 : 1) : 0; // frenada: humo de las cuatro ruedas
-      if (k > 0.05) for (const [l, b0] of c.vista.huellas.length ? c.vista.huellas : FLOTA) for (let n = k * 95 * dt; n > Math.random(); n--) { const b = Math.random() < 0.65 ? b0 : -b0, x = c.x - sx * b + rx * l, z = c.z - cz * b + rz * l; if (p.vacio) ef.regolito(x, c.y, z, c.vx, c.vz, k, p.polvo); else ef.frenada(x, c.y, z, c.vx, c.vz, rx * Math.sign(l), rz * Math.sign(l), p.polvo, k); } }
+      if (k > 0.05) for (const [l, b0] of c.vista.huellas.length ? c.vista.huellas : FLOTA) for (let n = k * 95 * dt; n > Math.random(); n--) { const b = Math.random() < 0.65 ? b0 : -b0, x = c.x - sx * b + rx * l, z = c.z - cz * b + rz * l; if (p.vacio) ef.regolito(x, c.y, z, c.vx, c.vz, k, p.polvo); else if (p.sumergido) ef.fondo(x, c.y, z, c.vx, c.vz, p.polvo, k); else ef.frenada(x, c.y, z, c.vx, c.vz, rx * Math.sign(l), rz * Math.sign(l), p.polvo, k); } }
     if (c.usaNitro) for (const q of ['escape_i', 'escape_d']) ef.nitro(c.vista.punto(q, v1), c.vx, c.vz, sx, cz, c.vista.grupo.quaternion);
     if (c.vida < c.stats.vidaMax * 0.35 && Math.random() < 0.4) ef.polvo(c.x + sx, c.y + 0.7, c.z + cz, c.vx, c.vz, 1.2, '#26221f', 1);
     if (c.saltoS > 0.35) { for (let i = 0; i < 8; i++) ef[p.vacio ? 'regolito' : 'polvo'](c.x, c.y, c.z, c.vx, c.vz, 1, p.polvo, 1.3); con(c.id, () => { C.sacude = Math.max(C.sacude, 0.5); sonido.efecto('choque', 0.35); }); } c.saltoS = 0;
@@ -382,7 +387,7 @@ function sucesos(dt) { // sonido y chispas de lo que ha pasado en este fotograma
   if (jug.usaNitro && !C.eraNitro) sonido.efecto('nitro', 0.9); C.eraNitro = jug.usaNitro; });
 }
 
-const ancho = () => innerWidth / D.partes, esAlta = () => ancho() < innerHeight * 0.8;
+const ancho = () => VW / D.partes, esAlta = () => ancho() < VH * 0.8;
 // Dos planos: a ras de suelo con teleobjetivo mientras llega de lado, y rodeándolo de cerca cuando gira
 function camaraFestejo(c, x, y, z) {
   const { t } = C, f = C.fin.f, u = f.t, alta = esAlta(), dm = t.borde - 0.6;
@@ -420,7 +425,7 @@ function camara(dt, a) {
   } else if (C.vista === 4 && !C.fin && !atras) { // sobre el morro, sujeta a la carrocería: cabecea y se inclina con ella
     v.updateMatrixWorld(true); const [cy, cz] = c.vista.morro(); v.children[0].localToWorld(cam.position.set(0, cy + (c.vista.armas.frontal ? 0.16 : 0), cz)); v.children[0].getWorldQuaternion(cam.quaternion); cam.quaternion.slerp(v.quaternion, 0.5); cam.rotateY(Math.PI - lim(c.velGiro * 0.1, -0.1, 0.1)); cam.rotateX(-0.075 + pat * 0.016); cam.position.y += sh(1) * 0.12; cam.near = 0.08; cam.fov = mezcla(cam.fov, fov - 2 + k * 9 + (c.usaNitro ? 6 : 0), Math.min(1, dt * 5));
   } else {
-    const alta = esAlta(), lejos = (alta ? 6.2 : C.vs.length > 1 ? 5.7 : 4.7) - (4.44 - Math.min(4.44, c.stats.largo)) * 0.5, alto = alta ? 1.9 : C.vs.length > 1 ? 1.65 : 1.42, sagital = C.vista === 2 && !atras && !C.fin, sat = C.vista === 5 && !atras && !C.fin, aerea = sat || C.vista === 3 && !atras && !C.fin; let rv = Math.atan2(c.vx, c.vz); let q = rv - r; q = Math.atan2(Math.sin(q), Math.cos(q)); if (ve < 6) q = 0;
+    const alta = esAlta(), lejos = (alta ? 6.6 : C.vs.length > 1 ? 6.1 : 5.4) - (4.44 - Math.min(4.44, c.stats.largo)) * 0.5, alto = alta ? 2.15 : C.vs.length > 1 ? 1.95 : 1.82, /* por encima del techo propio se ve al de delante, que es a quien se dispara */ sagital = C.vista === 2 && !atras && !C.fin, sat = C.vista === 5 && !atras && !C.fin, aerea = sat || C.vista === 3 && !atras && !C.fin; let rv = Math.atan2(c.vx, c.vz); let q = rv - r; q = Math.atan2(Math.sin(q), Math.cos(q)); if (ve < 6) q = 0;
     let ang = r + q * 0.45 + (atras ? Math.PI : 0); if (C.fin) ang += C.fin.t * 0.35 + 0.4;
     if (!C.camIni) { C.camIniS = false; C.camA = ang; C.camY = y; C.camIni = true; } let da = ang - C.camA; da = Math.atan2(Math.sin(da), Math.cos(da)); C.camA += atras !== C.eraAtras ? da : da * Math.min(1, dt * (aerea ? 4 : 7.5)); C.eraAtras = atras; C.camY += (y - C.camY) * Math.min(1, dt * (c.enAire ? 5 : 16));
     const L = lejos + k * 0.8 + (c.usaNitro ? 0.7 : 0); C.camD = mezcla(C.camD ?? L, L, Math.min(1, dt * 4));
@@ -440,11 +445,11 @@ function camara(dt, a) {
       v2.set(x - Math.sin(C.camA) * C.camD, 0, z - Math.cos(C.camA) * C.camD); const n = t.cercano(v2.x, v2.z, c.s), dm = t.borde - 0.5; if (Math.abs(n.d) > dm) { t.punto(n.s, Math.sign(n.d) * dm, P2); v2.x = P2.x; v2.z = P2.z; }
       let cu = 0; if (!atras && !C.fin && ve > 15) { t.punto(c.s + 8 + ve * 0.6, c.d * 0.6, P2); cu = Math.atan2(P2.x - x, P2.z - z) - r; cu = lim(Math.atan2(Math.sin(cu), Math.cos(cu)) * 0.5, -0.17, 0.17) * Math.min(1, k * 1.4); } // la vista se adelanta hacia la curva que viene
       C.camC = mezcla(C.camC || 0, cu, Math.min(1, dt * 3)); const am = C.camA + C.camC;
-      v2.y = Math.max(C.camY + alto, t.altura(n.s, lim(n.d, -dm, dm)) + 0.7); v3.set(x + Math.sin(am) * 5, C.camY + 1.0, z + Math.cos(am) * 5);
+      v2.y = Math.max(C.camY + alto, t.altura(n.s, lim(n.d, -dm, dm)) + 0.7); v3.set(x + Math.sin(am) * 5, C.camY + 1.12, z + Math.cos(am) * 5);
     }
     cam.position.copy(v2); cam.position.x += sh(1); cam.position.y += sh(1.3); cam.up.set(0, 1, 0); cam.lookAt(v3); if (pat > 0.01 && !aerea) { cam.position.addScaledVector(v1.set(Math.sin(r), 0, Math.cos(r)), -pat * 0.16); cam.rotateX(pat * 0.011); cam.rotateZ((C.patLado || 0) * pat * 0.02); } if (!sagital && !aerea) cam.rotateZ(lim(c.velGiro * k * 0.035, -0.05, 0.05)); cam.fov = mezcla(cam.fov, sagital ? fov - 4 + k * 5 : fov - (alta ? 2 : 13) + k * k * 15 + (c.usaNitro ? 7 : 0), Math.min(1, dt * 4));
   }
-  cam.aspect = ancho() / innerHeight; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  cam.aspect = ancho() / VH; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
 }
 // Un coche pegado a la cámara taparía la pantalla: se deja de dibujar
 function despeja() {
@@ -452,7 +457,7 @@ function despeja() {
   const c = C.foco; if (!C.prim) for (const o of C.todos) { if (o === c) continue; const dx = cam.position.x - o.x, dz = cam.position.z - o.z, so = Math.sin(o.rumbo), co = Math.cos(o.rumbo), lg = (o.trafico ? o.largo || 1.4 : 1) * 2.4 + 1.3; if (Math.abs(dx * so + dz * co) < lg && Math.abs(dx * co - dz * so) < 1.9 && Math.abs(cam.position.y - o.y) < 3.2) o.vista.grupo.visible = false; }
 }
 
-let ritmo = crearRitmo(); const talla = () => D.tam({ ...aj.imagen, escala: aj.imagen.escala * (estado === 'menu' ? ritmoMenu : ritmo).escala }), fxLigero = { reflejo: false, oclusion: false, causticas: false, profundidad: false };
+let ritmo = crearRitmo(), VW = 1, VH = 1; /* preguntar el tamaño de la ventana en cada fotograma obligaba al navegador a recolocar la página */ const talla = () => { VW = innerWidth; VH = innerHeight; D.tam({ ...aj.imagen, escala: aj.imagen.escala * (estado === 'menu' ? ritmoMenu : ritmo).escala }); }, fxLigero = { reflejo: false, oclusion: false, causticas: false, profundidad: false };
 const plano = { p: new THREE.Vector3(), n: new THREE.Vector3(0, 1, 0) }, onda = new THREE.Vector3(), hazCol = new THREE.Color();
 function pinta(dt) {
   const { t, foco: c, luces } = C, m = C.mundos[C.iM], p = m.p, dentro = t.enTunel(c.s) ? 1 : 0; C.tunel += (dentro - C.tunel) * Math.min(1, dt * 5); U.uTiempo.value = C.T;
@@ -461,7 +466,7 @@ function pinta(dt) {
   const f = Math.max(p.faros, C.tunel * 0.7); luces.foco.intensity = f * 26; luces.foco.position.set(g.x + sx * 2, g.y + 0.75, g.z + cz * 2); luces.foco.target.position.set(g.x + sx * 26, g.y - 1.2 + t.enS(t.pend, c.s) * 26, g.z + cz * 26);
   // Luz de cada coche cercano sobre la calzada, y sus haces cuando hay agua o niebla en el aire
   { const no = Math.max(p.faros, C.tunel * 0.6), L = C.todos.filter((o) => o.vista.grupo.visible && !(o.destruido > 0) && Math.hypot(o.x - g.x, o.z - g.z) < 90).sort((a, b) => Math.hypot(a.x - g.x, a.z - g.z) - Math.hypot(b.x - g.x, b.z - g.z)); if (!L.includes(c)) L.unshift(c); const n = no < 0.2 ? 0 : Math.min(L.length, aj.imagen.calidad === 'baja' ? 2 : 6); U.uNCo.value = n;
-    for (let i = 0; i < n; i++) { const o = L[i], q = o.vista.grupo.position; U.uCo.value[i].set(q.x, q.z, Math.sin(o.rumbo), Math.cos(o.rumbo)); U.uFr.value[i].set(no * (0.2 + 1.6 * (o.entrada?.freno || C.cuenta > 0 ? 1 : 0)), no * (o === c ? 0.75 : 0.9)); }
+    for (let i = 0; i < n; i++) { const o = L[i], q = o.vista.grupo.position; U.uCo.value[i].set(q.x, q.z, Math.sin(o.rumbo), Math.cos(o.rumbo)); U.uFr.value[i].set(no * (0.1 + 0.5 * (o.entrada?.freno || C.cuenta > 0 ? 1 : 0)), no * (o === c ? 0.75 : 0.9)); }
     C.ef.haces(L.filter((o) => o !== c || !C.prim), no < 0.5 ? 0 : (0.05 + 0.10 * (C.tor?.lluvia || 0)) * (1 - C.tunel * 0.5)); }
   // Farolas que resbalan por la carrocería: las del túnel o las de la calle
   { const L = dentro ? [7, 3.4, 6.9, 7 * C.tunel, p.luzTunel] : p.lamp || [40, 6, 8, 0, '#fff'], q = t.punto(c.s, c.d, P2); U.uViaO.value.set(g.x, q.y, g.z); U.uViaT.value.set(q.tx, q.tz, c.s, c.d); U.uLamp.value.set(L[0], L[1], L[2], L[3]); U.uLampCol.value.set(L[4]); }
@@ -470,8 +475,8 @@ function pinta(dt) {
   let esp = null; const via = p.espejo === 'via' || C.tor?.agua > 0.12; if (p.espejo === 'agua' && !via) { plano.n.set(0, 1, 0); plano.p.set(g.x, p.agua.nivel, g.z); plano.turno = C.vs.length < 2; esp = plano; } else if (via && C.tunel < 0.9) { const s = c.s + 10, q = t.punto(s, 0, P2), pe = t.enS(t.pend, s), pr = t.enS(t.per, s); plano.turno = p.espejo === 'agua' && C.vs.length < 2; plano.n.set(-pe * q.tx + pr * q.tz, 1, -pe * q.tz - pr * q.tx).normalize(); plano.p.set(q.x, q.y - t.altRampa(s, 0), q.z); esp = plano; }
   U.uEspVia.value = esp && via ? 1 : 0; if (C.eraVia !== via) { D.sinEspejo(); C.eraVia = via; }
   C.flash = Math.max(0, (C.flash || 0) - dt * 2.4); const o = p.onda; onda.set(o[0], o[1], c.usaNitro ? 1 : 0); D.post.uf.onda.value.copy(onda); D.post.uf.dest.value.set(1, 0.96, 0.9, C.flash * C.flash * 0.9);
-  U.uInt.value = C.cabina?.grupo.visible ? 1 : 0;
-  { const enC = C.cabina?.grupo.visible, l = C.tor?.lluvia || 0; D.post.uf.gotas.value.set((enC ? Math.max(l * 1.1, C.moja) : C.prim ? Math.max(l * 0.55, C.moja) : Math.max(l * 0.3, C.moja * 0.75)) * (1 - C.tunel), enC ? 1 : 0, (C.limpia || 0) % 1, enC ? cam.near : 0); }
+  U.uInt.value = C.cabina?.grupo.visible ? 1 : 0; U.uViento.value = lim(c.vel / 45, 0, 1);
+  { const enC = C.cabina?.grupo.visible, l = C.tor?.lluvia || 0; D.post.uf.gotas.value.set((enC ? Math.max(l * 1.1, C.moja) : C.prim ? Math.max(l * 0.55, C.moja) : 0) * (1 - C.tunel), enC ? 1 : 0, (C.limpia || 0) % 1, enC ? cam.near : 0); }
   C.desenf = aj.imagen.desenfoque ? lim((dt > 0 ? 1 / (dt * 60) : 1), 0.4, 1.6) * (0.75 + 0.45 * (C.empuje = mezcla(C.empuje || 0, c.usaNitro ? 1 : 0, Math.min(1, dt * 5)))) : 0; // con el nitro, el mundo se estira más
   // Foco: el ganador en su escena; dentro, el salpicadero queda suave; en carrera, solo lo muy lejano
   const dF = C.fin?.f || C.intro && !C.prim ? cam.position.distanceTo(g) : 0; C.enfoca = dF ? [Math.max(0.3, dF - 3), dF + 4, 14, 0.016] : U.uInt.value ? [0.55, 90, 160, 0.006] : C.vista === 4 ? [1.1, 100, 160, 0.006] : C.vista === 0 ? [1.6, 85 - Math.min(35, c.vel * 0.4), 130, c.usaNitro ? 0.009 : 0.0045] : null;
@@ -498,7 +503,7 @@ function carrera(dt) {
   if (duo && !C.fin && C.T - Math.min(...C.vs.map((v) => v.jug.llego || Infinity)) > ESPERA) finDuelo();
   C.acum += Math.min(dt, 0.1); while (C.acum >= DT) { paso(DT); C.acum -= DT; } if (C.red) emite(dt); const a = C.acum / DT;
   if (C.mundos.length > 1) ponerMundo(Math.abs(C.foco.vuelta + (C.foco.s > t.tunel.medio ? 1 : 0)) % 2);
-  const flojo = aj.imagen.calidad === 'baja', dc = flojo && C.vs.length < 2 && C.vista !== 1 && C.vista !== 5 && cam.getWorldDirection(v3); for (const c of C.todos) { const le = Math.min(...C.vs.map((v) => Math.hypot(c.x - v.cam.position.x, c.z - v.cam.position.z))), lej = le > 420 || !!C.fin?.f && c !== C.foco || dc && !c.mando && le > 34 && (c.x - cam.position.x) * dc.x + (c.z - cam.position.z) * dc.z < 0; /* a la espalda no se dibuja */ c.cerca = le < 28 && (!!c.mando || aj.imagen.calidad !== 'baja'); /* en calidad baja, el detalle de ruedas y matrícula solo en el tuyo */ c.lejos = !c.mando && le > (flojo ? 42 : 130) && (flojo ? 2 : 1); c.vista.grupo.visible = c.visto = !lej; if (!lej || c.mando) c.vista.paso(c, t, a, dt); }
+  const flojo = aj.imagen.calidad === 'baja', dc = flojo && C.vs.length < 2 && C.vista !== 1 && C.vista !== 5 && cam.getWorldDirection(v3); for (const c of C.todos) { const le = Math.min(...C.vs.map((v) => Math.hypot(c.x - v.cam.position.x, c.z - v.cam.position.z))), lej = le > 420 || !!C.fin?.f && c !== C.foco || dc && !c.mando && le > 34 && (c.x - cam.position.x) * dc.x + (c.z - cam.position.z) * dc.z < 0; /* a la espalda no se dibuja */ c.cerca = le < 28 && (!!c.mando || aj.imagen.calidad !== 'baja'); /* en calidad baja, el detalle de ruedas y matrícula solo en el tuyo */ c.lejos = !c.mando && le > (flojo ? 26 : 130) && (flojo ? 2 : 1); c.vista.grupo.visible = c.visto = !lej; if (!lej || c.mando) c.vista.paso(c, t, a, dt); }
   cada((v) => { const { jug, ent: k } = C;
   let mar = 1; while (jug.vel > CORTES[mar]) mar++; const rpm = jug.enAire ? 0.95 : lim((jug.vel - CORTES[mar - 1]) / ((mar > 5 ? 88 : CORTES[mar]) - CORTES[mar - 1]), 0, 1) * 0.68 + 0.28; C.rpm = mezcla(C.rpm ?? 0.2, C.cuenta > 0 ? (k.acel ? 0.85 : 0.18) : jug.vel < 1 ? 0.15 : rpm, Math.min(1, dt * 10)); if (C.fin?.f) C.rpm = mezcla(C.rpm, C.foco.entrada.acel ? 0.92 : 0.15, Math.min(1, dt * 6)); sonido.motor(C.rpm, C.cuenta > 0 ? k.acel : C.foco.entrada.acel, Math.abs(jug.vel), t.enTunel(jug.s), jug.stats.tono || (jug.stats.inclina ? 1.45 : 1), duo ? v.i * 2 - 1 : 0); v.marcha = mar;
   if (!C.fin) { C.res.velMax = Math.max(C.res.velMax, jug.vel * 3.6); C.res.lluvia = Math.max(C.res.lluvia, C.tor?.lluvia || 0); }
@@ -514,7 +519,9 @@ function ponerPausa(b) { if (b && C?.fin) return; /* ya anotada: ni pausa ni «R
 
 let nMenu = 0, ritmoMenu = crearRitmo(), destello = 0;
 $('lienzo').addEventListener('webglcontextlost', () => { pausa = true; sonido.silencio(true); }); // el aviso lo pone index.html
+const portada = crearPortada(D); let brilloR = 0;
 function vitrina(dt) {
+  if (menu.viva) { portada.paso(dt, aj.imagen.suavizar); const l = portada.luz(), f = Math.round(l.f * 50) / 50; if (f !== brilloR || f > 0.02) { const s = $('menu').style; s.setProperty('--faro', brilloR = f); s.setProperty('--farox', (l.x * 100).toFixed(1) + '%'); } return; } // el haz del faro recorre el rótulo cuando pasa por él
   const lig = ritmoMenu.ligero;
   escaparate.paso(dt, cam, { aparta: ['garaje', 'jefe'].includes(menu.pantalla) ? 1 : 0, aj: aj.imagen, fx: lig ? { ...aj.efectos, ...fxLigero } : aj.efectos, suave: aj.imagen.suavizar, rayos: aj.efectos.tormenta, foto: `fotos/${menu.pista}.jpg`, trueno: (d) => sonido.efecto(d < 600 ? 'trueno' : 'truenoLejos', 0.4), corte: (g) => menu.plano(g.cartel, !g.i && g.vuelta > 0) });
   const b = aj.imagen.suavizar ? 0 : Math.round(escaparate.brillo * 20) / 20; if (b !== destello) document.body.style.setProperty('--rayo', destello = b); // el rótulo se enciende con el rayo
@@ -527,7 +534,7 @@ const menu = crearMenu($('menu'), { datos, perfil, estrella: { nombre: veloz.nom
   alGuardar(p) { perfil = p; Object.assign(aj, p.ajustes); if (!QA) guardado.poner({ ...p, ajustes: aj }); }, alCorrer: (c) => correr(c).catch(fallo),
   alAjustes(n) { for (const k in n) Object.assign(aj[k], n[k]); perfil.ajustes = aj; C?.restos.ver(aj.efectos.destrozos); if (C && C.vs.length < 2 && C.vista !== aj.imagen.vista) { C.vista = aj.imagen.vista; C.camIni = false; } sonido.ajustar(aj); controles.acomodar(); ritmo = crearRitmo(); talla(); if (!QA) guardado.poner(perfil); },
   alColocar: (al) => controles.editar(al),
-  alVitrina, alTrailer: () => escaparate.corta(), alGirar: (d) => escaparate.empuja(d), alReanudar: () => ponerPausa(false), alReiniciar: (cambia) => { sonido.silencio(false); correr({ ...ultimaCfg, ...cambia, directo: true }).catch(fallo); }, alSalir: () => { sonido.silencio(false); const juntos = !!C?.red; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; pausa = false; menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); },
+  vestido: () => vestido, portada: () => portada.lista, alVitrina, alTrailer: () => escaparate.corta(), alGirar: (d) => escaparate.empuja(d), alReanudar: () => ponerPausa(false), alReiniciar: (cambia) => { sonido.silencio(false); correr({ ...ultimaCfg, ...cambia, directo: true }).catch(fallo); }, alSalir: () => { sonido.silencio(false); const juntos = !!C?.red; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; pausa = false; menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); },
   sala: red && { invita, invitacion, abre: () => red.abre(), cierra: () => red.cierra(), deja: () => red.deja(), ficha: (nombre, coche) => { red.ficha = { nombre, coche }; }, presenta: () => red.manda({ t: 'soy', ...red.ficha }), entra: (t, c) => red.entra(t, c), empieza: (cfg) => red.manda({ t: 'correr', cfg: { ...cfg, semilla: Math.floor(Math.random() * 1e6) } }) } });
 function fallo(e) { console.error(e); const juntos = ultimaCfg?.modo === 'wifi'; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; carga(1, ''); menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); }
 
@@ -542,10 +549,12 @@ function bucle(ahora) {
   requestAnimationFrame(bucle); const dt = Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora; if (api.congelado) return; if (eraE !== estado) { eraE = estado; if (ritmoMenu.escala !== ritmo.escala) talla(); } const t0 = performance.now();
   if (estado === 'carrera') { if (!pausa) { carrera(dt); if (C && ritmo.paso(dt)) talla(); } else pintaTodo(0); } else if (estado === 'menu' && (nMenu++ < 30 || !menu.tapado)) { vitrina(dt); if (ritmoMenu.paso(dt)) talla(); } /* tras la foto del mapa no se ve: se ahorra */ api.ms.push(performance.now() - t0, dt * 1000); if (api.ms.length > 1200) api.ms.splice(0, 600);
 }
-const api = { escaparate, vitrina, hay, red, get perfil() { return perfil; }, ponPerfil(p) { perfil = p; }, datos, copa: { empezarCopa, carreraDeCopa }, get C() { return C; }, get ritmo() { return ritmo; }, get estado() { return estado; }, D, get cam() { return cam; }, aj, menu, correr, ms: [], congelado: false, avanza(dt) { carrera(dt); }, pinta: () => pintaTodo(0), U, THREE }; if (QA) window.__umbral = api;
+const api = { escaparate, portada, vitrina, hay, red, get perfil() { return perfil; }, ponPerfil(p) { perfil = p; }, datos, copa: { empezarCopa, carreraDeCopa }, get C() { return C; }, get ritmo() { return ritmo; }, get estado() { return estado; }, D, get cam() { return cam; }, aj, menu, correr, ms: [], congelado: false, avanza(dt) { carrera(dt); }, pinta: () => pintaTodo(0), U, THREE }; if (QA) window.__umbral = api;
 carga(1, '');
 if (Q.get('pista')) { await correr({ pista: Q.get('pista'), vueltas: +(Q.get('vueltas') || 2), rivales: +(Q.get('rivales') || 5), dificultad: Q.get('dif') || 'normal', cruce: Q.get('cruce') !== '0', jefe: Q.has('jefe') }).catch(fallo); if (C && Q.has('auto')) C.auto = true; } else { menu.abrir(Q.has('wifi') || invita ? 'salas' : 'inicio', { perfil }); }
 requestAnimationFrame(bucle);
-if (estado === 'menu') await escaparate.prepara(cam);
+const cansada = (e) => console.warn('Se reintentará al correr:', e.message), quieto = async () => { while (estado !== 'menu') await new Promise((r) => setTimeout(r, 500)); };
+await portada.carga().then(() => menu.avisaPortada(), cansada); await texturas().then(() => { vestido = true; }, cansada); await quieto(); await escaparate.prepara(cam); await cargarModelos(DE_CARRERA);
 // Los demás vehículos llegan de uno en uno y solo con el menú abierto: prepararlos en plena carrera daría tirones
-for (const c of coches) { while (estado !== 'menu') await new Promise((r) => setTimeout(r, 500)); await cargarModelos([c.modelo]); }
+for (const c of coches) { await quieto(); await cargarModelos([c.modelo]); }
+dispatchEvent(new Event('completo')); // ya se puede guardar la copia sin conexión sin quitarle red al juego

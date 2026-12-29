@@ -5,7 +5,7 @@ import { crearPost } from './post.js';
 
 export function crearDibujo(lienzo) {
   const r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: false, powerPreference: 'high-performance', stencil: false });
-  r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
+  r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; r.debug.checkShaderErrors = new URLSearchParams(location.search).has('qa'); // preguntar por errores obliga a esperar a cada sombreador
   const pasaSombra = r.shadowMap.render.bind(r.shadowMap), limpiar = r.clear, sinLimpiar = () => {}, fijas = []; let parte = 0;
   // La sombra de lo que no se mueve se guarda: se rehace al avanzar la luz de tramo (principal.js) y en cada fotograma solo se le añaden los coches y lo que se cae
   r.shadowMap.render = (l, s, c) => {

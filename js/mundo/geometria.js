@@ -49,7 +49,7 @@ export function extruir(t, perfil, lado, { a = 0, b = t.largo, paso = 4, alto = 
   const g = malla(pos, ix, { uv: [uv, 2] }), q = g.toNonIndexed(); q.computeVertexNormals(); g.dispose(); return q; // aristas vivas
 }
 
-// Túnel: bóveda por dentro, corteza de roca por fuera y dos portales
+// Túnel: bóveda por dentro, corteza de roca por fuera y un aro de luz en cada boca
 export function tunel(t, roca = 5) {
   const { a, b } = t.tunel, L = b - a, R = t.borde + 0.7, H = 7.4, perf = [];
   for (let i = 0; i <= 18; i++) { const u = i / 18 * Math.PI; perf.push([-Math.cos(u) * R * (1 - 0.04 * Math.sin(u)), Math.pow(Math.sin(u), 0.62) * H]); }
@@ -63,19 +63,17 @@ export function tunel(t, roca = 5) {
     return malla(pos, ix, { uv: [uv, 2], altB: [ab, 1] });
   };
   const dentro = haz((p) => [p[0], p[1]]), fuera = haz((p) => [p[0] * 1.45, p[1] * 1.45 + 1.2], true);
-  // Portales: placa con hueco y aro
-  const placas = [], aros = [];
+  // Aro de luz de cada boca. La obra de alrededor es de cada mundo: puertas.js
+  const aros = [];
   for (const [s, sg] of [[a, -1], [b, 1]]) {
-    const p0 = t.punto(s, 0), base = t.enS(t.y, s), pos = [], ix = [], ar = [], ai = [], m = perf.length;
+    const p0 = t.punto(s, 0), base = t.enS(t.y, s), ar = [], ai = [];
     const P = (d, h, f = 0) => [p0.x - p0.tz * d + p0.tx * f, base + h, p0.z + p0.tx * d + p0.tz * f];
-    perf.forEach(([d, h], j) => { const u = (j / (m - 1)) * 2 - 1, q = Math.max(Math.abs(u) * 1.42, 1); const an = u * 27 / q * 1.42, al = j === 0 || j === m - 1 ? -2 : Math.min(15.5, 15.5 * (1.42 - Math.abs(u)) / 0.42); pos.push(...P(d, h - (j === 0 || j === m - 1 ? 2 : 0), sg * 0.3), ...P(j === 0 ? -27 : j === m - 1 ? 27 : an, al, sg * 0.3)); if (j) { const k = (j - 1) * 2; ix.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); } });
-    const g = malla(pos, ix); if (g.attributes.normal.getX(4) * p0.tx * sg + g.attributes.normal.getZ(4) * p0.tz * sg < 0) { g.index.array.reverse(); g.computeVertexNormals(); } placas.push(g);
     perf.forEach(([d, h], j) => { const l = Math.hypot(d, h) || 1; for (const [r, f] of [[0.0, 0.35], [0.0, 1.1], [0.55, 1.1], [0.55, 0.35]]) ar.push(...P(d + d / l * r, h + h / l * r, sg * f)); if (j) for (let k = 0; k < 4; k++) { const q = (j - 1) * 4, x = q + k, y = q + (k + 1) % 4; ai.push(x, y, x + 4, x + 4, y, y + 4); } });
     aros.push(malla(ar, ai));
   }
   // Tiras de luz del techo
   const luces = []; for (let s = a + 5; s < b - 4; s += 7) for (const d of [-3.4, 3.4]) { const p = t.punto(s, d), g = new THREE.BoxGeometry(0.34, 0.1, 4.2); g.rotateX(-Math.atan(t.enS(t.pend, s))); g.rotateY(p.rumbo); g.translate(p.x, t.enS(t.y, s) + H * 0.93, p.z); luces.push(g); }
-  return { dentro, fuera, placas: mergeGeometries(placas), aros: mergeGeometries(aros), luces: mergeGeometries(luces) };
+  return { dentro, fuera, aros: mergeGeometries(aros), luces: mergeGeometries(luces) };
 }
 
 // Terreno en rejilla. alt(e, lado, yr, x, z, s): e = metros más allá del borde de la calzada.
@@ -87,8 +85,8 @@ export function terreno(t, alt, viaducto = false, margen = 460, celda = 6, TR = 
     const x = x0 + i * celda, z = z0 + j * celda; let k = 0, m = 1e18;
     for (let q = 0; q < t.n; q += 8) { const d = (t.x[q] - x) ** 2 + (t.z[q] - z) ** 2; if (d < m) { m = d; k = q; } }
     let f = k; for (let q = k - 8; q <= k + 8; q++) { const w = (q + t.n) % t.n, d = (t.x[w] - x) ** 2 + (t.z[w] - z) ** 2; if (d < m) { m = d; f = w; } }
-    const dist = Math.sqrt(m), lado = -(x - t.x[f]) * t.tz[f] + (z - t.z[f]) * t.tx[f] > 0 ? 1 : -1, q = j * nx + i, s = f * t.paso, e = dist - t.borde, yr = t.y[f];
-    D[q] = dist; LADO[q] = lado; S[q] = s;
+    const dist = Math.sqrt(m), lado = -(x - t.x[f]) * t.tz[f] + (z - t.z[f]) * t.tx[f] > 0 ? 1 : -1, q = j * nx + i, s = f * t.paso, an = t.borde * (t.ancha(s) - 1), e = dist - an - t.borde, yr = t.y[f];
+    D[q] = dist - an; LADO[q] = lado; S[q] = s;
     let y = e < 5 && !viaducto ? yr - 0.9 : alt(Math.max(e, 0), lado, yr, x, z, s);
     if (!viaducto && e >= 5 && e < 14) y = yr - 0.9 + (y - yr + 0.9) * suave(3, 14, e);
     // Loma que envuelve el túnel

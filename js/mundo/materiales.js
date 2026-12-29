@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { crearAzar } from '../nucleo/util.js';
 
+// El único foco del juego es el de tus faros: apuntan al suelo, así que de cerca dan poca luz. Sin esto quemaban a blanco al rival de delante
+{ const L = THREE.ShaderChunk, de = 'light.color = spotLight.color * spotAttenuation;'; if (!L.lights_pars_begin.includes(de)) throw new Error('three.js cambió el foco'); L.lights_pars_begin = L.lights_pars_begin.replace(de, de.slice(0, -1) + ' * smoothstep( -4.0, 34.0, lightDistance );'); }
+
 // Textura de ruido repetible: R manchas grandes, G grano fino, B grietas, A manchas medias
 function texturaRuido(n = 256) {
   const az = crearAzar(7), dat = new Uint8Array(n * n * 4);
@@ -27,7 +30,9 @@ async function lamina(url, lado, color) {
   for (let i = 0; i < n; i++) { x.drawImage(b, 0, i * b.width, b.width, b.width, 0, 0, lado, lado); dat.set(x.getImageData(0, 0, lado, lado).data, i * lado * lado * 4); } b.close();
   const t = new THREE.DataArrayTexture(dat, lado, lado, n); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
-export async function cargarTexturas(lado) { [U.tCol.value, U.tRel.value] = await Promise.all([lamina('texturas/color.jpg', lado, true), lamina('texturas/relieve.jpg', lado, false)]); }
+// Mientras llegan, un gris liso: la portada enseña una foto y no espera por ellas
+let pedidas = null; const lisa = (r, g, b) => { const t = new THREE.DataArrayTexture(new Uint8Array(40).map((_, i) => [r, g, b, 255][i % 4]), 1, 1, 10); t.needsUpdate = true; return t; };
+export const cargarTexturas = (lado) => pedidas ||= Promise.all([['color', true], ['relieve', false]].map(([n, c]) => lamina(`texturas/${n}${lado > 512 ? '' : '_512'}.jpg`, lado, c))).then(([c, r]) => { U.tCol.value = c; U.tRel.value = r; }).catch((e) => { pedidas = null; throw e; });
 
 const v3 = () => ({ value: new THREE.Vector3() }), c3 = () => ({ value: new THREE.Color() }), f1 = (v = 0) => ({ value: v });
 export const U = {
@@ -35,17 +40,18 @@ export const U = {
   fRuido: f1(1), fRug: f1(1), fFres: f1(1), fNorm: f1(1), fSss: f1(1), fCau: f1(1), fNie: f1(1), fOcl: f1(1), fRef: f1(1),
   nCol: c3(), nColSol: c3(), nPar: { value: new THREE.Vector4(0.002, 0, 0.02, 1) },
   uAgua: f1(-999), uCauFuerza: f1(0), uReflTex: { value: null }, uVivo: { value: null }, uVivoF: f1(0), uPint: f1(0.9), uLaca: f1(0.05), uSig: { value: new THREE.Vector4(1.2, 0.3, 0.6, 0.3) }, /* luz que sigue a la cámara: color, brillo, cantos y mínimo de noche */ uReflMat: { value: new THREE.Matrix4() }, uReflY: { value: new THREE.Vector4(0, 1, 0, 0) },
+  uFaro: { value: new THREE.Vector4() }, uFaroC: c3(), // faro del mar: sitio y ángulo del haz; color y fuerza (negro: no hay)
   uTunel: { value: new THREE.Vector2(1e9, 1e9) }, uLuzTunel: c3(), uNieve: f1(0), tCol: { value: null }, tRel: { value: null },
   // Reflejo de las farolas en la carrocería: tramo de vía del jugador y rejilla de lámparas (cada, a los lados, altura, fuerza)
   uViaO: v3(), uViaT: { value: new THREE.Vector4(0, 1, 0, 0) }, uLamp: { value: new THREE.Vector4(38, 7, 8, 0) }, uLampCol: c3(), uRelleno: c3(), uLavaL: { value: new THREE.Vector2(0, 0) }, uInt: f1(0), // uInt: 1 = se ve la cabina; su interior recibe la luz que entra por los cristales
-  uLluvia: { value: new THREE.Vector4() }, uRayoD: v3(), uEspVia: f1(0), uPerlas: f1(0), uNCo: { value: 0 }, uCo: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uFr: { value: Array.from({ length: 6 }, () => new THREE.Vector2()) }, uBruA: c3(), uBruB: c3(), /* coches cercanos (x, z, rumbo), luz de freno y de faros de cada uno · bruma teñida por los neones */ uSonda: f1(0), uNivS: f1(5), uAire: f1(0), uSomN: f1(0), /* cuánto separa el aire los colores a lo lejos · sombra de las nubes en el suelo */ // uSonda: fuerza de la luz rebotada, leída del cubo a mucho desenfoque (nivel uNivS) · uLluvia: lo que cae, suelo mojado, cielo tapado, destello del rayo · uEspVia: el reflejo plano es el de la calzada · uPerlas: gotas sobre la chapa
+  uLluvia: { value: new THREE.Vector4() }, uRayoD: v3(), uEspVia: f1(0), uPerlas: f1(0), uViento: f1(0), uNCo: { value: 0 }, uCo: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uFr: { value: Array.from({ length: 6 }, () => new THREE.Vector2()) }, uBruA: c3(), uBruB: c3(), /* coches cercanos (x, z, rumbo), luz de freno y de faros de cada uno · bruma teñida por los neones */ uSonda: f1(0), uNivS: f1(5), uAire: f1(0), uSomN: f1(0), /* cuánto separa el aire los colores a lo lejos · sombra de las nubes en el suelo */ // uSonda: fuerza de la luz rebotada, leída del cubo a mucho desenfoque (nivel uNivS) · uLluvia: lo que cae, suelo mojado, cielo tapado, destello del rayo · uEspVia: el reflejo plano es el de la calzada · uPerlas: agua sobre la chapa · uViento: cuánto la empuja el aire hacia atrás (0 parado, 1 deprisa)
 };
-export function iniciarMateriales() { U.uRuidoTex.value = texturaRuido(); }
+export function iniciarMateriales() { U.uRuidoTex.value = texturaRuido(); U.tCol.value = lisa(128, 128, 128); U.tRel.value = lisa(128, 128, 170); }
 
 const COMUN = /* glsl */`
 uniform sampler2D uRuidoTex, uReflTex; uniform samplerCube uVivo; uniform float uVivoF, uPint, uLaca; uniform vec4 uSig; uniform mat4 uReflMat; uniform vec4 uReflY, nPar; uniform vec2 uTunel;
 uniform float uTiempo, fRuido, fRug, fFres, fNorm, fSss, fCau, fNie, fOcl, fRef, uAgua, uCauFuerza, uMitad, uLargo, uNieve;
-uniform vec3 uSolDir, uSolCol, uCielo, nCol, nColSol, uLuzTunel, uViaO, uLampCol, uRelleno; uniform vec4 uViaT, uLamp; uniform float uInt, uEspVia, uPerlas, uSonda, uNivS, uAire, uSomN; uniform vec3 uBruA,uBruB; uniform vec4 uLluvia; uniform vec2 uLavaL; // nivel de la lava y fuerza de su luz
+uniform vec3 uSolDir, uSolCol, uCielo, nCol, nColSol, uLuzTunel, uViaO, uLampCol, uRelleno; uniform vec4 uViaT, uLamp; uniform float uInt, uEspVia, uPerlas, uViento, uSonda, uNivS, uAire, uSomN; uniform vec3 uBruA,uBruB; uniform vec4 uLluvia; uniform vec4 uFaro; uniform vec3 uFaroC; uniform vec2 uLavaL; // nivel de la lava y fuerza de su luz
 uniform highp sampler2DArray tCol, tRel;
 varying vec3 vMundo, vNorM;
 float azar1(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -120,8 +126,15 @@ const TIPOS = {
     nor: `
     #ifdef USE_CLEARCOAT
     if(uPerlas>0.){ vec3 an=abs(vNob); vec2 pp; vec3 ex,ey; if(an.y>an.x&&an.y>an.z){ pp=vObj.xz; ex=vec3(1.,0.,0.); ey=vec3(0.,0.,1.); } else if(an.x>an.z){ pp=vObj.zy; ex=vec3(0.,0.,1.); ey=vec3(0.,1.,0.); } else { pp=vObj.xy; ex=vec3(1.,0.,0.); ey=vec3(0.,1.,0.); }
-      float lejos=smoothstep(11.,4.,length(vViewPosition))*uPerlas*fNorm; vec2 s=vec2(0.); for(int i=0;i<2;i++){ vec2 q=pp*(i==0?26.:47.)+float(i)*.37, id=floor(q); float h=azar1(id+float(i)*3.),h2=azar1(id*1.7+.3); vec2 o=fract(q)-.5-(vec2(h,h2)-.5)*.5; float r=.10+.20*h*h; float d=length(o); if(h2>.52&&d<r) s+=o/r*(1.-.35*d/r); }
-      nor=normalize(nor+vGiro*(ex*s.x+ey*s.y)*.65*lejos); nonPerturbedNormal=nor; }
+      // Agua sobre la chapa: una película que corre, regueros en los costados y pocas gotas, agrupadas y de tamaños distintos. Cada una se va cuando ocupa pocos píxeles: si no, se ven cuadradas
+      float cer=smoothstep(12.,5.,length(vViewPosition))*uPerlas*fNorm, px=max(length(dFdx(pp)),length(dFdy(pp))); vec2 s=vec2(0.); bool lado=an.x>an.y&&an.x>an.z, techo=an.y>an.x&&an.y>an.z;
+      vec2 cae=lado?normalize(mix(vec2(0.,-1.),vec2(-1.,-.12),uViento)):techo?vec2(0.,-1.):vec2(0.,-1.), tr=vec2(-cae.y,cae.x); float co=techo?uViento:1., A=dot(pp,cae), B=dot(pp,tr);
+      if(cer>0.){ vec2 f=pp*1.7-cae*uTiempo*(.05+.5*uViento)*co; vec4 n1=texture2D(uRuidoTex,f*.35), n2=texture2D(uRuidoTex,f*.9+.4); s+=(vec2(n1.a,n2.a)-.5)*.085;
+        float grupo=smoothstep(.44,.62,texture2D(uRuidoTex,pp*.16+.17).r)*(techo?1.:.55);
+        for(int i=0;i<2;i++){ float fr=i==0?17.:41.; vec2 q=pp*fr+float(i)*7.3, id=floor(q); float h=azar1(id*.37+float(i)*3.1), h2=azar1(id*.71+2.3); vec2 o=fract(q)-.5-(vec2(h,azar1(id*.53))-.5)*.5; o.x*=1.+.25*h2; float r=mix(.10,.27,h*h), d=length(o)/r; if(h2<(i==0?.34:.5)*grupo&&d<1.) s+=o/r*3.1*(1.-d*d)*smoothstep(.12,.04,px*fr)*(i==0?1.:.6); }
+        if(co>.1&&!(an.z>an.x&&an.z>an.y)){ float b=B*6.+.35*texture2D(uRuidoTex,vec2(A*.22,floor(B*6.)*.13)).a, c=floor(b), h=azar1(vec2(c,3.7)), e=fract(b)-.5-(h-.5)*.4, v=fract(A*(.55+.4*h)-uTiempo*(.10+.5*h)*(.35+2.2*uViento)+h*9.), cola=smoothstep(.0,.05,1.-v)*smoothstep(.45,1.,v), w=mix(.03,.075,smoothstep(.93,.99,v)); if(h>.35) s+=tr*e/w*exp(-e*e/(w*w))*.85*cola*co*smoothstep(.10,.03,px*6.); }
+      }
+      nor=normalize(nor+vGiro*(ex*s.x+ey*s.y)*.55*cer); nonPerturbedNormal=nor; }
     #endif`,
     luz: `vec3 rell=uRelleno;
     #ifdef USE_CLEARCOAT
@@ -198,7 +211,7 @@ const TIPOS = {
       if(m>.01) luz+=reflejoPlano(nw.xz*vec2(.06,.05),rug*2.2)*F*m*(1.15+.5*uLluvia.y);
       // Rojo de los pilotos y blanco de los faros sobre la calzada: en mojado se alargan
       for(int i=0;i<6;i++){ if(i>=uNCo) break; vec2 o=w-uCo[i].xy; if(dot(o,o)>1100.) continue; float la=dot(o,uCo[i].zw), an=dot(o,vec2(-uCo[i].w,uCo[i].z)), at=-la-1.9, de=la-2.2, mo=max(char_,moj);
-        float r=smoothstep(-.9,.5,at)*exp(-max(at,0.)*mix(.55,.24,mo))*exp(-an*an/(1.3+max(at,0.)*.16))*uFr[i].x; float b=smoothstep(-.4,2.,de)*exp(-max(de,0.)*.085)*exp(-an*an/(1.1+max(de,0.)*.55))*uFr[i].y;
+        float r=smoothstep(-.9,.5,at)*exp(-max(at,0.)*mix(.8,.42,mo))*exp(-an*an/(1.3+max(at,0.)*.16))*uFr[i].x; float b=smoothstep(-.4,2.,de)*exp(-max(de,0.)*.085)*exp(-an*an/(1.1+max(de,0.)*.55))*uFr[i].y;
         luz+=vec3(1.,.035,.02)*r*(diffuseColor.rgb*2.2+.05+.30*mo*(1.-rug)*(.6+.8*r2))+vec3(1.,.93,.8)*b*(diffuseColor.rgb*1.6+.02+.05*mo); }
       float lamp=pow(.5+.5*cos(S*6.2831/14.),2.)*.75+.35;
       luz=mix(luz,diffuseColor.rgb*uLuzTunel*lamp*2.6+uLuzTunel*.05*lamp,dentro*.93); }`,
@@ -284,15 +297,17 @@ const TIPOS = {
     luz: `float lamp=pow(.5+.5*cos(vPis.x*6.2831/14.),2.)*.8+.3; luz=luz*.12+diffuseColor.rgb*uLuzTunel*lamp*2.3*(1.15-.4*bajo);`,
   },
   agua: {
-    cab: 'uniform sampler2D uFondo; uniform vec4 uFonR; uniform vec3 gHondo,gClaro; uniform float gEspejo;',
+    cab: `uniform sampler2D uFondo; uniform vec4 uFonR; uniform vec3 gHondo,gClaro; uniform float gEspejo;
+    // Oleaje: tres trenes de ola cruzados. xy, pendiente; z, altura de 0 a 1 con la cresta afilada
+    vec3 oleaje(vec2 w){ vec3 o=vec3(0.); float des=texture2D(uRuidoTex,w*.004).r*7.; for(int i=0;i<3;i++){ float k=float(i), an=.6+k*.9, f=.085*(1.+k*.62); vec2 d=vec2(cos(an),sin(an)); float a=dot(w,d)*f+uTiempo*(.75+.3*k)+des, s=.5+.5*sin(a); o+=vec3(d*cos(a)*s*1.2,s*s)/(1.+k*.7); } return o/2.; }`,
     color: `vec2 fu=(vMundo.xz-uFonR.xy)/uFonR.zw; float dentroF=step(0.,fu.x)*step(fu.x,1.)*step(0.,fu.y)*step(fu.y,1.);
     float prof=mix(30.,max(0.,vMundo.y-texture2D(uFondo,fu).r),dentroF); float distA=length(vMundo-cameraPosition);
     vec3 col=mix(gClaro,gHondo,1.-exp(-prof*.22));
     float on=texture2D(uRuidoTex,vMundo.xz*.03+uTiempo*.01).a; float esp=smoothstep(1.6+on*1.8,.1,prof)*smoothstep(.35,.6,texture2D(uRuidoTex,vMundo.xz*.09-uTiempo*.02).a+.25*sin(prof*3.-uTiempo*1.6));
-    col+=gClaro*caustica(vMundo.xz*.035)*exp(-prof*.35)*.9*fCau; col=mix(col,vec3(.85),esp*.75); diffuseColor.rgb=col;`,
+    col+=gClaro*caustica(vMundo.xz*.035)*exp(-prof*.35)*.9*fCau; vec3 ola=oleaje(vMundo.xz)*smoothstep(1.,6.,prof); float cab_=smoothstep(.62,.95,ola.z+.5*texture2D(uRuidoTex,vMundo.xz*.06+uTiempo*.015).a-.14)*smoothstep(700.,60.,distA); col+=gClaro*ola.z*.10; col=mix(col,vec3(.85),max(esp*.75,cab_*.3)); diffuseColor.rgb=col;`,
     rug: 'rug=mix(.2,mix(.06,.35,esp)+.1*smoothstep(100.,900.,distA),fRug);',
     nor: `vec2 w=vMundo.xz; float t=uTiempo; float at=1./(1.+distA*.006);
-    vec2 g=texture2D(uRuidoTex,w*.021+t*vec2(.006,.004)).ra+texture2D(uRuidoTex,w*.053-t*vec2(.009,.006)).ar+texture2D(uRuidoTex,w*.17+t*vec2(.02,-.015)).rg*.5-1.25;
+    vec2 g=texture2D(uRuidoTex,w*.021+t*vec2(.006,.004)).ra+texture2D(uRuidoTex,w*.053-t*vec2(.009,.006)).ar+texture2D(uRuidoTex,w*.17+t*vec2(.02,-.015)).rg*.5-1.25; g+=ola.xy*.55;
     nor=normalize(nor+mat3(viewMatrix)*vec3(g.x,0.,g.y)*.34*at*mix(.25,1.,fNorm));`,
     luz: `{ vec3 vi=normalize(vViewPosition); float ct=max(dot(normalize(normal),vi),0.),F=.02+.98*pow(1.-ct,5.); vec3 nw=(vec4(normal,0.)*viewMatrix).xyz;
       if(gEspejo*fRef*(1.-uEspVia)>.5) luz=mix(luz,reflejoPlano(nw.xz*.09,.25),F*.85*(1.-esp)); }`,
@@ -370,6 +385,8 @@ export function material(tipo, params = {}, extra = {}) {
     if(uLavaL.y>0.){ float al=max(vMundo.y-uLavaL.x,0.); luz+=diffuseColor.rgb*vec3(1.,.25,.045)*uLavaL.y*(exp(-al*.16)+.16*exp(-al*.018))*(.62-.42*normalize(vNorM).y)${esCoche ? '*.3' : ''}; }
     if(uCauFuerza>0.&&vMundo.y<uAgua) luz+=diffuseColor.rgb*uSolCol*caustica(vMundo.xz*.06+vMundo.y*.02)*uCauFuerza*fCau*clamp(vNorM.y*.8+.35,0.,1.);
     ${tipo === 'agua' || tipo === 'lava' || tipo === 'rio' || tipo === 'ladera' ? '' : `if(uSonda>0.){ float ds=length(vMundo-uViaO); if(ds<60.){ vec3 nW=(vec4(normalize(normal),0.)*viewMatrix).xyz; luz+=diffuseColor.rgb*min(textureLod(uVivo,nW,uNivS).rgb,vec3(5.))*uSonda*smoothstep(60.,12.,ds)*${esCoche ? '1.' : '.7'}; } }`}
+    ${tipo === 'tunel' || tipo === 'lava' || tipo === 'rio' ? '' : `if(uFaroC.r>0.){ vec3 dF=vMundo-uFaro.xyz; float lF=length(dF.xz); vec2 hF=vec2(sin(uFaro.w),cos(uFaro.w)); float aF=abs(dot(dF.xz/max(lF,1.),hF)), kF=smoothstep(.9925,.9995,aF)*exp(-lF*.0045)*smoothstep(4.,30.,lF);
+      if(kF>.002){ vec3 lV=-normalize(dF); luz+=uFaroC*kF*(diffuseColor.rgb*(.25+.75*max(dot(normalize(vNorM),lV),0.))${tipo === 'agua' ? '+pow(max(dot(normalize((vec4(normal,0.)*viewMatrix).xyz),normalize(lV+normalize(cameraPosition-vMundo))),0.),70.)*1.6+.02' : ''}); } }`}
     ${T.luz || ''}
     outgoingLight=luz;
     #include <opaque_fragment>

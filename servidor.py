@@ -1,9 +1,14 @@
 # servidor.py — Salas para jugar juntos: sirve el juego y reparte los mensajes entre los aparatos. Solo Python, sin instalar nada.
 # En casa: servidor.py [puerto] [--sin-abrir]; solo lo ve quien esté en la misma wifi. En internet (Render): lo mismo, con PORT y ORIGENES en el entorno.
-import base64, hashlib, http.server, ipaddress, itertools, json, os, queue, secrets, socket, struct, sys, threading, time, webbrowser
+import base64, functools, gzip, hashlib, http.server, ipaddress, itertools, json, os, queue, secrets, socket, struct, sys, threading, time, webbrowser
 RAIZ = os.path.dirname(os.path.abspath(__file__))
 PUBLICO = ('css', 'js', 'libs', 'datos', 'modelos', 'texturas', 'fotos', 'index.html', 'icono.svg', 'iconos', 'manifest.webmanifest', 'sw.js')  # lo demás de la carpeta no se enseña
 MAX_GENTE, MAX_MENSAJE = 8, 16384
+
+TEXTO = {'.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml'}  # van comprimidos: three.js pasa de 2,4 a 0,5 MB
+@functools.lru_cache(256)
+def comprimido(ruta, fecha):
+    with open(ruta, 'rb') as f: return gzip.compress(f.read(), 6)
 
 def mi_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -122,7 +127,14 @@ class H(http.server.SimpleHTTPRequestHandler):
         if s.path == '/': s.send_response(302); s.send_header('Location', '/index.html?wifi'); s.send_header('Content-Length', '0'); s.end_headers(); return
         real = os.path.relpath(s.translate_path(s.path), RAIZ).replace(os.sep, '/')
         if real.split('/')[0] not in PUBLICO: return s.send_error(404)
+        lleno, tipo = os.path.join(RAIZ, real), TEXTO.get(os.path.splitext(real)[1])
+        if tipo and 'gzip' in s.headers.get('Accept-Encoding', '') and os.path.isfile(lleno): return s.texto(lleno, tipo)
         super().do_GET() if s.command == 'GET' else super().do_HEAD()
+    def texto(s, ruta, tipo):
+        m = os.stat(ruta); marca = f'"{m.st_mtime_ns:x}-{m.st_size:x}"'
+        if s.headers.get('If-None-Match') == marca: s.send_response(304); s.send_header('ETag', marca); s.end_headers(); return
+        b = comprimido(ruta, m.st_mtime_ns); s.send_response(200); s.send_header('Content-Type', tipo + '; charset=utf-8'); s.send_header('Content-Encoding', 'gzip'); s.send_header('Vary', 'Accept-Encoding'); s.send_header('ETag', marca); s.send_header('Content-Length', str(len(b))); s.end_headers()
+        if s.command == 'GET': s.wfile.write(b)
     def enlace(s):
         clave, origen = s.headers.get('Sec-WebSocket-Key'), s.headers.get('Origin', '')
         if not clave or origen not in ORIGENES and origen.split('//')[-1] != s.headers.get('Host'): return s.send_error(403)  # otra página abierta en el teléfono no puede entrar en las salas

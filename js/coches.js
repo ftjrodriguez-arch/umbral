@@ -4,12 +4,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { material } from './mundo/materiales.js';
 import { lim, mezcla } from './nucleo/util.js';
+import { aGlb } from './nucleo/ligero.js';
 
 const modelos = {}, cargador = new GLTFLoader();
+const abre = async (n) => { const r = await fetch(`modelos/${n}.bin`); if (!r.ok) throw new Error('modelos/' + n); return cargador.parseAsync(await aGlb(r.body), ''); };
 const pedidos = {};
 export async function cargarModelos(lista, avance) { // cada archivo se pide una sola vez
   let n = 0; await Promise.all(lista.map(async (a) => {
-    await (pedidos[a] ||= cargador.loadAsync(`modelos/${a}.glb`).then((g) => { modelos[a] = a === 'cabina' ? g.scene : compactar(g.scene); }, () => { delete pedidos[a]; console.warn('Falta el modelo', a); }));
+    await (pedidos[a] ||= abre(a).then((g) => { modelos[a] = a === 'cabina' ? g.scene : compactar(g.scene); }, () => { delete pedidos[a]; console.warn('Falta el modelo', a); }));
     avance?.(++n / lista.length);
   }));
 }
@@ -71,7 +73,7 @@ const letra = () => matLetra ||= (() => { const c = document.createElement('canv
 // Pinza de freno: un sector que abraza el disco, por detrás de los radios. rl: radio de la llanta; w: medio ancho de la rueda; l: lado
 function pinza(rl, w, l) { const f = new THREE.Shape(), a = 0.62, R1 = rl - 0.034, R0 = rl * 0.5, fuera = 0.84 * w - 0.056, g = (f.absarc(0, 0, R1, -a, a, false), f.absarc(0, 0, R0, a, -a, true), new THREE.ExtrudeGeometry(f, { depth: 0.066, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 1, curveSegments: 8 })); return g.rotateY(Math.PI / 2).translate(l > 0 ? fuera - 0.071 : 0.005 - fuera, 0, 0); }
 let matClaro = null; // cristal del tráfico: se ve quién conduce
-const placas = new Map(); // dónde cabe en cada modelo: [y, z] o null
+const PLACAS = { coloso: [0.76, -2.5], musculo: [0.94, -2.438], rally: [0.4, -2.045], voltio: [0.46, -2.352] }; // [altura, z] del hueco plano de la trasera; los demás no tienen. Buscarlo con rayos costaba 4 s al empezar a correr
 export function crearVista(o) { // o: { modelo, color, huecos:{frontal:armaId|null,…}, stats }
   const base = modelos[o.modelo] || modelos.cuna || new THREE.Group(), g = base.clone(true), grupo = new THREE.Group();
   const pint = material('coche', { color: o.color, roughness: o.modelo === 'coloso' ? 0.55 : 0.34, metalness: 0.45, clearcoat: o.modelo === 'coloso' ? 0.25 : 1, clearcoatRoughness: 0.05, envMapIntensity: 1.15 });
@@ -81,9 +83,7 @@ export function crearVista(o) { // o: { modelo, color, huecos:{frontal:armaId|nu
   const ruedas = ['rueda_di', 'rueda_dd', 'rueda_d', 'rueda_ti', 'rueda_td', 'rueda_t'].map(de).filter(Boolean).map((q) => { q.rotation.order = 'YXZ'; const b = new THREE.Box3().setFromObject(q); return { q, radio: Math.max(0.1, (b.max.y - b.min.y) / 2), gira: q.name[6] === 'd' }; });
   // Discos de giro: solo en la cara de fuera (en las motos, las dos) y solo de cerca (c.cerca). El Aro no tiene llanta que emborronar
   const giros = o.modelo === 'aro' ? [] : ruedas.flatMap(({ q, radio }) => { const m = material('coche', { map: discoGiro(), roughness: 0.3, metalness: 0.7, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, blendAlpha: 0 }), b = new THREE.Box3().setFromObject(q), w = (b.max.x - b.min.x) / 2; return (moto ? [-1, 1] : [Math.sign(q.position.x) || 1]).map((s) => { const d = new THREE.Mesh(new THREE.CircleGeometry(radio * 0.66, 28), m); d.rotation.y = s * Math.PI / 2; d.position.x = s * w * 1.0; d.visible = false; q.add(d); return { d, m }; }); });
-  // Matrícula: se busca en la trasera el sitio más plano y vertical del centro
-  let placa = null, mPlaca = null; if (!placas.has(o.modelo)) placas.set(o.modelo, (() => { if (moto || st.flota || !st.largo || o.modelo === 'jefe') return null; g.updateMatrixWorld(true); const ra = new THREE.Raycaster(), D = new THREE.Vector3(0, 0, 1); let me = null, mv = 0.05, R0 = 9; const mide = (x, y) => { ra.set(new THREE.Vector3(x, y, -6), D); const h = ra.intersectObject(g, true).find((i) => i.object.visible && !i.object.userData.sombra); return h && h.object.material !== piloto && h.object.material !== acento && h.point.z < 0.9 - largo / 2 ? h.point.z : R0++; }; for (let y = 0.34; y < 0.95; y += 0.03) { const z = [-0.24, -0.12, 0, 0.12, 0.24].flatMap((x) => [-3, -2, -1, 0, 1, 2, 3].map((i) => mide(x, y + i * 0.021))), a = Math.min(...z), v = Math.max(...z) - a; if (v < mv) { mv = v; me = [y, a]; } } return me; })());
-  const sitio = placas.get(o.modelo); if (sitio) { const n = [...(o.modelo + o.color)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9000, 7) + 1000; placa = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.125), mPlaca = material('coche', { map: matricula(o.modelo[0].toUpperCase() + 'U ' + n), roughness: 0.45, emissive: '#fff', emissiveIntensity: 0.0 })); placa.rotation.y = Math.PI; placa.position.set(0, sitio[0], sitio[1] - 0.008); g.add(placa); }
+  let placa = null, mPlaca = null; const sitio = PLACAS[o.modelo]; if (sitio) { const n = [...(o.modelo + o.color)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9000, 7) + 1000; placa = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.125), mPlaca = material('coche', { map: matricula(o.modelo[0].toUpperCase() + 'U ' + n), roughness: 0.45, emissive: '#fff', emissiveIntensity: 0.0 })); placa.rotation.y = Math.PI; placa.position.set(0, sitio[0], sitio[1] - 0.008); g.add(placa); }
   // De cerca y despacio: letras del neumático y pinzas. A más velocidad las tapa el disco de giro y no se dibujan
   const cercanos = []; if (LETRAS.has(o.modelo)) for (const { q, radio, gira } of ruedas) {
     const w = giros.find((k) => k.d.parent === q).d.position.x, l = Math.sign(w), rl = radio * 0.66, h = radio - rl, an = new THREE.Mesh(new THREE.RingGeometry(rl + h * 0.2, radio - h * 0.2, 48), letra()); an.rotation.y = l * Math.PI / 2; an.position.x = w + l * 0.002; q.add(an); cercanos.push({ m: an });
@@ -135,7 +135,7 @@ export function crearVista(o) { // o: { modelo, color, huecos:{frontal:armaId|nu
       giro += ((e.giro || 0) * 0.42 * (1 - Math.min(0.7, Math.abs(c.vel) / 110)) - giro) * Math.min(1, dt * 12); rod += c.vel * dt;
       const gd = ejeDir.y ? giro * 0.5 : giro; for (const r of ruedas) { r.q.rotation.x = rod / r.radio; if (r.gira) r.q.rotation.y = -gd; } for (const p of cercanos) if (p.gira) p.m.rotation.y = -gd;
       const gm = ejeDir.y ? -gd : lim(giro * 1.6, -0.35, 0.35);
-      if (man && Math.abs(gm - girado) > 0.001) {
+      if (man && !lejos && Math.abs(gm - girado) > 0.001) {
         girado = gm; man.quaternion.copy(man0).multiply(qd.setFromAxisAngle(ejeDir, gm)); man.updateMatrix();
         if (bra) { mB.copy(B0).invert().multiply(man.matrix).multiply(M0).multiply(B0); for (const { p, b } of piel) { for (let i = 0; i < b.count; i++) { const w = THREE.MathUtils.smoothstep((b.getZ(i) - zA) / (zB - zA), 0.3, 0.68); vB.fromBufferAttribute(b, i); const x = vB.x, y = vB.y, z = vB.z; vB.applyMatrix4(mB); p.setXYZ(i, x + (vB.x - x) * w, y + (vB.y - y) * w, z + (vB.z - z) * w); } p.needsUpdate = true; } }
       }

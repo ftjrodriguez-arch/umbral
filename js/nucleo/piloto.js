@@ -3,7 +3,8 @@ import { lim, acercar, suave } from './util.js';
 import { agarreEn } from './fisica.js';
 
 // mejoras: nivel de las piezas de los rivales; ritmo: parte del límite que se atreven a usar; goma: cuánto aflojan delante y aprietan detrás
-export const DIFICULTAD = { facil: { mejoras: 0, ritmo: 0.80, punteria: 0.35, goma: 0.10 }, normal: { mejoras: 2, ritmo: 0.82, punteria: 0.5, goma: 0.10 }, dificil: { mejoras: 3, ritmo: 0.91, punteria: 0.75, goma: 0.16 } };
+// ayuda: cuánto sigue la vía el coche del jugador con las manos quietas; muro: cuánto frena rozarlo. En Fácil se gana casi solo; en las demás hay que girar
+export const DIFICULTAD = { facil: { ayuda: 1, muro: 1, mejoras: 0, ritmo: 0.80, punteria: 0.35, goma: 0.10 }, normal: { ayuda: 0.6, muro: 1.5, mejoras: 2, ritmo: 0.82, punteria: 0.5, goma: 0.10 }, dificil: { ayuda: 0.6, muro: 2, mejoras: 3, ritmo: 0.91, punteria: 0.75, goma: 0.16 } };
 
 export function crearPiloto(nivel, azar, i) {
   return { ...DIFICULTAD[nivel], ritmoPropio: 1 - i * 0.012 + (azar() - 0.5) * 0.02, carril: (azar() - 0.5) * 6, cambio: 2 + azar() * 4, espera: 4 + azar() * 6, atasco: 0, azar };
@@ -22,7 +23,7 @@ export function pensar(c, p, t, clima, coches, jugador, dt) {
     const ds = t.dif(o.s, c.s), rel = c.vel - (o.sentido === -1 ? -Math.abs(o.vel) : o.vel);
     if (ds > 0 && ds < 10 + rel * 1.5 && rel > -2 && Math.abs(o.d - c.d) < 2.8) { d = o.d + (o.d > 0 ? -3.6 : 3.6); if (ds < 9 && rel > 3) e.freno = 0.5; }
   }
-  d = lim(d, -lado, lado);
+  d = t.esquiva(c.s, lim(d, -lado, lado), 1.9, 12 + v); // la isleta, por el lado en que ya va
   const q = t.punto(c.s + mira, d), a = Math.atan2(q.x - c.x, q.z - c.z); let g = a - c.rumbo; g = Math.atan2(Math.sin(g), Math.cos(g));
   const des = -g * 3.4; e.giro = acercar(e.giro, lim(des, -1, 1), dt * 7);
 
@@ -77,7 +78,7 @@ export function pasoTrafico(c, t, dt, otros) {
       if (o === c || o.sentido !== c.sentido || Math.abs(o.d - c.d) > 2.6) continue;
       const q = t.dif(o.s, c.s) * c.sentido; if (q > 0 && q < 16) obj = Math.min(obj, o.golpe > 0 ? 0 : o.vel * (q < 11 ? 0.8 : 1));
     }
-    c.vel = acercar(c.vel, obj, 7 * dt); c.s = t.vuelta(c.s + c.vel * c.sentido * dt); c.d = acercar(c.d, c.carril, 2.2 * dt);
+    c.vel = acercar(c.vel, obj, 7 * dt); c.s = t.vuelta(c.s + c.vel * c.sentido * dt); c.d = acercar(c.d, t.esquiva(c.s, c.carril, 1.8, 60), 2.2 * dt);
     p = t.punto(c.s, c.d); c.rumbo = p.rumbo + (c.sentido < 0 ? Math.PI : 0);
     c.vx = p.tx * c.vel * c.sentido; c.vz = p.tz * c.vel * c.sentido; c.avance = c.s;
   }

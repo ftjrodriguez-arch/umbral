@@ -58,3 +58,4 @@ export function crearFantasma(texto) {
     }
   };
 }
+export const claveFantasma = (p) => 'umbral.fantasma.' + p.id + (p.rev ? '.' + p.rev : ''); // p: la pista. Al cambiar su trazado (rev), el fantasma viejo no sirve

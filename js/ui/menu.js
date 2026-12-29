@@ -6,6 +6,8 @@ import { jefePara, vidaJefe } from '../nucleo/jefe.js';
 import { icono, mapaSvg, TIPO_ARMA } from './iconos.js';
 import { tiempoTxt } from './hud.js';
 import { qrSvg } from '../nucleo/qr.js';
+import { claveFantasma } from '../nucleo/fantasma.js';
+import { sigue } from '../nucleo/sigue.js';
 
 const NOMBRE_SUP = { asfalto: 'asfalto', mojado: 'mojado', nieve: 'nieve', arena: 'arena', ceniza: 'ceniza', fondo: 'fondo marino', luna: 'polvo lunar' };
 const TIPO_COCHE = { coche: 'Coche', moto: 'Moto', tres: 'Tres ruedas', futuro: 'Futurista' };
@@ -36,7 +38,7 @@ const CAMARAS = [[1, '1.ª persona'], [0, '3.ª persona'], [5, 'Satélite'], [3,
 const DE_CAMARA = { 1: 'A los mandos, desde dentro del vehículo.', 0: 'Detrás del vehículo.', 5: 'Desde arriba del todo, como un mapa que te sigue.', 3: 'Alta y por detrás: se ve el coche y lo que viene.', 4: 'Sobre el morro.', 2: 'Desde un lado.' };
 const DIF = { facil: 'Fácil', normal: 'Normal', dificil: 'Difícil' };
 const hayAlmacen = () => { try { localStorage.setItem('umbral.prueba', '1'); localStorage.removeItem('umbral.prueba'); return true; } catch { return false; } };
-function fantasmaDe(id) { try { const f = JSON.parse(localStorage.getItem('umbral.fantasma.' + id)); return f?.texto ? f : null; } catch { return null; } }
+function fantasmaDe(p) { try { const f = JSON.parse(localStorage.getItem(claveFantasma(p))); return f?.texto ? f : null; } catch { return null; } }
 
 // Una copia de partida viene de fuera: se exige que lo parezca y se descarta lo que no esté en el catálogo
 export function leerCopia(texto, D) {
@@ -76,13 +78,13 @@ export function crearMenu(raiz, op) {
   const cortina = document.createElement('div'), cartel = document.createElement('div'); cortina.id = 'cortina'; cortina.innerHTML = '<i></i><i></i><i></i>'; cartel.id = 'cartel'; for (const q of [cortina, cartel]) { q.setAttribute('aria-hidden', 'true'); raiz.after(q); }
   if (op.estrella) cartel.innerHTML = `<small>El más rápido</small><b>${esc(op.estrella.nombre)}</b><span><u>0</u> km/h</span>`;
   const corre = () => { cortina.className = ''; void cortina.offsetWidth; cortina.className = 'va'; };
-  let conCartel = false, tMapa = 0, asoma = false;
+  let conCartel = false, tMapa = 0, asoma = false, viva = false;
   function plano(b, repite) {
     conCartel = b; if (repite && pantalla === 'inicio' && !asoma) paisaje(); b &&= pantalla === 'inicio' && !asoma && !!op.estrella; if (cartel.classList.contains('on') === b) return; cartel.classList.toggle('on', b); if (!b) return;
     const u = cartel.querySelector('u'), t0 = performance.now(), sube = () => { const k = reducido() ? 1 : Math.min(1, (performance.now() - t0) / 1100); u.textContent = Math.round(op.estrella.kmh * (1 - (1 - k) ** 3)); if (k < 1 && cartel.classList.contains('on')) requestAnimationFrame(sube); }; sube();
   }
   // La portada: el paisaje del mapa elegido unos segundos, luego el tráiler entero, y vuelta a empezar
-  function paisaje() { clearTimeout(tMapa); asoma = true; plano(false); ponerFondo(); tMapa = setTimeout(() => { asoma = false; if (pantalla === 'inicio') { corre(); op.alTrailer?.(); ponerFondo(); } }, 7000); }
+  function paisaje() { clearTimeout(tMapa); asoma = true; plano(false); ponerFondo(); const sigue = () => { if (op.vestido && !op.vestido()) { tMapa = setTimeout(sigue, 700); return; } /* aún sin texturas: sigue la foto */ asoma = false; if (pantalla === 'inicio') { corre(); op.alTrailer?.(); ponerFondo(); } }; tMapa = setTimeout(sigue, E.pista === 'costa' ? 20000 : 7000); } // la cornisa, tres pasadas del faro
   const voz = document.createElement('p');
   voz.className = 'sr'; voz.setAttribute('aria-live', 'polite'); raiz.after(voz);
   const mapa = (p) => mapas[p.id] ||= mapaSvg(crearTrazado(p));
@@ -118,10 +120,10 @@ export function crearMenu(raiz, op) {
   // La foto del mapa elegido llena el fondo. Vive fuera del menú para que repintar no la haga parpadear
   const fondo = document.createElement('div'); fondo.id = 'fondo'; fondo.hidden = true; raiz.before(fondo);
   function ponerFondo() {
-    fondo.hidden = !(['pistas', 'crono'].includes(pantalla) || asoma && pantalla === 'inicio'); if (fondo.hidden) return;
-    let im = fondo.querySelector(`[data-v="${E.pista}"]`);
-    if (!im) { im = new Image(); im.alt = ''; im.dataset.v = E.pista; im.src = `fotos/${E.pista}.jpg`; fondo.append(im); }
-    im.decode().catch(() => {}).then(() => { for (const x of fondo.children) x.classList.toggle('on', x.dataset.v === E.pista); });
+    fondo.hidden = !(['pistas', 'crono'].includes(pantalla) || asoma && pantalla === 'inicio'); viva = !fondo.hidden && pantalla === 'inicio' && E.pista === 'costa' && !!op.portada?.(); fondo.classList.toggle('viva', viva); if (fondo.hidden) return;
+    const v = pantalla === 'inicio' && E.pista === 'costa' ? 'portada' : E.pista; let im = fondo.querySelector(`[data-v="${v}"]`); // en la bienvenida, la cornisa al anochecer: primero quieta y, en cuanto puede, viva (mundo/portada.js)
+    if (!im) { im = new Image(); im.alt = ''; im.dataset.v = v; im.src = `fotos/${v}.jpg`; fondo.append(im); }
+    im.decode().catch(() => {}).then(() => { for (const x of fondo.children) x.classList.toggle('on', x.dataset.v === v && !viva); });
   }
   const conmutador = (acc, v, titulo, detalle, on) => `<button type="button" role="switch" class="conm" aria-checked="${!!on}" data-a="${acc}" data-v="${v}"><i></i><span><b>${titulo}</b><small>${detalle}</small></span></button>`;
   const opciones = (etiqueta, acc, lista, actual) => `<div class="opc"><span>${etiqueta}</span><div>${lista.map(([v, n]) => boton(acc, n, { v, pulsado: String(v) === String(actual) })).join('')}</div></div>`;
@@ -198,7 +200,7 @@ export function crearMenu(raiz, op) {
 
     crono() {
       const lista = D.pistas.map((p) => {
-        const t = perfil.records[p.id]?.vuelta, f = fantasmaDe(p.id);
+        const t = perfil.records[p.id]?.vuelta, f = fantasmaDe(p);
         return `<button type="button" class="fila t-${p.tema}" data-a="pista" data-v="${p.id}" aria-pressed="${p.id === E.pista}"><span class="nombre"><b>${p.nombre}</b>
           <small>${t ? 'Mejor vuelta ' + tiempoTxt(t) : 'Sin marca'} · ${f ? 'Fantasma ' + tiempoTxt(f.tiempo) : 'Sin fantasma'}</small></span></button>`;
       }).join('');
@@ -231,9 +233,10 @@ export function crearMenu(raiz, op) {
       const p = D.pistas.find((q) => q.id === E.pista), sup = G.SUPERFICIE_DE[p.tema], mio = perfil.coches[perfil.coche].neumatico;
       const n = D.mejoras.neumaticos.find((x) => x.id === mio);
       const prueba = E.probar && D.coches.find((x) => x.id === E.probar), duo = conTeclado && !prueba && E.jugadores === 2;
-      const goma = prueba ? '' : `Llevas neumáticos de ${n.nombre.toLowerCase()}: agarre ${Math.round(n.superficie[sup] * 100)} % aquí.`; // en el teléfono acostado va en la cabecera: abajo no cabe
-      return `${cabecera(prueba ? 'Probar' : 'Pistas', true, (goma && `<p class="goma${n.superficie[sup] < 0.9 ? ' floja' : ''}">${goma}</p>`) + saldo())}<div class="panel pistas">${prueba ? `<p class="nota">Prueba libre con ${prueba.nombre}: de serie, sin premio, récord ni retos.</p>` : duo ? '<p class="nota">Dos jugadores en pantalla partida, con las mismas mejoras y armas. Sin premio, récord ni retos. Los mandos de cada uno están en Ajustes › Controles.</p>' : ''}<div class="fichas">${fichas}</div>
-        <p class="resumen">${p.resumen} <span>${goma}</span></p>
+      const mejor = G.mejorNeumatico(sup, D), mal = !prueba && n.superficie[sup] < 0.9 && mejor.id !== mio, tengo = perfil.coches[perfil.coche].neumaticos.includes(mejor.id), falta = tengo ? 0 : mejor.precio - perfil.dinero, pc = Math.round(n.superficie[sup] * 100);
+      const goma = prueba ? '' : mal ? `<b>Mal agarre: ${pc} %</b>${boton('goma', falta > 0 ? `Te faltan ${din(falta)} para los de ${mejor.nombre.toLowerCase()}` : `Montar los de ${mejor.nombre.toLowerCase()}${tengo ? '' : ' ' + din(mejor.precio)}`, { v: mejor.id, off: falta > 0 })}` : `Neumáticos de ${n.nombre.toLowerCase()}: agarre ${pc} %`; // en el teléfono acostado va en la cabecera: abajo no cabe
+      return `${cabecera(prueba ? 'Probar' : 'Pistas', true, (goma && `<div class="goma${mal ? ' floja' : ''}">${goma}</div>`) + saldo())}<div class="panel pistas">${prueba ? `<p class="nota">Prueba libre con ${prueba.nombre}: de serie, sin premio, récord ni retos.</p>` : duo ? '<p class="nota">Dos jugadores en pantalla partida, con las mismas mejoras y armas. Sin premio, récord ni retos. Los mandos de cada uno están en Ajustes › Controles.</p>' : ''}<div class="fichas">${fichas}</div>
+        <div class="resumen"><p>${p.resumen}</p>${goma && `<div class="goma${mal ? ' floja' : ''}">${goma}</div>`}</div>
         <div class="previa">${conTeclado && !prueba ? opciones('Jugadores', 'jugadores', [[1, 1], [2, 2]], E.jugadores) : ''}${opciones('Vueltas', 'vueltas', [1, 2, 3, 5].map((v) => [v, v]), E.vueltas)}
           ${opciones('Rivales', 'rivales', [0, 3, 5, 7].map((v) => [v, v]), E.rivales)}
           ${opciones('Dificultad', 'dificultad', [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], E.dificultad)}
@@ -278,7 +281,7 @@ export function crearMenu(raiz, op) {
         filtro = G.HUECOS.map((h) => boton('hueco', NOMBRE_HUECO[h], { v: h, pulsado: h === E.hueco })).join('');
         cuerpo = D.armas.filter((a) => a.hueco === E.hueco).map((a) => {
             const n = perfil.armas[a.id] || 0, puesta = mio.huecos[E.hueco] === a.id, x = armaEnNivel(a, n || 1), sig = n && a.niveles[n];
-            const datos = a.tipo === 'escudo' ? `Dura ${x.duracion} s · recarga ${x.recarga} s` : a.tipo === 'mancha' ? `${x.municion} cargas · recarga ${x.recarga} s` : `Daño ${x.dano}${x.cantidad > 1 ? ' ×' + x.cantidad : ''} · munición ${x.municion} · recarga ${x.recarga} s`;
+            const datos = a.tipo === 'escudo' ? `Dura ${x.duracion} s · recarga ${x.recarga} s` : a.tipo === 'mancha' ? `${x.municion} cargas · recarga ${x.recarga} s` : `Daño ${String(x.dano).replace('.', ',')}${x.cantidad > 1 ? ' ×' + x.cantidad : ''} · munición ${x.municion} · recarga ${x.recarga} s`;
             return `<div class="fila arma${puesta ? ' sel' : ''}"><span class="ico">${icono(a.tipo)}</span><div class="nombre"><b>${a.nombre}${n ? ` <i>Nv ${n}</i>` : ''}</b><small>${a.descripcion}</small><small>${datos}</small>${sig ? `<small class="sig">Siguiente: ${sig.texto}</small>` : ''}</div>
               <div class="acc">${n ? boton('equipar', puesta ? 'Quitar' : 'Montar', { v: puesta ? '' : a.id }) : boton('comprarArma', din(a.precio), { v: a.id, off: perfil.dinero < a.precio, clase: 'compra', etiqueta: `Comprar ${a.nombre} por ${a.precio}` })}
               ${sig ? boton('mejorarArma', 'Mejorar ' + din(sig.precio), { v: a.id, off: perfil.dinero < sig.precio, clase: 'compra' }) : ''}</div></div>`;
@@ -308,7 +311,7 @@ export function crearMenu(raiz, op) {
       else if (E.ajustes === 'sonido') cuerpo = ['general', 'motor', 'efectos', 'musica'].map((k) => desliza('sonido.' + k, { general: 'General', motor: 'Motor', efectos: 'Efectos', musica: 'Música' }[k], 0, 1, 0.05, pct)).join('');
       else if (E.ajustes === 'controles') cuerpo = opciones('Juego con', 'enQue', [['movil', 'Teléfono'], ['pc', 'Teclado'], ['mando', 'Mando']], E.enQue) + (E.enQue === 'movil' ? tactilHtml(a.controles.tactil) : '') +
         conmutador('control', 'autoAcelerar', 'Acelerar solo', 'Solo frenas y giras', a.controles.autoAcelerar) +
-        conmutador('control', 'ayudaGiro', 'Ayuda en las curvas', 'Sigue la vía, evita volantazos y frena si entras pasado', a.controles.ayudaGiro) +
+        conmutador('control', 'ayudaGiro', 'Ayuda en las curvas', 'Sigue la vía, evita volantazos y frena si entras pasado. Ayuda más en Fácil', a.controles.ayudaGiro) +
         (E.enQue === 'mando' ? '<p class="nota">Gatillos para acelerar y frenar, A nitro, B freno de mano, X / Y / RB armas, LB mirar atrás. Con dos jugadores y un solo mando, el mando es del jugador 2.</p>' : E.enQue === 'movil' ? '' : `<p>Toca una acción y pulsa la tecla que quieras.</p><div class="teclas">${Object.entries({ ...ACCIONES, frontal: 'Disparo frontal', techo: 'Misiles y cohetes', trasero: 'Minas y aceite' }).map(([k, n]) => `<div><span>${n}</span>${boton('tecla', E.escuchando === k ? 'Pulsa una tecla…' : a.controles.teclas[k].map(nombreTecla).join(' · '), { v: k, etiqueta: `${n}: cambiar tecla` })}</div>`).join('')}</div>${boton('teclasDeSerie', 'Teclas de serie')}<p class="nota">Dos jugadores. Jugador 1: WASD, Mayús nitro, Espacio freno de mano, F G H armas, C cámara, R volver. Jugador 2: flechas, L nitro, M freno de mano, K O P armas, U cámara, Retroceso volver. Con un mando, es del jugador 2; con dos, uno para cada uno.</p>`);
       else if (E.ajustes === 'partida') cuerpo = `<p>Dinero, vehículos, mejoras, marcas y ajustes. Los fantasmas no van en la copia.</p>
         <div class="todos">${boton('guardarCopia', 'Guardar copia')}${boton('copiarCopia', 'Copiar texto')}</div>
@@ -325,7 +328,7 @@ export function crearMenu(raiz, op) {
     resultado() {
       const t = info.tabla || [], d = info.desglose || { lineas: [], total: 0 }, modo = info.modo || 'carrera';
       const yo = t.find((f) => f.jugador), c = info.copa, k = info.crono;
-      const titulo = c?.fin ? (c.fin.puesto === 1 ? 'Campeón' : 'Fin de copa') : modo === 'crono' ? 'Contrarreloj' : modo === 'prueba' ? 'Prueba' : modo === 'duelo' || modo === 'wifi' ? 'Gana ' + t[0].nombre : yo?.puesto === 1 ? 'Victoria' : 'Resultado';
+      const titulo = c?.fin ? (c.fin.puesto === 1 ? 'Campeón' : 'Fin de copa') : modo === 'crono' ? 'Contrarreloj' : modo === 'prueba' ? 'Prueba' : modo === 'duelo' ? 'Gana ' + t[0].nombre : modo === 'wifi' ? 'Gana ' + (t.find((f) => f.humano) || t[0]).nombre : yo?.puesto === 1 ? 'Victoria' : 'Resultado';
       const fila = (celdas, mia) => `<tr class="${mia ? 'yo' : ''}">${celdas.map((x) => `<td>${x}</td>`).join('')}</tr>`;
       const tabla = (nombre, cabeza, filas) => `<table><caption class="sr">${nombre}</caption><thead><tr>${cabeza.map((x) => `<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table>`;
       const carrera = modo === 'crono' ? `<div class="crono"><p>Mejor vuelta</p><b>${tiempoTxt(k?.mejor)}</b><p>${k?.nuevo ? 'Nueva marca. ' : ''}${k?.anterior > 0 ? 'Marca anterior ' + tiempoTxt(k.anterior) : 'Primera marca en esta pista'}</p></div>`
@@ -335,9 +338,15 @@ export function crearMenu(raiz, op) {
       const ganado = sinPremio || (modo === 'crono' && !d.total ? '<p>La contrarreloj no da dinero: cuenta la vuelta.</p>' : `<h2>Dinero ganado</h2>${d.lineas.map(([n, v]) => `<p><span>${esc(n)}</span>${din(v)}</p>`).join('')}<p class="suma"><span>Total</span>${din(d.total)}</p>${c?.fin ? `<p class="record"><span>Premio de copa (${c.fin.puesto}.º)</span>${din(c.fin.premio)}</p>` : ''}${info.record ? '<p class="record">Nuevo récord de vuelta</p>' : ''}`);
       const jefe = !info.jefe ? '' : `<h2>Jefe final</h2><p class="record"><span>${info.jefe.nombre}: ${info.jefe.vencido ? 'derrotado' + (info.jefe.por ? ' por ' + esc(info.jefe.por) : '') : modo === 'wifi' ? 'se escapó' : 'se te escapó'}</span>${info.jefe.premio ? din(info.jefe.premio) : ''}</p>`;
       const logros = info.retos?.length ? `<h2>Retos conseguidos</h2>${info.retos.map((r) => `<p class="record"><span>${esc(r.nombre)}</span>${din(r.premio)}</p>`).join('')}` : '';
-      const acciones = c ? (c.fin || !perfil.copa ? boton('aCopas', 'Campeonatos', { clase: 'grande' }) : boton('seguirCopa', 'Siguiente carrera', { clase: 'grande' }) + boton('aCopas', 'Ver copa')) : boton('reiniciar', 'Repetir', { clase: 'grande' });
-      if (modo === 'wifi') return `${cabecera(titulo, false)}<div class="panel resultado">${carrera}<div class="ganado">${sinPremio}${jefe}</div><div class="todos">${boton('salir', 'Volver a la sala', { clase: 'grande' })}</div></div>`;
-      return `${cabecera(titulo, false, saldo())}<div class="panel resultado">${carrera}<div class="ganado">${ganado}${jefe}${logros}</div>${general}
+      const acciones = c ? (c.fin || !perfil.copa ? boton('aCopas', 'Campeonatos', { clase: 'grande' }) : boton('seguirCopa', 'Siguiente carrera', { clase: 'grande' }) + boton('aCopas', 'Ver copa')) : boton('reiniciar', 'Repetir', { clase: modo === 'carrera' ? '' : 'grande' });
+      if (modo === 'wifi') { // el podio es de la familia; los rivales inventados, solo en la tabla
+        const P = t.filter((f) => f.humano).slice(0, 3), manda = S.gente[0]?.id === S.yo, podio = P.length < 2 ? '' : `<ol class="podio">${P.map((f, i) => `<li class="p${i + 1}${f.jugador ? ' yo' : ''}"><b>${esc(f.nombre)}</b><span>${i + 1}</span></li>`).join('')}</ol>`;
+        return `${cabecera(titulo, false)}<div class="panel resultado">${carrera}<div class="ganado">${podio}${jefe}${sinPremio}</div><div class="todos">${manda ? boton('revancha', 'Revancha', { clase: 'grande' }) : ''}${boton('salir', 'Volver a la sala', { clase: manda ? '' : 'grande' })}${manda || !S.gente.length ? '' : `<p class="nota">Si ${esc(S.gente[0].nombre)} pide la revancha, empiezas sin tocar nada.</p>`}</div></div>`;
+      }
+      const q = modo === 'carrera' ? sigue(perfil, D, E.pista) : null, propone = !q ? '' : `<div class="sigue"><button type="button" class="grande t-${q.pista.tema}" data-a="siguiente" data-v="${q.pista.id}"><img src="fotos/${q.pista.id}_mini.jpg" alt="" width="320" height="180"><span><small>Siguiente carrera</small><b>${q.pista.nombre}</b></span></button>
+        ${q.compra ? `<button type="button" data-a="aCompra" data-v="${q.compra.que}|${q.compra.hueco || ''}"><span class="ico">${icono({ coches: 'garaje', armas: 'frontal', neumaticos: 'rueda', mejoras: 'mejoras' }[q.compra.que])}</span><span><small>${q.compra.falta ? `Te faltan ${din(q.compra.falta)} para` : q.compra.precio ? 'Ya puedes comprar' : 'Ya tienes y no llevas'}</small><b>${q.compra.nombre}</b></span></button>` : ''}
+        ${q.reto ? `<button type="button" data-a="aRetos" data-v=""><span class="ico">${icono('retos')}</span><span><small>Reto · ${din(q.reto.premio)}</small><b>${q.reto.nombre}</b><small>${q.reto.detalle}</small></span></button>` : ''}</div>`;
+      return `${cabecera(titulo, false, saldo())}<div class="panel resultado">${carrera}<div class="ganado">${ganado}${jefe}${logros}</div>${general}${propone}
         <div class="todos">${acciones}${boton('aGaraje', 'Garaje')}${boton('salir', 'Menú')}</div></div>`;
     }
   };
@@ -428,6 +437,7 @@ export function crearMenu(raiz, op) {
     comprarCoche: (v) => { E.coche = v; transaccion(G.comprarCoche(perfil, v, D)); },
     mejorar: (v) => transaccion(G.mejorarCoche(perfil, E.coche, v, D)),
     neumatico: (v) => transaccion(G.comprarNeumatico(perfil, E.coche, v, D)),
+    goma: (v) => transaccion(G.comprarNeumatico(perfil, perfil.coche, v, D)),
     hueco: (v) => { E.hueco = v; pintar(); alInicio(); },
     comprarArma: (v) => { const r = G.comprarArma(perfil, v, D); transaccion(r.ok ? G.equiparArma(r.perfil, E.coche, E.hueco, v, D) : r); }, // se compra y se monta
     mejorarArma: (v) => transaccion(G.mejorarArma(perfil, v, D)),
@@ -448,6 +458,10 @@ export function crearMenu(raiz, op) {
     reanudar: () => { cerrar(); op.alReanudar?.(); },
     reiniciar: () => { const va = (jefe) => { cerrar(); op.alReiniciar?.(jefe === undefined ? {} : { jefe }); }; if (pantalla === 'resultado' && ['carrera', 'duelo'].includes(info.modo || 'carrera')) preguntarJefe({ duo: info.modo === 'duelo' }, va); else va(); },
     salir: () => { cerrar(); op.alSalir?.(); },
+    siguiente: (v) => { op.alSalir?.(); E.pista = v; E.probar = null; ACC.correr(); },
+    aCompra: (v) => { const [que, hueco] = v.split('|'); op.alSalir?.(); if (hueco) E.hueco = hueco; abrir('garaje', { pestana: que }); },
+    aRetos: () => { op.alSalir?.(); abrir('retos'); },
+    revancha: () => { const c = info.cfg; op.alSalir?.(); op.sala.empieza(c); },
     aGaraje: () => { op.alSalir?.(); abrir('garaje'); }
   };
   function unirse(t, codigo = '') {
@@ -552,5 +566,5 @@ export function crearMenu(raiz, op) {
     Object.assign(S, o); if (o.codigo || o.aviso) S.invita = ''; if (o.yo && S.invita && S.nombre.trim()) unirse('entra', S.invita); if (o.gente) S.jefe = o.gente[0]?.nombre;
     if (pantalla === 'salas' && S.codigo) abrir('sala'); else if (pantalla === 'sala' && !S.codigo) abrir('salas'); else if (pantalla === 'sala' || pantalla === 'salas') { pintar(); vitrina(); }
   }
-  return { abrir, cerrar, sala, plano, get abierta() { return !!pantalla; }, get pantalla() { return pantalla; }, get pista() { return E.pista; }, get tapado() { return !fondo.hidden && !!fondo.querySelector('.on'); } };
+  return { abrir, cerrar, sala, plano, avisaPortada: () => { if (pantalla === 'inicio' && asoma) ponerFondo(); }, get viva() { return viva && pantalla === 'inicio'; }, get abierta() { return !!pantalla; }, get pantalla() { return pantalla; }, get pista() { return E.pista; }, get tapado() { return !fondo.hidden && !!fondo.querySelector('.on'); } };
 }

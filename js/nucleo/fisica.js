@@ -8,15 +8,15 @@ const BATALLA = 2.6, AGARRE_LAT = 24, AIRE_LAT = 14, AYUDA_CURVA = 0.4; // m/s²
 // Cuanto más corre, más lo aprieta el aire contra el suelo: a partir de 70 km/h las curvas se agarran mejor
 export const apoyo = (v) => 1 + 0.4 * lim((v - 20) / 45, 0, 1);
 
-// Ayuda al giro. Con las manos quietas sigue la vía; si giras hacia la curva, suma; si giras al otro lado, mandas tú.
+// Ayuda al giro. Con las manos quietas sigue la vía (`ayuda`: 0 nada, 1 entera; la pone la dificultad); si giras hacia la curva, suma siempre entera; si giras al otro lado, mandas tú.
 // Si llega más rápido de lo que la curva aguanta, suelta gas y, si hace falta, toca el freno (c.alivio, 0..1).
-export function guiar(c, t, clima, g, dt, ayuda = true) {
+export function guiar(c, t, clima, g, dt, ayuda = 1) {
   const e = c.entrada, v = Math.max(0, c.vel); c.alivio = 0;
   if (ayuda && !c.contramano) {
-    const q = t.punto(c.s + 12 + v * 0.35, lim(c.d * 0.92, 2.6 - t.medio, t.medio - 2.6)); let a = Math.atan2(q.x - c.x, q.z - c.z) - c.rumbo; a = Math.atan2(Math.sin(a), Math.cos(a));
+    const q = t.punto(c.s + 12 + v * 0.35, t.esquiva(c.s + 12, lim(c.d * 0.92, 2.6 - t.medio, t.medio - 2.6), 1.6, v * 0.8)); let a = Math.atan2(q.x - c.x, q.z - c.z) - c.rumbo; a = Math.atan2(Math.sin(a), Math.cos(a));
     // A mucha velocidad, un volantazo no cruza el coche: el giro afloja cuando el morro ya apunta de sobra hacia ese lado (con el freno de mano, no: ahí se quiere derrapar)
     if (v > 20 && !e.mano) { const p = t.punto(c.s + v * 0.35, 0); let h = c.rumbo - p.rumbo; h = -Math.atan2(Math.sin(h), Math.cos(h)) * Math.sign(g); const f = lim((v - 20) / 30, 0, 1); g *= 1 - f * lim((h - 0.06) / 0.14, 0, 1); }
-    if (Math.abs(a) < 1.2) { const b = lim(-a * 2.2 + t.curvatura(c.s + v * 0.12) * v * v / (AGARRE_LAT * agarreEn(c, clima) * apoyo(v) * c.stats.manejo) * AYUDA_CURVA, -0.95, 0.95); g = lim(g + b * (b * g > 0 ? 1 : Math.max(0, 1 - Math.abs(g) * 2) ** 2), -1, 1); }
+    if (Math.abs(a) < 1.2) { const b = lim(-a * 2.2 + t.curvatura(c.s + v * 0.12) * v * v / (AGARRE_LAT * agarreEn(c, clima) * apoyo(v) * c.stats.manejo) * AYUDA_CURVA, -0.95, 0.95); g = lim(g + b * (b * g > 0 ? 1 : ayuda * Math.max(0, 1 - Math.abs(g) * 2) ** 2), -1, 1); }
     if (v > 20 && !e.mano && !c.enAire) {
       const ag = agarreEn(c, clima), cede = c.stats.freno * lim(ag, 0.35, 1.2) * 0.6; let sobra = 0;
       for (let m = 0; m < v * 1.1; m += 6) { const k = Math.abs(t.curvatura(c.s + m)); if (k > 1e-3) sobra = Math.max(sobra, v - Math.sqrt(AGARRE_LAT * ag * apoyo(v) * 0.95 / k + 2 * cede * m)); }
@@ -42,7 +42,7 @@ export function colocar(c, t, s, d) {
   c.vx = c.vy = c.vz = c.velGiro = 0; c.enAire = false; c.tAire = 0;
 }
 
-// clima: { superficie, parche (agarre que queda dentro de un parche), gravedad, viento (m/s²), agua (0..1, suelo mojado por la tormenta) }
+// clima: { superficie, parche (agarre que queda dentro de un parche), gravedad, viento (m/s²), agua (0..1, suelo mojado por la tormenta), muro (cuánto frena rozarlo: 1 en Fácil) }
 export function agarreEn(c, clima) {
   const S = c.stats.superficie, seco = S?.[clima.superficie] ?? 1, w = clima.agua || 0, sup = mezcla(seco, Math.min(seco, S?.mojado ?? 1), w), f = c.stats.flota ? 0.3 : 1; // el que flota apenas nota el suelo
   return c.stats.agarre * mezcla(1, sup, f) * mezcla(1, mezcla(clima.parche, Math.min(clima.parche, 0.55), w), c.parche * f) * (c.resbala > 0 ? 0.28 : 1);
@@ -102,15 +102,16 @@ export function pasoCoche(c, t, clima, dt, tiempo) {
   // Situación en la pista y muros
   const antesS = c.s, q = t.cercano(c.x, c.z, c.s);
   // Lo que ocupa hacia el muro depende de cómo esté girado: de morro, su largo; de lado, su ancho
-  const ru = c.rumbo - Math.atan2(t.enS(t.tx, q.s), t.enS(t.tz, q.s)), lado = t.borde - (Math.abs(Math.cos(ru)) * (st.ancho || 2) + Math.abs(Math.sin(ru)) * (st.largo || 4.4)) / 2;
-  c.enMuro = Math.abs(q.d) > lado - 0.05;
-  if (Math.abs(q.d) > lado) {
-    const sg = Math.sign(q.d), p = t.punto(q.s, sg * lado), rx = -p.tz * sg, rz = p.tx * sg, vn = c.vx * rx + c.vz * rz;
-    c.x = p.x; c.z = p.z; q.d = sg * lado;
+  const ru = c.rumbo - Math.atan2(t.enS(t.tx, q.s), t.enS(t.tz, q.s)), ocupa = (Math.abs(Math.cos(ru)) * (st.ancho || 2) + Math.abs(Math.sin(ru)) * (st.largo || 4.4)) / 2 / t.ancha(q.s), lado = t.borde - ocupa, I = t.isla(q.s), dI = I && q.d - I.d;
+  const enIsla = I && Math.abs(dI) < I.w + ocupa; c.enMuro = Math.abs(q.d) > lado - 0.05 || enIsla;
+  if (Math.abs(q.d) > lado || enIsla) {
+    const sg = enIsla ? -(Math.sign(dI) || 1) : Math.sign(q.d), dm = enIsla ? I.d - sg * (I.w + ocupa) : sg * lado, p = t.punto(q.s, dm), // sg: hacia dónde queda la pared
+      rx = -p.tz * sg, rz = p.tx * sg, vn = c.vx * rx + c.vz * rz;
+    c.x = p.x; c.z = p.z; q.d = dm;
     if (vn > 0) {
       c.vx -= rx * vn * 1.25; c.vz -= rz * vn * 1.25;
-      const roz = Math.max(0.93, 1 - vn * 0.012); if (vn > 1.5) { c.vx *= roz; c.vz *= roz; }
-      c.vx *= 1 - 0.35 * dt; c.vz *= 1 - 0.35 * dt;
+      const mu = clima.muro || 1, roz = Math.max(1 - 0.07 * mu, 1 - vn * 0.012 * mu); if (vn > 1.5) { c.vx *= roz; c.vz *= roz; }
+      c.vx *= 1 - 0.35 * mu * dt; c.vz *= 1 - 0.35 * mu * dt;
       c.choque = vn; c.roce = Math.min(1, Math.abs(c.vel) / 30);
       // El muro endereza el morro para no quedarse clavado
       let g = p.rumbo - c.rumbo; g = Math.atan2(Math.sin(g), Math.cos(g)); if (Math.abs(g) > 1.9) g -= Math.sign(g) * Math.PI; // casi de espaldas: hacia el otro lado

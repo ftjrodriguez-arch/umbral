@@ -21,3 +21,7 @@ export function enTrailer(t) {
 
 // Coches de la sala en parrilla de salida: el tuyo delante y los demás detrás, de dos en dos. n: cuántos → [[x, z], …]
 export const parrilla = (n) => Array.from({ length: n }, (_, i) => { const f = Math.ceil(i / 2); return [i ? (i % 2 ? 1 : -1) * 1.9 : 0, -4.9 * f]; });
+
+const giro = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Luz del faro sobre el rótulo: x, por dónde va (0 principio, 1 final); f, cuánta. `lamp`: dirección del faro a la cámara
+export function luzRotulo(ang, lamp) { let a = giro(ang - lamp); if (Math.abs(a) > Math.PI / 2) a = giro(a + Math.PI); const u = a / 0.34; return { x: 0.5 + u * 0.5, f: Math.exp(-u * u * 0.9) }; }

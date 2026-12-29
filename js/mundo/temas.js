@@ -15,6 +15,7 @@ const caja = [[0, -1.2], [0, 0.95], [0.5, 0.95], [0.5, -5]];
 
 export const TEMAS = {
   costa: {
+    puerta: 'piedra',
     nublado: 1,
     sol: { dir: [0.82, 0.3, -0.42], color: '#ffc890', fuerza: 6.2 }, ambiente: 1.35, faros: 0, relleno: '#4c5a5e',
     cielo: { cenit: '#6189ad', medio: '#b4c2ca', horizonte: '#fbd3a4', nube: '#a7b0c4', nubes: 0.44, nubeSol: 1.9, sombraNube: 0.62, sol: 1.25, suelo: '#8a7a62' },
@@ -50,16 +51,17 @@ export const TEMAS = {
       for (let f = 0; f < 17; f++) hilera(-1, 9.5 + f * 11, pobl(0.37 + f * 0.004), f < 2 ? 4 : 5, () => 1e9);
       for (let f = 0; f < 6; f++) hilera(1, 13 + f * 10.5, (s) => fbm(s * 0.006, 20, 2) > 0.43, 4, (s) => t.enS(t.y, s) + 4);
       hilera(1, 9.5, (s) => s < t.tunel.a - 30 && fbm(s * 0.006, 20, 2) > 0.62, 2, (s) => t.enS(t.y, s) + 14);
-      k.colgantes(1500, -1, 0.15, (s) => 3.5 * (0.27 + 0.73 * suave(0.42, 0.5, fbm(s * 0.007, 4, 2))), ['#b23a72', '#c4557f', '#cc8440', '#9c3f80']); k.colgantes(900, 1, 0.45, () => 0.8, ['#c4557f', '#b23a72', '#dcc8b8']);
+      k.colgantes(1500, -1, 0.15, (s) => 3.5 * (0.27 + 0.73 * suave(0.42, 0.5, fbm(s * 0.007, 4, 2))), ['#b23a72', '#c4557f', '#cc8440', '#9c3f80']); k.colgantes(900, 1, 0.45, () => 0.8, ['#c4557f', '#b23a72', '#d9803c']);
       k.espesura(2600, 0, [1.2, 11], [['helecho', 0.7, 1.4, ['#7f9a78', '#8fa88a', '#6f8a5a']], ['mata', 0.5, 1.1, ['#6f7a35', '#8a9a3c', '#b8a83c']]]); k.aves({ color: '#e9ebee', tam: 0.75 });
       k.hierba(9000, ['#8f9a48', '#a8a458', '#7b8a3c', '#b7a765'], [1.2, 20]);
       for (let i = 0; i < 3600; i++) { const s = az() * t.largo, l = az() < 0.72 ? -1 : 1, e = l < 0 ? 3 + az() * 130 : 2 + az() * 14, p = t.punto(s, l * (t.borde + e)), y = k.alt(p.x, p.z); if (y < 3 || !k.libre(p.x, p.z, 2) || ocupa.has(celda(p.x, p.z))) continue; const r = az(); k.poner(r < 0.62 ? 'mata' : r < 0.78 ? 'cipres' : r < 0.9 ? 'sombrilla' : 'redonda', p.x, y - 0.2, p.z, { e: r < 0.62 ? 0.8 + az() * 1.8 : 0.75 + az() * 0.5, ry: az() * 6, c: ['#6f7a35', '#5b6b33', '#7f8440', '#4d6136'][Math.floor(az() * 4)] }); }
       for (let i = 0; i < 420; i++) { const s = az() * t.largo, p = t.punto(s, t.borde + 9 + az() * 42), y = k.alt(p.x, p.z); if (k.libre(p.x, p.z, 5)) k.poner('roca', p.x, y - 0.5, p.z, { e: 1.5 + az() * 5, ry: az() * 6, c: '#a3825f' }); }
       for (let i = 0; i < 260; i++) { const s = az() * t.largo, p = t.punto(s, t.borde + 45 + az() * 300); if (k.alt(p.x, p.z) < -3 && k.libre(p.x, p.z, 50)) k.poner('barca', p.x, 0, p.z, { e: 0.8 + az() * 1.4, ry: az() * 6, c: ['#e9e4d8', '#2f5f77', '#a8452f'][Math.floor(az() * 3)] }); }
-      k.farolas(46, 1, 'farol'); k.carteles(['CAFÉ OLIVA', 'ACEITES MARLA', 'HOTEL FARO 9', 'SAL DEL SUR', 'GELATI NONA'], 40); k.anillo(2100, 560, 4, '#8c8a6a', '#9a917f', 1, [0, 250]);
+      k.faro({ fuerza: 1.5, luz: 7 }); k.farolas(46, 1, 'farol'); k.carteles(['CAFÉ OLIVA', 'ACEITES MARLA', 'HOTEL FARO 9', 'SAL DEL SUR', 'GELATI NONA'], 40); k.anillo(2100, 560, 4, '#8c8a6a', '#9a917f', 1, [0, 250]);
     },
   },
   ciudad: {
+    puerta: 'neon',
     nublado: 0.25, celda: 480,
     sol: { dir: [-0.5, 0.42, 0.5], color: '#8fa6ff', fuerza: 0.75 }, ambiente: 1.5, faros: 1, relleno: '#5a679c', lamp: [19, 6.6, 8.4, 9, '#ffd9b0'],
     cielo: { cenit: '#0a1a3c', medio: '#1c3f7c', horizonte: '#6a6488', nube: '#26335c', nubes: 0.45, nubeSol: 0.16, estrellas: 0.5, sol: 0.4, disco: 0.9997, suelo: '#0a0c18' },
@@ -81,12 +83,13 @@ export const TEMAS = {
       for (const [a, b] of [[0.19, 0.29], [0.5, 0.6], [0.74, 0.8]]) for (let s = a * t.largo, i = 0; s < b * t.largo; s += 23, i++) k.arco(i % 2 ? 'aroNaranja' : 'aroMenta', s);
       k.muro([[8, 12], [10.6, 12], [10.6, 13.4], [8, 13.4], [8, 12]], -1, 'metal'); k.muro([[8.2, 11.9], [10.4, 11.9]], -1, 'luzRiel'); k.muro([[7.96, 13.0], [7.96, 13.22]], -1, 'luzRiel');
       for (let s = 10; s < t.largo; s += 34) if (!t.enTunel(s) && !t.enTunel(s + 20)) { const p = t.punto(s, -(t.borde + 9.3)); k.poner('poste', p.x, 0, p.z, { e: [1.5, p.y + 12, 1.5], c: '#5a5f6c' }); }
-      k.tren(); k.farolas(38, 1, 'farolBlanco'); k.neones(320); k.semaforos(290); { const L = t.largo; k.comercios(-1, [[24, 150], [0.12, 0.18], [0.3, 0.4], [0.44, 0.49], [0.61, 0.7], [0.82, 0.87]].map((q) => q[1] < 1 ? q.map((f) => f * L) : q)); k.comercios(1, [[40, 120], [0.14, 0.18], [0.33, 0.37], [0.62, 0.66]].map((q) => q[1] < 1 ? q.map((f) => f * L) : q)); }
+      k.tren(); k.farolas(38, 1, 'farolBlanco'); k.neones(320); k.semaforos(290); k.faro({ fuerza: 0.7, luz: 5 }); { const L = t.largo; k.comercios(-1, [[24, 150], [0.12, 0.18], [0.3, 0.4], [0.44, 0.49], [0.61, 0.7], [0.82, 0.87]].map((q) => q[1] < 1 ? q.map((f) => f * L) : q)); k.comercios(1, [[40, 120], [0.14, 0.18], [0.33, 0.37], [0.62, 0.66]].map((q) => q[1] < 1 ? q.map((f) => f * L) : q)); }
       k.anillo(1900, 330, 9, '#0b1030', '#0d1334', 1, [1, 230]);
     },
   },
   // Puerto de montaña: roca cortada a un lado, barranco al otro y niebla en el valle. Su otro mundo es él mismo, de noche (TEMAS.puertoNoche)
   puerto: {
+    puerta: 'sillar',
     nublado: 0.6,
     sol: { dir: [-0.55, 0.17, -0.8], color: '#ffb070', fuerza: 5.6 }, ambiente: 1.15, faros: 0.35, relleno: '#5c5550',
     cielo: { cenit: '#3f5f92', medio: '#c79a90', horizonte: '#ffb878', nube: '#7d5f78', nubes: 0.44, nubeSol: 1.9, sombraNube: 0.5, sol: 1.5, suelo: '#6a5a50' },
@@ -115,6 +118,7 @@ export const TEMAS = {
     },
   },
   nieve: {
+    puerta: 'nieve',
     sol: { dir: [-0.62, 0.24, 0.55], color: '#ffe4cf', fuerza: 2.5 }, ambiente: 1.0, faros: 0.4,
     cielo: { cenit: '#5c86b8', medio: '#a3bdd6', horizonte: '#dfe6ee', nube: '#8798b0', nubes: 0.6, nubeSol: 1.25, sombraNube: 0.45, sol: 0.7, suelo: '#dfe7f0' },
     niebla: { color: '#c3d0de', sol: '#f3e3d8', dens: 0.0024, base: 25, caida: 0.012, max: 0.94, aire: 0.5 }, rayos: 0.35, haz: [3.6, 0.45],
@@ -136,6 +140,7 @@ export const TEMAS = {
     },
   },
   desierto: {
+    puerta: 'arena', isleta: ['#a8573a', 'roca'],
     sol: { dir: [0.35, 0.72, 0.5], color: '#fff0d6', fuerza: 4.8 }, ambiente: 1.0, faros: 0,
     cielo: { cenit: '#2f6db8', medio: '#86b0d2', horizonte: '#ecd3a8', nube: '#8fa3bd', nubes: 0.36, nubeSol: 1.7, sombraNube: 0.6, sol: 0.9, suelo: '#b5763f' },
     niebla: { color: '#dcb485', sol: '#fbe0b4', dens: 0.0008, base: 0, caida: 0.02, max: 0.9, aire: 0.9 }, rayos: 0.2, haz: [0.8, 0.6], tormenta: { a: 0.44, b: 0.68, dens: 0.011, color: '#c58a4e' },
@@ -156,6 +161,7 @@ export const TEMAS = {
     },
   },
   volcan: {
+    puerta: 'lava',
     nublado: 0.6,
     sol: { dir: [0.4, 0.35, -0.6], color: '#ffc49a', fuerza: 3.0 }, ambiente: 2.3, faros: 0.9,
     cielo: { cenit: '#1d1e26', medio: '#4a3f44', horizonte: '#c8683c', nube: '#3a2a2a', nubes: 0.72, nubeSol: 0.35, sol: 0.5, disco: 0.9999, suelo: '#3a1408' },
@@ -177,6 +183,7 @@ export const TEMAS = {
     },
   },
   galaxia: { // volcanes en erupción sobre un mar de lava, bajo la Vía Láctea
+    puerta: 'anillo',
     nublado: 0.5,
     sol: { dir: [-0.5, 0.6, 0.45], color: '#dfe3e6', fuerza: 1.9 }, ambiente: 1.3, faros: 0.9, relleno: '#10101c',
     cielo: { cenit: '#0a0a18', medio: '#1d1a30', horizonte: '#8a2f14', sol: 0, disco: 2, suelo: '#5a1804', planeta: [-0.62, 0.33, -0.71], luna: [0.55, 0.3, -0.78] },
@@ -202,6 +209,7 @@ export const TEMAS = {
     },
   },
   luna: { // al borde de un gran cráter, con la Tierra delante y la Vía Láctea al otro lado del circuito
+    puerta: 'compuerta',
     umbria: 1, vacio: 1, lejos: mares,
     sol: { dir: [0.75, 0.40, 0.52], color: '#fff6ea', fuerza: 6.4 }, ambiente: 0.5, faros: 0.7, relleno: '#171c28',
     cielo: { cenit: '#05060a', medio: '#10131c', horizonte: '#0a0c12', sol: 1, suelo: '#4a4947', tierra: [-0.27, 0.27, -0.95], centro: [-0.42, 0.40, 0.82] },
@@ -227,6 +235,7 @@ export const TEMAS = {
     },
   },
   abismo: {
+    puerta: 'costillas', isleta: ['#6d7f84', 'roca'],
     sol: { dir: [0.25, 0.9, 0.3], color: '#9fe8ff', fuerza: 3.2 }, ambiente: 1.0, faros: 0.8,
     cielo: { cenit: '#7fe3f2', medio: '#1580ad', horizonte: '#0a4a70', sol: 1.0, mar: 1, suelo: '#0b2a38' },
     niebla: { color: '#0b4c74', sol: '#2fa6cc', dens: 0.0036, base: 0, caida: 0.012, max: 0.97 }, rayos: 0.6, haz: [4.5, 1, 0.022, 0],
