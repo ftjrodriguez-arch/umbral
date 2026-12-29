@@ -10,7 +10,7 @@ const plano = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttrib
 function sistema(max, aditivo) {
   const g = plano(), A = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
   const aP = A('aP', 4), aV = A('aV', 4), aC = A('aC', 4), aE = A('aE', 4), aR = A('aR', 3), todos = [aP, aV, aC, aE, aR]; // sitio y hora de nacer · velocidad y vida · color y alfa · tamaño al nacer y al morir, gravedad, freno del aire · giro, velocidad de giro, cuánto se enfría
-  const u = { uRuidoTex: U.uRuidoTex, nCol: U.nCol, nPar: U.nPar, vRef: { value: new THREE.Vector3() }, uT: { value: 0 } };
+  const u = { uRuidoTex: U.uRuidoTex, nCol: U.nCol, nPar: U.nPar, uReflej: U.uReflej, vRef: { value: new THREE.Vector3() }, uT: { value: 0 } };
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: aditivo ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: u,
     vertexShader: `uniform vec3 vRef; uniform float uT; attribute vec4 aP,aC,aV,aE; attribute vec3 aR; varying vec4 vC; varying vec2 vU; varying float vR,vL,vS;
       float cam(float v,float g,float fr,float t){ return ${CAMINO}; } float vel(float v,float g,float fr,float t){ return ${VELOCIDAD}; }
@@ -19,7 +19,7 @@ function sistema(max, aditivo) {
       vec4 q=viewMatrix*vec4(p,1.); vL=length(q.xyz); vec2 o;
       ${aditivo ? 'vec3 v=(viewMatrix*vec4(vec3(vel(aV.x,0.,aE.w,t),vel(aV.y,aE.z,aE.w,t),vel(aV.z,0.,aE.w,t))-vRef,0.)).xyz; float l=length(v.xy); vec2 d=l>.01?v.xy/l:vec2(0.,1.); float es=1.+min(l*.09,9.)*step(tam,.2); o=d*position.y*tam*es+vec2(-d.y,d.x)*position.x*tam;' : 'float c=cos(vR),s=sin(vR); o=mat2(c,s,-s,c)*position.xy*tam;'}
       vS=o.y/tam; q.xy+=o; gl_Position=projectionMatrix*q; }`,
-    fragmentShader: `uniform sampler2D uRuidoTex; uniform vec3 nCol; uniform vec4 nPar; varying vec4 vC; varying vec2 vU; varying float vR,vL,vS; void main(){ float r=length(vU); float a=smoothstep(1.,.0,r)*smoothstep(1.2,6.5,vL); ${aditivo ? '' : 'a*=smoothstep(.15,.75,texture2D(uRuidoTex,vU*.16+vR).a+.35*(1.-r));'} a*=vC.a; if(a<.004) discard; float n=min(1.-exp(-vL*nPar.x),nPar.w); gl_FragColor=vec4(${aditivo ? 'vC.rgb*(1.-n)' : 'mix(vC.rgb*(.82+.36*vS),nCol,n)'},a); }` }));
+    fragmentShader: `uniform sampler2D uRuidoTex; uniform vec3 nCol; uniform vec4 nPar; uniform vec2 uReflej; varying vec4 vC; varying vec2 vU; varying float vR,vL,vS; void main(){ float r=length(vU); float a=smoothstep(1.,.0,r)*smoothstep(1.2,6.5,vL); ${aditivo ? '' : 'a*=smoothstep(.15,.75,texture2D(uRuidoTex,vU*.16+vR).a+.35*(1.-r));'} a*=vC.a; if(a<.004) discard; float n=min(1.-exp(-vL*nPar.x),nPar.w); gl_FragColor=vec4(${aditivo ? 'vC.rgb*(1.-n)' : 'mix(vC.rgb*(.82+.36*vS)*mix(.14+.86*uReflej.y,1.,smoothstep(1.,1.8,max(vC.r,max(vC.g,vC.b)))),nCol,n)' /* a oscuras el polvo se apaga; el fuego, no */},a); }` }));
   m.frustumCulled = false; m.renderOrder = aditivo ? 6 : 5; m.layers.set(1); g.instanceCount = 0;
   let sig = 0, nuevas = 0, fin = 0;
   return { malla: m,
@@ -65,12 +65,22 @@ function relampago() {
 function haces(max = 8) {
   const g = new THREE.CylinderGeometry(0.2, 2.5, 15, 20, 1, true); g.translate(0, -7.5, 0); g.rotateX(-Math.PI / 2); const u = { f: { value: 0 }, uRuidoTex: U.uRuidoTex, uTiempo: U.uTiempo };
   const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: u,
-    vertexShader: 'varying float vA,vL,vC; varying vec3 vP; void main(){ vec4 p=modelMatrix*instanceMatrix*vec4(position,1.); vec3 n=normalize(mat3(instanceMatrix)*normal), e=normalize(p.xyz-cameraPosition); vA=abs(dot(n,e)); vL=clamp(position.z/15.,0.,1.); vC=length(p.xyz-cameraPosition); vP=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }',
-    fragmentShader: 'uniform sampler2D uRuidoTex; uniform float f,uTiempo; varying float vA,vL,vC; varying vec3 vP; void main(){ float n=texture2D(uRuidoTex,vP.xz*.07+vec2(uTiempo*.05,vP.y*.1)).a; float a=pow(clamp(vA,0.,1.),2.2)*pow(clamp(1.-vL,0.,1.),1.7)*smoothstep(.0,.05,vL)*smoothstep(1.5,6.,vC)*(.45+.9*n)*f; gl_FragColor=vec4(vec3(1.,.94,.82)*a,0.); }' }), max);
+    vertexShader: 'varying float vA,vL,vC,vH; varying vec3 vP; void main(){ vH=.66+position.y-position.z*.045; vec4 p=modelMatrix*instanceMatrix*vec4(position,1.); vec3 n=normalize(mat3(instanceMatrix)*normal), e=normalize(p.xyz-cameraPosition); vA=abs(dot(n,e)); vL=clamp(position.z/15.,0.,1.); vC=length(p.xyz-cameraPosition); vP=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }',
+    fragmentShader: 'uniform sampler2D uRuidoTex; uniform float f,uTiempo; varying float vA,vL,vC,vH; varying vec3 vP; void main(){ float n=texture2D(uRuidoTex,vP.xz*.07+vec2(uTiempo*.05,vP.y*.1)).a; float a=pow(clamp(vA,0.,1.),2.2)*pow(clamp(1.-vL,0.,1.),1.7)*smoothstep(.0,.05,vL)*smoothstep(1.5,6.,vC)*smoothstep(.02,.6,vH)*(.45+.9*n)*f; gl_FragColor=vec4(vec3(1.,.94,.82)*a,0.); }' }), max);
   m.frustumCulled = false; m.layers.set(1); m.renderOrder = 6; m.count = 0; const o = new THREE.Object3D(), X = new THREE.Vector3(1, 0, 0);
   return { malla: m, pon(L, f) { u.f.value = f; m.count = f > 0.005 ? Math.min(max, L.length) : 0; for (let i = 0; i < m.count; i++) { const g = L[i].vista.grupo; o.position.copy(g.position); o.quaternion.copy(g.quaternion); o.translateY(0.66); o.translateZ((L[i].stats?.largo || L[i].largo || 4.4) / 2 - 0.15); o.quaternion.multiply(qH.setFromAxisAngle(X, 0.045)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); } m.instanceMatrix.needsUpdate = true; }, soltar() { g.dispose(); m.material.dispose(); m.dispose(); } };
 }
 const qH = new THREE.Quaternion();
+
+// Los faros de los demás, vistos de frente: dos puntos de luz por coche. Se ven de lejos aunque el coche ya se dibuje simple
+function destellos(max = 60) {
+  const q = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); g.setAttribute('aF', a); g.instanceCount = 0;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { nPar: U.nPar },
+    vertexShader: 'attribute vec4 aF; varying vec2 v; varying float k; void main(){ v=position.xy; vec3 e=cameraPosition-aF.xyz; float l=length(e); k=smoothstep(.15,.9,dot(normalize(e.xz),vec2(sin(aF.w),cos(aF.w))))*smoothstep(3.,14.,l); vec4 p=viewMatrix*vec4(aF.xyz,1.); p.xy+=position.xy*(.32+l*.007); p.z+=.3; gl_Position=projectionMatrix*p; if(k<.01) gl_Position=vec4(2.,2.,2.,1.); }',
+    fragmentShader: 'varying vec2 v; varying float k; void main(){ float r=length(v), s=max(0.,1.-r); gl_FragColor=vec4(vec3(1.,.93,.78)*(s*s*s*3.4+smoothstep(.22,.08,r)*3.)*k,0.); }' }));
+  m.frustumCulled = false; m.layers.set(1); m.renderOrder = 6;
+  return { malla: m, pon(L) { let n = 0; for (const c of L) { const o = c.vista.grupo, r = o.rotation.y, s = Math.sin(r), k = Math.cos(r), z = (c.stats?.largo || c.largo || 4.4) / 2 + 0.05, w = (c.stats?.ancho || 1.9) * 0.36; for (const l of [-w, w]) if (n < max) a.setXYZW(n++, o.position.x + s * z - k * l, o.position.y + 0.68, o.position.z + k * z + s * l, r); } g.instanceCount = n; m.visible = n > 0; if (n) a.needsUpdate = true; }, soltar() { m.removeFromParent(); g.dispose(); m.material.dispose(); } };
+}
 
 // Llamarada del nitro: un chorro con volumen, con sus discos de choque; blanca y azul en la boca, naranja en la cola
 function llamaradas(max = 24) {
@@ -83,7 +93,7 @@ function llamaradas(max = 24) {
 }
 
 export function crearEfectos(esc) {
-  const haz = haces(), fuego = llamaradas(); esc.add(haz.malla, fuego.malla);
+  const haz = haces(), fuego = llamaradas(), brillo = destellos(); esc.add(haz.malla, fuego.malla, brillo.malla);
   const humo = sistema(2500, false), chispa = sistema(2500, true), agua = sistema(2500, true), raya = relampago(), hue = huellas(), fijo = new THREE.Group(); fijo.add(humo.malla, chispa.malla, agua.malla, raya.malla, hue.malla); let llueve = null; const cA = new THREE.Color('#fff'); esc.add(fijo);
   const luz = [0, 1].map(() => { const l = new THREE.PointLight('#ff9a4a', 0, 42, 1.6); esc.add(l); return { l, v: 0, f: 0 }; }); let cl = 0, prec = null; const lluvias = {};
   const vivos = new Map(), rayos = [], R = Math.random, c1 = new THREE.Color();
@@ -92,7 +102,7 @@ export function crearEfectos(esc) {
   // Libera lo creado para un disparo; las mallas de los modelos se comparten y se quedan. El material no se suelta: habría que recompilarlo en el siguiente disparo
   const quita = (m) => { m.removeFromParent(); m.traverse((o) => { if (o.geometry && o.geometry !== anillo && o.geometry.type !== 'BufferGeometry') o.geometry.dispose(); }); };
   const F = {
-    haces: haz.pon,
+    haces: haz.pon, destellos: brillo.pon,
     chispas(x, y, z, vx, vy, vz, n = 12, col = [5, 2.4, 0.7]) { for (let i = 0; i < n; i++) chispa.nace(x, y, z, vx + (R() - 0.5) * 11, vy + R() * 6, vz + (R() - 0.5) * 11, 0.25 + R() * 0.5, 0.045, 0.01, ...col, 1, { gr: 14, fr: 0.6, en: 0.8 }); },
     // Sin aire el polvo no flota: cada grano sube y cae en parábola
     regolito(x, y, z, vx, vz, f, col) { c1.set(col); for (let i = 0; i < 4; i++) { const g = i > 0, a = R(); humo.nace(x + (R() - 0.5) * 0.4, y + 0.05, z + (R() - 0.5) * 0.4, vx * (0.35 + 0.4 * a) + (R() - 0.5) * 3, 1 + a * (g ? 4 : 1.6), vz * (0.35 + 0.4 * a) + (R() - 0.5) * 3, 0.6 + 1.1 * a, g ? 0.05 + R() * 0.05 : 0.35, g ? 0.07 : 1.5, c1.r, c1.g, c1.b, (g ? 1 : 0.34) * f, { fr: 0, gr: 4 }); } },
@@ -155,7 +165,7 @@ export function crearEfectos(esc) {
     ojo(cam, enTunel) { for (const l of [prec, llueve]) if (l) { l.malla.material.uniforms.cam.value.copy(cam); l.ver(!enTunel); } }, // la misma lluvia, vista desde otra cámara
     paso(dt, cam, enTunel) { fuego.paso(); humo.paso(dt); chispa.paso(dt); agua.paso(dt); prec?.paso(dt, cam, !enTunel); llueve?.paso(dt, cam, !enTunel); for (const q of luz) { q.v = Math.max(0, q.v - dt); q.l.intensity = q.v > 0 ? q.f * (q.v / q.V) ** 2 : 0; }
       for (let i = rayos.length - 1; i >= 0; i--) { const r = rayos[i]; r.v -= dt; const k = r.v / r.V; if (r.v <= 0) { r.m.removeFromParent(); if (r.t === 'rayo') r.m.geometry.dispose(); rayos.splice(i, 1); continue; } r.m.material.opacity = k; if (r.t === 'pulso') { r.m.scale.setScalar(1 + (1 - k) * r.r); r.m.material.opacity = k * k * 0.6; } else r.m.scale.set(k, k, 1); } },
-    soltar() { fuego.soltar(); haz.soltar(); haz.malla.removeFromParent(); for (const l of Object.values(lluvias)) l.soltar(); for (const m of vivos.values()) quita(m); vivos.clear(); for (const { m } of rayos) quita(m); rayos.length = 0; raya.soltar(); anillo.dispose(); for (const s of [humo, chispa, agua, hue]) { s.malla.geometry.dispose(); s.malla.material.dispose(); } fijo.removeFromParent(); luz.forEach((q) => q.l.removeFromParent()); },
+    soltar() { fuego.soltar(); brillo.soltar(); haz.soltar(); haz.malla.removeFromParent(); for (const l of Object.values(lluvias)) l.soltar(); for (const m of vivos.values()) quita(m); vivos.clear(); for (const { m } of rayos) quita(m); rayos.length = 0; raya.soltar(); anillo.dispose(); for (const s of [humo, chispa, agua, hue]) { s.malla.geometry.dispose(); s.malla.material.dispose(); } fijo.removeFromParent(); luz.forEach((q) => q.l.removeFromParent()); },
   };
   return F;
 }

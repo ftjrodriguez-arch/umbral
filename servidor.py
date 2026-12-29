@@ -27,7 +27,7 @@ def pagina(url):
 NUBE = bool(os.environ.get('RENDER') or os.environ.get('UMBRAL_NUBE'))  # publicado en internet, detrás de un intermediario que dice la dirección real
 ORIGENES = set(os.environ.get('ORIGENES', '').split())  # otras webs desde las que se puede entrar (la del juego publicado)
 MAX_CONEX, MAX_RED, MAX_RITMO, LETRAS = 300, 40, 150, 'ABCDEFGHJKMNPQRSTUVWXYZ'  # sin I, L ni O: se confunden al dictar el código
-REPARTE = {'e', 'tr', 'tiro', 'caja', 'roto', 'meta', 'fin', 'duerme', 'fuera', 'rtc'}
+REPARTE = {'e', 'tr', 'tiro', 'dano', 'pisa', 'caja', 'roto', 'meta', 'fin', 'duerme', 'fuera', 'rtc'}
 CERROJO, TODOS, SALAS, SERIE = threading.RLock(), {}, {}, itertools.count(1)
 
 def red_de(ip):

@@ -14,6 +14,7 @@ import { crearFestejo, pasoFestejo, DURA, CORTE } from './nucleo/festejo.js';
 import { DIFICULTAD, crearPiloto, pensar, pasoTrafico } from './nucleo/piloto.js';
 import { crearPeligros } from './nucleo/peligros.js';
 import { crearCajas, VALE } from './nucleo/cajas.js';
+import { oscuridad, enciende } from './nucleo/camino.js';
 import { crearPremios } from './mundo/premios.js';
 import { crearTormenta } from './nucleo/tormenta.js';
 import { crearCombate, crearHuecos, crearArsenal, buscarBlanco, MARCA } from './nucleo/armas.js';
@@ -130,7 +131,7 @@ async function correr(cfg) {
   const cabina = duo || jug.vista.abierto ? null : crearCabina(jug.color); if (cabina) { cabina.espejo(D.retroTex); esc.add(cabina.grupo); }
   const restos = crearRestos(esc, t, crearAzar(def.semilla), aj.imagen.calidad === 'baja' ? 0.5 : 1); restos.ver(aj.efectos.destrozos); const cajas = def.cajas && !crono ? crearCajas(t, armas, crearAzar(def.semilla + 5), Math.random) : null, premios = cajas && crearPremios(esc, t, cajas, { volcan: '#3b302e', galaxia: '#4a3a3a' }[def.tema] || '#a4633f');
   const combate = crearCombate({ armas, trazado: t, azar: az }), hud = crearHud($('hud'), t, false, controles.deArma);
-  C = { cajas, premios, cfg, dif: DIFICULTAD[cfg.dificultad] || DIFICULTAD.normal, coche: cocheJ, vMax: -1, crono: crono ? { graba: null } : null, res: resumen(), def, t, esc, az, mundos, luces, ef, restos, jug, foco: jug, lista, trafico, todos, jefe: jefe && { c: jefe, def: jefe.jefe, fase: 'espera', t: 0 }, cabina, combate, puntos: crearPuntos(), peligros: crearPeligros(t, wifi ? crearAzar(cfg.semilla + 1) : az), tormentas: claves.map((k, i) => temas[k].tormenta ? crearTormenta(temas[k].tormenta, wifi ? crearAzar(cfg.semilla + 2 + i) : az) : null), hud, iM: -1, clima: null, T: 0, tVuelta: 0, mejor: null, cuenta: 4.2, ultCuenta: 9, acum: 0, vista: QA && Q.get('vista') ? +Q.get('vista') : VISTAS[aj.imagen.vista] ? aj.imagen.vista : 0, fin: null, sacude: 0, camP: new THREE.Vector3(), camL: new THREE.Vector3(), camIni: false, ocultar: [], tVista: 0, llegados: [], desenf: 0, tunel: 0 };
+  C = { cajas, premios, cfg, dif: DIFICULTAD[cfg.dificultad] || DIFICULTAD.normal, coche: cocheJ, vMax: -1, crono: crono ? { graba: null } : null, res: resumen(), def, t, esc, az, mundos, luces, ef, restos, jug, foco: jug, lista, trafico, todos, jefe: jefe && { c: jefe, def: jefe.jefe, fase: 'espera', t: 0 }, cabina, combate, puntos: crearPuntos(), peligros: crearPeligros(t, wifi ? crearAzar(cfg.semilla + 1) : az), tormentas: claves.map((k, i) => temas[k].tormenta ? crearTormenta(temas[k].tormenta, wifi ? crearAzar(cfg.semilla + 2 + i) : az) : null), hud, iM: -1, clima: null, T: 0, tVuelta: 0, mejor: null, cuenta: 4.2, ultCuenta: 9, acum: 0, vista: QA && Q.get('vista') ? +Q.get('vista') : VISTAS[aj.imagen.vista] ? aj.imagen.vista : 0, fin: null, sacude: 0, camP: new THREE.Vector3(), camL: new THREE.Vector3(), camIni: false, ocultar: [], tVista: 0, llegados: [], desenf: 0, tunel: 0, oscuro: 0 };
   C.v = { i: 0, cam, jug }; C.vs = [C.v]; jug.mando = C.v;
   if (wifi) { C.red = { dentro: new Set(cfg.gente.map((g) => g.id)), dormidos: new Set(), jefe: 0, t0: 0, tE: 0, n: 0, aviso: 0 }; C.espera = true; repartir(); }
   if (dos) { if (C.vista === 1) C.vista = 0; const v = { i: 1, cam: cams[1], jug: dos.j, foco: dos.j, vista: C.vista, hud: crearHud($('hud2'), t, true), puntos: crearPuntos(), res: resumen(), vMax: -1, tVuelta: 0, mejor: null, camIni: false, sacude: 0, tunel: 0, desenf: 0 }; dos.j.mando = v; C.vs.push(v); partir(2); }
@@ -150,13 +151,22 @@ async function correr(cfg) {
   controles.tactil(!duo && !C.intro); sonido.musica(true, claves[0]); estado = 'carrera'; pausa = false; ultimo = performance.now(); carga(1, ''); if (wifi) red.manda({ t: 'listo' });
 }
 
-function terminar() { if (!C) return; for (const c of C.lista) if (c.rotulo) { c.rotulo.removeFromParent(); c.rotulo.material.map.dispose(); c.rotulo.material.dispose(); } cam = cams[0]; $('hud').hidden = $('hud2').hidden = true; if (D.partes > 1) partir(1); controles.tactil(false); sonido.motor(-1); sonido.musica(false); sonido.lluvia(0); sonido.ambiente(null); for (const c of C.todos) c.vista.soltar(); if (C.jefe && !C.todos.includes(C.jefe.c)) C.jefe.c.vista.soltar(); C.crono?.vista?.soltar(); C.crono?.mat?.dispose(); C.premios?.soltar(); C.restos.soltar(); C.ef.soltar(); C.mundos.forEach((m) => m.soltar()); C.luces.sol.shadow.map?.dispose(); C = null; D.post.cortar(); }
+function terminar() { if (!C) return; for (const c of C.lista) if (c.rotulo) { c.rotulo.removeFromParent(); c.rotulo.material.map.dispose(); c.rotulo.material.dispose(); } cam = cams[0]; $('hud').hidden = $('hud2').hidden = true; if (D.partes > 1) partir(1); controles.tactil(false); sonido.motor(-1); sonido.musica(false); sonido.lluvia(0); sonido.ambiente(null); for (const c of C.todos) c.vista.soltar(); if (C.jefe && !C.todos.includes(C.jefe.c)) C.jefe.c.vista.soltar(); C.crono?.vista?.soltar(); C.crono?.mat?.dispose(); C.premios?.soltar(); C.restos.soltar(); C.ef.soltar(); C.mundos.forEach((m) => m.soltar()); C.luces.sol.shadow.map?.dispose(); U.uReflej.value.set(0, 1); U.uOsc.value.w = 0; C = null; D.post.cortar(); }
 
 function ponerMundo(i, callado) {
   if (C.iM === i) return; C.mundos.forEach((m, k) => k !== i && m.desactivar()); C.iM = i; const m = C.mundos[i], p = m.p; m.activar(C.esc, C.luces); C.clima = { ...temas[m.clave].fisica, tema: m.clave, muro: C.dif.muro };
   C.tor = C.tormentas[i]; C.moja = 0; C.ef.clima(p.lluvia, aj.imagen.calidad === 'baja' ? 0.4 : 1, !!C.tor); C.ef.colorHuella(p.nieve ? '#6f7f90' : m.clave === 'desierto' ? '#6b4527' : '#060607'); C.ocultar = C.cabina ? [C.cabina.grupo] : []; m.grupo.traverse((o) => { if (o.userData.via || o.userData.agua) C.ocultar.push(o); });
-  C.luces.foco.intensity = p.faros * 900; for (const c of C.todos) c.vista.faros(p.faros > 0.5); sonido.ambiente(m.clave); if (estado === 'carrera') sonido.musica(true, C.jefe?.fase === 'dentro' ? 'jefe' : m.clave);
+  farosSolos(); sonido.ambiente(m.clave); if (estado === 'carrera') sonido.musica(true, C.jefe?.fase === 'dentro' ? 'jefe' : m.clave);
   if (!callado) { C.hud.destello(); sonido.efecto('cruce', 1); C.hud.aviso('CRUCE DE MUNDO', temas[m.clave].nombre, 'cruce'); C.flash = 1; D.post.cortar(); }
+}
+
+// Los faros se encienden solos con poca luz: a oscuras, dentro del túnel y en los mundos sin sol. Cada coche, por donde va, tráfico incluido
+function farosSolos() { const f = Math.max(C.mundos[C.iM].p.faros, C.oscuro); for (const c of C.todos) { const on = enciende(c.faros, C.t.enTunel(c.s) ? 1 : f); if (on !== c.faros) c.vista.faros(c.faros = on); } }
+const NOCHE = { color: '#0a0e18', cielo: '#0b1222', tapa: 0.9, dens: 0.0012, luz: 0.45, aviso: ['ANOCHECE', 'Con faros'] }; // mundos sin su propia forma de oscurecer (`oscuro` en temas.js)
+// Por wifi manda el reloj de la salida, que es el mismo para todos
+function oscurece() {
+  if (!C.def.oscurece) return; const a = C.oscuro, o = C.oscuro = C.cuenta > 0 || C.fin?.f ? 0 : oscuridad(C.red ? (performance.now() - C.red.t0) / 1000 : C.T, C.def.oscurece), p = C.mundos[C.iM].p;
+  if (o > a && a <= 0.05 && o > 0.05) cada(() => C.hud.aviso(...(p.oscuro || NOCHE).aviso, 'cruce')); else if (o < a && a >= 0.5 && o < 0.5 && !C.fin) cada(() => C.hud.aviso('VUELVE LA LUZ'));
 }
 
 const fuego = { frontal: 0, techo: 0, trasero: 0 };
@@ -205,7 +215,7 @@ function asomaJefe(c) {
   C.ef.pulso(c); C.ef.explosion(c.x, c.y + 1, c.z, 0.9); C.restos.onda(c.x, c.z, 14); sonido.efecto('explosion', 0.8); cada(() => { C.sacude = Math.max(C.sacude, 0.7); });
 }
 function meteJefe() {
-  const k = C.jefe, c = k.c; k.fase = 'dentro'; c.ajeno = !!C.red && !C.red.mando; c.oido = 0; C.todos.push(c); c.vista.faros(C.mundos[C.iM].p.faros > 0.5);
+  const k = C.jefe, c = k.c; k.fase = 'dentro'; c.ajeno = !!C.red && !C.red.mando; c.oido = 0; C.todos.push(c);
   cada(() => { C.hud.cuenta('JEFE'); C.hud.aviso(k.def.nombre.toUpperCase(), 'Destrúyelo antes de la meta', 'malo'); }); sonido.efecto('sirena', 1); sonido.musica(true, 'jefe');
 }
 // Por wifi lo mueve un solo aparato, el que lleva a los rivales; los demás lo siguen y, si ese se va, otro lo continúa donde estaba
@@ -227,8 +237,8 @@ function caeJefe(de) {
 }
 // h: hueco o arma suelta del arsenal, que se monta al usarla para que se vea en el coche. Si la mira tiene a alguien marcado, el tiro va a por él
 function combateDispara(c, h) {
-  const v = c.mando && C.vs.find((q) => q.jug === c), mio = v === C.v ? C : v, b = v && mio.marca >= MARCA ? mio.blanco : null; if (!C.combate.disparar(c, h, C.todos, b)) return; const a = c.arsenal?.[h]; if (a && c.puesta !== h) { c.puesta = h; const k = armas.find((x) => x.id === h).hueco; c.vista.montar({ ...Object.fromEntries(GA.HUECOS.map((q) => [q, c.huecos[q]?.arma])), [k]: h }); }
-  if (C.red) di({ t: 'tiro', c: c.id, h, b: b?.id });
+  const v = c.mando && C.vs.find((q) => q.jug === c), mio = v === C.v ? C : v, b = v && mio.marca >= MARCA ? mio.blanco : null, n = C.combate.trampas.length; if (!C.combate.disparar(c, h, C.todos, b)) return; const a = c.arsenal?.[h]; if (a && c.puesta !== h) { c.puesta = h; const k = armas.find((x) => x.id === h).hueco; c.vista.montar({ ...Object.fromEntries(GA.HUECOS.map((q) => [q, c.huecos[q]?.arma])), [k]: h }); }
+  if (C.red) di({ t: 'tiro', c: c.id, h, b: b?.id, k: C.combate.trampas[n]?.clave });
 }
 // La mira: elige a quién apuntar, tarda un instante en marcarlo y se dibuja encima de él
 function pasoMira(dt) {
@@ -281,7 +291,9 @@ const red = SERVIDOR ? crearRed({
   duerme(m) { if (C?.red) { m.v ? C.red.dormidos.add(m.de) : C.red.dormidos.delete(m.de); repartir(); } },
   e(m, viaje) { if (enPista()) for (const a of m.l) { if (a[0] === 'jefe' && C.jefe?.fase === 'espera' && m.de === C.red.jefe) meteJefe(); const c = porId(a[0]), x = c?.x, z = c?.z; if (c?.ajeno && (c.humano === m.de || m.de === C.red.jefe && !C.red.dentro.has(c.humano))) { const nuevo = !c.oido; aplica(c, a, C.t, performance.now(), viaje); if (c.jefe && (nuevo || Math.hypot(c.x - x, c.z - z) > 40)) asomaJefe(c); } } },
   tr(m) { if (enPista() && m.de === C.red.jefe) C.trafico.forEach((c, i) => aplicaTrafico(c, m.l[i])); },
-  tiro(m) { const c = enPista() && porId(m.c), h = c?.huecos?.[m.h] || c?.arsenal?.[m.h]; if (!c?.ajeno || !h) return; const a = c.aturdido; h.municion = Math.max(1, h.municion); h.espera = c.aturdido = 0; C.combate.disparar(c, m.h, C.todos, m.b && porId(m.b)); c.aturdido = a; },
+  tiro(m) { const c = enPista() && porId(m.c), h = c?.huecos?.[m.h] || c?.arsenal?.[m.h]; if (!c?.ajeno || !h) return; const a = c.aturdido; h.municion = Math.max(1, h.municion); h.espera = c.aturdido = 0; C.combate.disparar(c, m.h, C.todos, m.b && porId(m.b), m.k); c.aturdido = a; },
+  dano(m) { if (enPista()) C.combate.recibe(m, porId(m.c), porId(m.k)); }, // quien dispara ha acertado a un coche que llevo yo
+  pisa(m) { if (enPista()) C.combate.pisada(m, C.todos.find((c) => c.id === m.c)); },
   caja(m) { if (enPista()) C.cajas?.quita(m.i); },
   roto(m) { if (!enPista()) return; if (m.e.a === 'jefe' && C.jefe?.fase === 'espera') meteJefe(); C.combate.eventos.push({ ...m.e, red: 1 }); },
   meta(m) { const c = enPista() && porId(m.c); if (c && !c.llego) { c.llego = m.T; C.llegados.push(c); if (c.humano) C.hud.aviso(c.nombre.toUpperCase(), 'ha llegado'); } },
@@ -384,8 +396,8 @@ const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3
 const FUERZA = { ametralladora: 0.16, riel: 1.2, lanzallamas: 0.05, misil: 0.7, enjambre: 0.9, pulso: 0.8 }; // retroceso de cada arma
 const CUENTA = { DERRAPE: 'derrapes', SALTO: 'saltos', 'CASI CHOQUE': 'casi', ADELANTAMIENTO: 'adelantamientos' };
 const FLOTA = [[-0.7, 1.7], [0.7, 1.7]]; // por donde sopla el que no tiene ruedas
-const PREMIO = { municion: ['MUNICIÓN', 'Todas las armas llenas'], nitro: ['NITRO', 'A tope'], turbo: ['TURBO', 'Agárrate'], escudo: ['ESCUDO', '5 s'], vida: ['REPARADO', 'Blindaje arriba'], mejora: ['MEJORA', ''], moneda: ['MONEDA', ''], roca: ['ROCA', '¡Cuidado!'] };
-function recoge(dt) { // cajas, monedas y rocas de las pistas de seis carriles
+const PREMIO = { municion: ['MUNICIÓN', 'Armas llenas'], nitro: ['NITRO', 'A tope'], turbo: ['TURBO', 'Agárrate'], escudo: ['ESCUDO', '5 s'], vida: ['REPARADO', 'Blindaje arriba'], mejora: ['MEJORA', ''], moneda: ['MONEDA', ''], roca: ['ROCA', '¡Cuidado!'] };
+function recoge(dt) { // cajas, monedas y rocas de las pistas anchas
   C.premios.paso(dt, C.foco.s); for (const e of C.cajas.quitarEventos()) {
     const c = C.lista.find((x) => x.id === e.c), p = C.premios.sitio(e.i), [ti, de] = PREMIO[e.que], v = lim(1.1 - Math.hypot(p.x - cam.position.x, p.z - cam.position.z) / 110, 0, 1); if (C.red) di({ t: 'caja', i: e.i });
     if (e.que === 'roca') { C.ef.explosion(p.x, p.y + 0.4, p.z, 0.7); C.ef.chispas(p.x, p.y + 0.6, p.z, c.vx * 0.4, 3, c.vz * 0.4, 14); sonido.efecto('choque', v); con(e.c, () => { C.sacude = Math.max(C.sacude, 0.9); C.puntos.golpe(); C.hud.aviso(ti, de, 'malo'); }); continue; }
@@ -396,6 +408,7 @@ function recoge(dt) { // cajas, monedas y rocas de las pistas de seis carriles
 function sucesos(dt) { if (C.cajas) recoge(dt); // sonido y chispas de lo que ha pasado en este fotograma
   const { ef, combate, t, restos } = C, p = C.mundos[C.iM].p, dist = (e) => Math.min(...C.vs.map((v) => Math.hypot(e.x - v.cam.position.x, e.z - v.cam.position.z))), vol = (e) => lim(1.1 - dist(e) / 110, 0, 1), tiembla = (e, f) => cada(() => { C.sacude = Math.max(C.sacude, lim(1.1 - Math.hypot(e.x - cam.position.x, e.z - cam.position.z) / 110, 0, 1) * f); }), pan = (e) => C.vs.length > 1 ? 0 : lim(((e.x - cam.position.x) * cam.matrixWorld.elements[0] + (e.z - cam.position.z) * cam.matrixWorld.elements[2]) / 30, -1, 1);
   for (const e of combate.quitarEventos()) {
+    if (e.tipo === 'red') { if (C.red) di(e.m); continue; }
     const c = C.todos.find((x) => x.id === e.de), v = vol(e), pa = pan(e);
     if (e.tipo === 'disparo') { sonido.efecto(e.arma, v, pa); const w = armas.find((x) => x.id === e.arma), fu = FUERZA[w.id] || 0; if (fu) { c?.vista?.patea(w.hueco, fu); con(e.de, () => { C.patada = Math.min(1.6, (C.patada || 0) + fu); C.patLado = (Math.random() - 0.5) * fu; }); } if (c && ['bala', 'rayo'].includes(w.tipo)) { const b = c.vista.boca; c.vista.punto('hueco_frontal', v1); ef.fogonazo(v1.x + Math.sin(c.rumbo) * 1.2 * b, v1.y + 0.15 * b, v1.z + Math.cos(c.rumbo) * 1.2 * b, Math.sin(c.rumbo), Math.cos(c.rumbo), c.vx, c.vz); } }
     else if (e.tipo === 'toca') { const q = t.cercano(e.x, e.z, C.foco.s), l = ladoMuro(t.curvatura(q.s), q.d, t.borde), m = l && restos.muro(q.s, l, C.mundos[C.iM].pared); if (m) ef.chispas(m.x, m.y, m.z, 0, 2, 0, 6); else { restos.calzada(e.x, e.y, e.z, 0.45, 1); ef.chispas(e.x, e.y + 0.1, e.z, 0, 2, 0, 5); } }
@@ -505,16 +518,17 @@ const plano = { p: new THREE.Vector3(), n: new THREE.Vector3(0, 1, 0) }, onda = 
 function pinta(dt) {
   const { t, foco: c, luces } = C, m = C.mundos[C.iM], p = m.p, dentro = t.enTunel(c.s) ? 1 : 0; C.tunel += (dentro - C.tunel) * Math.min(1, dt * 5); U.uTiempo.value = C.T;
   const g = c.vista.grupo.position, sx = Math.sin(c.rumbo), cz = Math.cos(c.rumbo); v1.set(Math.round((g.x + sx * 26) / 9) * 9, Math.round(g.y / 6) * 6, Math.round((g.z + cz * 26) / 9) * 9); /* a saltos: mientras no salte, la sombra del mundo se aprovecha (dibujo.js) */ luces.sol.target.position.copy(v1); luces.sol.position.copy(v1).addScaledVector(m.cielo.solDir, 190);
-  luces.sol.castShadow = true; luces.sol.shadow.intensity = aj.efectos.sombras ? 1 : 0; const br = (C.tor?.brillo || 0) * (1 - C.tunel), nb = LL.nub; luces.sol.color.set(p.sol.color).lerp(rayoCol, Math.min(1, br * 1.5 + nb * 0.6)); luces.sol.intensity = p.sol.fuerza * (1 - nb * 0.8) * (1 - C.tunel * 0.94) + br * 5; C.esc.environmentIntensity = p.ambiente * (1 - C.tunel * 0.62) * (1 - nb * 0.3) + br * 1.6;
-  const f = Math.max(p.faros, C.tunel * 0.7); luces.foco.intensity = f * 26; luces.foco.position.set(g.x + sx * 2, g.y + 0.75, g.z + cz * 2); luces.foco.target.position.set(g.x + sx * 26, g.y - 1.2 + t.enS(t.pend, c.s) * 26, g.z + cz * 26);
+  luces.sol.castShadow = true; luces.sol.shadow.intensity = aj.efectos.sombras ? 1 : 0; const br = (C.tor?.brillo || 0) * (1 - C.tunel), nb = LL.nub, os = C.oscuro, dia = 1 - os, osc = p.oscuro || NOCHE; luces.sol.color.set(p.sol.color).lerp(rayoCol, Math.min(1, br * 1.5 + nb * 0.6)); luces.sol.intensity = p.sol.fuerza * (1 - nb * 0.8) * (1 - C.tunel * 0.94) * (1 - os * 0.95) + br * 5; C.esc.environmentIntensity = p.ambiente * (1 - C.tunel * 0.62) * (1 - nb * 0.3) * (1 - os * (1 - osc.luz)) + br * 1.6;
+  if (C.def.oscurece) { U.uSolCol.value.set(p.sol.color).multiplyScalar(p.sol.fuerza * 0.5 * (1 - os * 0.95)); U.uCielo.value.set(p.cielo.medio).multiplyScalar(1 - os * 0.8); U.uRelleno.value.set(p.relleno || p.cielo.medio).multiplyScalar((p.relleno ? 1 : 0.35) * (1 - os * 0.6)); gris.set(osc.cielo); U.uOsc.value.set(gris.r, gris.g, gris.b, os * osc.tapa); } else U.uOsc.value.w = 0;
+  const f = Math.max(p.faros, C.tunel * 0.7, os); luces.foco.intensity = f * (26 + 40 * os); U.uReflej.value.set(f, dia); luces.foco.position.set(g.x + sx * 2, g.y + 0.75, g.z + cz * 2); luces.foco.target.position.set(g.x + sx * 26, g.y - 1.2 + t.enS(t.pend, c.s) * 26, g.z + cz * 26);
   // Luz de cada coche cercano sobre la calzada, y sus haces cuando hay agua o niebla en el aire
-  { const no = Math.max(p.faros, C.tunel * 0.6), L = C.todos.filter((o) => o.vista.grupo.visible && !(o.destruido > 0) && Math.hypot(o.x - g.x, o.z - g.z) < 90).sort((a, b) => Math.hypot(a.x - g.x, a.z - g.z) - Math.hypot(b.x - g.x, b.z - g.z)); if (!L.includes(c)) L.unshift(c); const n = no < 0.2 ? 0 : Math.min(L.length, aj.imagen.calidad === 'baja' ? 2 : 6); U.uNCo.value = n;
-    for (let i = 0; i < n; i++) { const o = L[i], q = o.vista.grupo.position; U.uCo.value[i].set(q.x, q.z, Math.sin(o.rumbo), Math.cos(o.rumbo)); U.uFr.value[i].set(no * (0.1 + 0.5 * (o.entrada?.freno || C.cuenta > 0 ? 1 : 0)), no * (o === c ? 0.75 : 0.9)); }
-    C.ef.haces(L.filter((o) => o !== c || !C.prim), no < 0.5 ? 0 : (0.05 + 0.10 * (C.tor?.lluvia || 0)) * (1 - C.tunel * 0.5)); }
+  { const no = Math.max(p.faros, C.tunel * 0.6, os), L = C.todos.filter((o) => o.vista.grupo.visible && !(o.destruido > 0) && Math.hypot(o.x - g.x, o.z - g.z) < 90).sort((a, b) => Math.hypot(a.x - g.x, a.z - g.z) - Math.hypot(b.x - g.x, b.z - g.z)); if (!L.includes(c)) L.unshift(c); const n = no < 0.2 ? 0 : Math.min(L.length, aj.imagen.calidad === 'baja' ? 2 : 6); U.uNCo.value = n;
+    for (let i = 0; i < n; i++) { const o = L[i], q = o.vista.grupo.position; U.uCo.value[i].set(q.x, q.z, Math.sin(o.rumbo), Math.cos(o.rumbo)); U.uFr.value[i].set(no * (0.1 + 0.5 * (o.entrada?.freno || C.cuenta > 0 ? 1 : 0)), no * (o === c ? 0.75 + 1.9 * os : 0.9 + os)); }
+    C.ef.haces(L.filter((o) => o !== c || !C.prim), (aj.imagen.calidad === 'baja' ? p.faros : no) < 0.5 ? 0 : (0.05 + 0.10 * (C.tor?.lluvia || 0) + 0.02 * os) * (1 - C.tunel * 0.5)); C.ef.destellos(C.todos.filter((o) => o !== c && o.faros && o.vista.grupo.visible && !(o.destruido > 0))); }
   // Farolas que resbalan por la carrocería: las del túnel o las de la calle
   { const L = dentro ? [7, 3.4, 6.9, 7 * C.tunel, p.luzTunel] : p.lamp || [40, 6, 8, 0, '#fff'], q = t.punto(c.s, c.d, P2); U.uViaO.value.set(g.x, q.y, g.z); U.uViaT.value.set(q.tx, q.tz, c.s, c.d); U.uLamp.value.set(L[0], L[1], L[2], L[3]); U.uLampCol.value.set(L[4]); }
   // Tormenta de arena por tramos
-  let dens = p.niebla.dens; if (p.tormenta) { const q = c.s / t.largo, k = lim((q - p.tormenta.a) * 14, 0, 1) * lim((p.tormenta.b - q) * 14, 0, 1); dens += k * p.tormenta.dens; U.nCol.value.set(p.niebla.color).lerp(new THREE.Color(p.tormenta.color), k); U.nPar.value.w = mezcla(p.niebla.max, 0.985, k); } if (C.tor) { const n = nb * 0.8; gris.set(p.niebla.color); const g = (gris.r + gris.g + gris.b) / 3 * 0.8; gris.lerp(grisN.setRGB(g, g, g * 1.08), n); U.nCol.value.copy(gris).lerp(rayoCol, br * 0.35); U.nColSol.value.set(p.niebla.sol).lerp(gris, n); dens += nb * 0.0016; } U.nPar.value.x = dens * (1 - C.tunel * 0.6);
+  let dens = p.niebla.dens; if (p.tormenta) { const q = c.s / t.largo, k = lim((q - p.tormenta.a) * 14, 0, 1) * lim((p.tormenta.b - q) * 14, 0, 1); dens += k * p.tormenta.dens; U.nCol.value.set(p.niebla.color).lerp(new THREE.Color(p.tormenta.color), k); U.nPar.value.w = mezcla(p.niebla.max, 0.985, k); } if (C.tor) { const n = nb * 0.8; gris.set(p.niebla.color); const g = (gris.r + gris.g + gris.b) / 3 * 0.8; gris.lerp(grisN.setRGB(g, g, g * 1.08), n); U.nCol.value.copy(gris).lerp(rayoCol, br * 0.35); U.nColSol.value.set(p.niebla.sol).lerp(gris, n); dens += nb * 0.0016; } if (os > 0) { U.nCol.value.lerp(grisN.set(osc.color), os * 0.94); U.nColSol.value.lerp(grisN, os * 0.94); dens += os * osc.dens; } U.nPar.value.x = dens * (1 - C.tunel * 0.6);
   let esp = null; const via = p.espejo === 'via' || C.tor?.agua > 0.12; if (p.espejo === 'agua' && !via) { plano.n.set(0, 1, 0); plano.p.set(g.x, p.agua.nivel, g.z); plano.turno = C.vs.length < 2; esp = plano; } else if (via && C.tunel < 0.9) { const s = c.s + 10, q = t.punto(s, 0, P2), pe = t.enS(t.pend, s), pr = t.enS(t.per, s); plano.turno = p.espejo === 'agua' && C.vs.length < 2; plano.n.set(-pe * q.tx + pr * q.tz, 1, -pe * q.tz - pr * q.tx).normalize(); plano.p.set(q.x, q.y - t.altRampa(s, 0), q.z); esp = plano; }
   U.uEspVia.value = esp && via ? 1 : 0; if (C.eraVia !== via) { D.sinEspejo(); C.eraVia = via; }
   C.flash = Math.max(0, (C.flash || 0) - dt * 2.4); const o = p.onda; onda.set(o[0], o[1], c.usaNitro ? 1 : 0); D.post.uf.onda.value.copy(onda); D.post.uf.dest.value.set(1, 0.96, 0.9, C.flash * C.flash * 0.9);
@@ -523,7 +537,7 @@ function pinta(dt) {
   C.desenf = aj.imagen.desenfoque ? lim((dt > 0 ? 1 / (dt * 60) : 1), 0.4, 1.6) * (0.75 + 0.45 * (C.empuje = mezcla(C.empuje || 0, c.usaNitro ? 1 : 0, Math.min(1, dt * 5)))) : 0; // con el nitro, el mundo se estira más
   // Foco: el ganador en su escena; dentro, el salpicadero queda suave; en carrera, solo lo muy lejano
   const dF = C.fin?.f || C.intro && !C.prim ? cam.position.distanceTo(g) : 0; C.enfoca = dF ? [Math.max(0.3, dF - 3), dF + 4, 14, 0.016] : U.uInt.value ? [0.55, 90, 160, 0.006] : C.vista === 4 ? [1.1, 100, 160, 0.006] : C.vista === 0 ? [1.6, 85 - Math.min(35, c.vel * 0.4), 130, c.usaNitro ? 0.009 : 0.0045] : null;
-  D.cuadro({ foco: C.enfoca, esc: C.esc, cam, fx: ritmo.ligero ? { ...aj.efectos, ...fxLigero } : aj.efectos, grado: p.grado, haz: p.haz && { f: p.haz[0] * (1 - nb * 0.85), luz: luces.sol, color: hazCol.set(p.sol.color).multiplyScalar(p.sol.fuerza), nubes: p.haz[1], dibujo: p.haz[2] || 0.0007, base: g.y, caida: p.haz[3] ?? 0.03 }, solDir: m.cielo.solDir, rayos: p.rayos * (1 - C.tunel), desenfoque: C.desenf, tiempo: C.T, espejo: esp, parte: C.v.i, vivo: C.vs.length > 1 ? null : { // el cubo de reflejos sigue a un solo coche
+  D.cuadro({ foco: C.enfoca, esc: C.esc, cam, fx: ritmo.ligero ? { ...aj.efectos, ...fxLigero } : aj.efectos, grado: p.grado, haz: p.haz && { f: p.haz[0] * (1 - nb * 0.85) * dia, luz: luces.sol, color: hazCol.set(p.sol.color).multiplyScalar(p.sol.fuerza), nubes: p.haz[1], dibujo: p.haz[2] || 0.0007, base: g.y, caida: p.haz[3] ?? 0.03 }, solDir: m.cielo.solDir, rayos: p.rayos * (1 - C.tunel) * dia, desenfoque: C.desenf, tiempo: C.T, espejo: esp, parte: C.v.i, vivo: C.vs.length > 1 ? null : { // el cubo de reflejos sigue a un solo coche
      p: v3.set(g.x, g.y + 1.1, g.z), ocultar: [c.vista.grupo, C.cabina?.grupo] }, ocultarEspejo: via ? C.ocultar : C.ocultar.filter((o) => !o.userData?.via), retro: C.vista === 1 && C.cabina && !C.fin ? camR : null, cabina: C.cabina?.grupo });
 }
 
@@ -546,6 +560,7 @@ function carrera(dt) {
   if (duo && !C.fin && C.T - Math.min(...C.vs.map((v) => v.jug.llego || Infinity)) > ESPERA) finDuelo();
   C.acum += Math.min(dt, 0.1); while (C.acum >= DT) { paso(DT); C.acum -= DT; } if (C.red) emite(dt); const a = C.acum / DT;
   if (C.mundos.length > 1) ponerMundo(Math.abs(C.foco.vuelta + (C.foco.s > t.tunel.medio ? 1 : 0)) % 2);
+  oscurece(); farosSolos();
   const flojo = aj.imagen.calidad === 'baja', dc = flojo && C.vs.length < 2 && C.vista !== 1 && C.vista !== 5 && cam.getWorldDirection(v3); for (const c of C.todos) { const le = Math.min(...C.vs.map((v) => Math.hypot(c.x - v.cam.position.x, c.z - v.cam.position.z))), lej = le > 420 || !!C.fin?.f && c !== C.foco || dc && !c.mando && le > 34 && (c.x - cam.position.x) * dc.x + (c.z - cam.position.z) * dc.z < 0; /* a la espalda no se dibuja */ c.cerca = le < 28 && (!!c.mando || aj.imagen.calidad !== 'baja'); /* en calidad baja, el detalle de ruedas y matrícula solo en el tuyo */ c.lejos = !c.mando && le > (flojo ? 26 : 130) && (flojo ? 2 : 1); c.vista.grupo.visible = c.visto = !lej; if (!lej || c.mando) c.vista.paso(c, t, a, dt); }
   cada((v) => { const { jug, ent: k } = C;
   let mar = 1; while (jug.vel > CORTES[mar]) mar++; const rpm = jug.enAire ? 0.95 : lim((jug.vel - CORTES[mar - 1]) / ((mar > 5 ? 88 : CORTES[mar]) - CORTES[mar - 1]), 0, 1) * 0.68 + 0.28; C.rpm = mezcla(C.rpm ?? 0.2, C.cuenta > 0 ? (k.acel ? 0.85 : 0.18) : jug.vel < 1 ? 0.15 : rpm, Math.min(1, dt * 10)); if (C.fin?.f) C.rpm = mezcla(C.rpm, C.foco.entrada.acel ? 0.92 : 0.15, Math.min(1, dt * 6)); sonido.motor(C.rpm, C.cuenta > 0 ? k.acel : C.foco.entrada.acel, Math.abs(jug.vel), t.enTunel(jug.s), jug.stats.tono || (jug.stats.inclina ? 1.45 : 1), duo ? v.i * 2 - 1 : 0); v.marcha = mar;

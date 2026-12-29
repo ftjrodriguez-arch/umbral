@@ -6,21 +6,24 @@ import { hornearNubes } from './nubes.js';
 import * as G from './geometria.js';
 import { TEMAS } from './temas.js';
 import { ponerPuertas } from './puertas.js';
+import { senales } from '../nucleo/camino.js';
 import { crearAzar, suave, caraMuro } from '../nucleo/util.js';
 
-const MENUDO = new Set(['hierba', 'helecho', 'mata', 'balcon', 'chimenea', 'baliza']); // no salen en los reflejos: allí ni se distinguen
+const MENUDO = new Set(['hierba', 'helecho', 'mata', 'balcon', 'chimenea', 'baliza', 'canto', 'guijarro']); // no salen en los reflejos: allí ni se distinguen
 const ARBOL = new Set(['cipres', 'redonda', 'sombrilla', 'abeto']); // el tronco, de lejos, lo tapa la copa
 const HUELLA = { roca: 1.1, aguja: 1.3, abeto: 3.4, redonda: 1.6, cactus: 1.5, cristal: 0.9, columna: 1.5, arbolSeco: 1.5 }; // metros de radio a tamaño 1: lo que ocupa no se mete en la calzada
 const CELDA = 260, /* p.celda: mayor donde las piezas son simples cajas */ capa = (n, esc, fuerza) => ({ uCapa: { value: new THREE.Vector3(CAPA[n], esc, fuerza) } });
 const col = (c) => new THREE.Color(c);
 export const emisivo = (c, f) => { const m = new THREE.MeshBasicMaterial({ color: col(c).multiplyScalar(f), toneMapped: false }); return conNiebla(m); };
+// Reflejante: apagado de día y encendido cuando le dan tus faros
+const reflejante = (c, o = {}) => conNiebla(new THREE.MeshBasicMaterial({ color: col(c), toneMapped: false, ...o }), 1);
 // Los materiales sin luz también se funden con la niebla del mundo
-function conNiebla(m) {
+function conNiebla(m, refleja = 0) {
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { nCol: U.nCol, nPar: U.nPar });
+    Object.assign(sh.uniforms, { nCol: U.nCol, nPar: U.nPar, uReflej: U.uReflej });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vL_;').replace('#include <fog_vertex>', 'vL_=length(mvPosition.xyz);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vL_; uniform vec3 nCol; uniform vec4 nPar;').replace('#include <fog_fragment>', 'gl_FragColor.rgb=mix(gl_FragColor.rgb,nCol,min(1.-exp(-vL_*nPar.x*.8),nPar.w));');
-  }; m.customProgramCacheKey = () => 'emisivo'; return m;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vL_; uniform vec3 nCol; uniform vec4 nPar; uniform vec2 uReflej;').replace('#include <fog_fragment>', (refleja ? 'gl_FragColor.rgb*=.6*uReflej.y+(1.2+2.6*smoothstep(12.,70.,vL_))*uReflej.x*smoothstep(330.,120.,vL_);' : '') + 'gl_FragColor.rgb=mix(gl_FragColor.rgb,nCol,min(1.-exp(-vL_*nPar.x*.8),nPar.w));');
+  }; m.customProgramCacheKey = () => refleja ? 'reflejante' : 'emisivo'; return m;
 }
 
 function texto(palabra, color, { fondo = '#120a10', vertical = false, w = 512, h = 160, marco = true } = {}) {
@@ -49,7 +52,7 @@ const cajaBase = () => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0
 const hoja = (tipo, extra = {}) => { const map = G.texturaHojas(tipo); return material('follaje', { map, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.85, ...extra }); };
 
 // Biblioteca de piezas repetidas: clave → [{ geo, mat, tinte }]
-function piezas(p) {
+function piezas(p, detalle) {
   const L = {}, hacer = {
     casa: () => [{ geo: cajaBase(), mat: material('edificio', { roughness: 0.85 }, { uE: { value: new THREE.Vector2(0, p.ventanas ?? 0.18) } }) }],
     cabana: () => [{ geo: cajaBase(), mat: material('edificio', { roughness: 0.85 }, { uE: { value: new THREE.Vector2(0, 1.6) } }) }],
@@ -65,6 +68,13 @@ function piezas(p) {
     pilar: () => [{ geo: cajaBase(), mat: material('muro', { roughness: 0.85 }) }],
     poste: () => [{ geo: cajaBase(), mat: material('muro', { roughness: 0.6, metalness: 0.4 }) }],
     antena: () => { const g = new THREE.CylinderGeometry(0.1, 0.35, 16, 5); g.translate(0, 8, 0); const b = new THREE.SphereGeometry(0.7, 8, 6); b.translate(0, 16, 0); return [{ geo: g, mat: material('muro', { color: '#444' }), tinte: 0 }, { geo: b, mat: emisivo('#ff2a1a', 6), tinte: 0 }]; },
+    // Piedras del camino, de pocas caras: van a miles
+    canto: () => [{ geo: G.roca(2.3, detalle ? 1 : 0, 0.8), mat: material('roca', { roughness: 0.92 }) }], guijarro: () => [{ geo: G.roca(4.1, 0, 0.7), mat: material('roca', { roughness: 0.95 }), sinSombra: 1 }],
+    // Estaca con su reflejante, ámbar a la derecha del camino y blanco a la izquierda. Todo en una malla: hay muchas
+    estaca: () => { const g = [[0.06, 0.09, 2, 1, 0.075], [0.105, 0.105, 0.34, 1.72, 1]].map(([a, b, h, y, v]) => { const q = new THREE.CylinderGeometry(a, b, h, 6).translate(0, y, 0); q.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 3).fill(v), 3)); return q; }); return [{ geo: G.mergeGeometries(g), mat: reflejante('#fff', { vertexColors: true }) }]; },
+    // Losa de piedra con dos puntas de flecha reflejantes. Mira hacia +z; la flecha apunta a la derecha de quien llega (o a la izquierda)
+    flecha: () => losa(1), flechaIzq: () => losa(-1),
+    mojon: () => { const g = [[0, 0.35, 0.95, 0.62, 1], [0.1, 1.05, 0.7, 0.5, 2], [-0.06, 1.6, 0.5, 0.42, 3], [0.03, 2.05, 0.33, 0.3, 4]].map(([x, y, r, h, s]) => G.roca(s * 1.9, 1, 1).scale(r, h, r).translate(x, y, 0)); return [{ geo: G.mergeGeometries(g), mat: material('roca', { roughness: 0.9 }) }, { geo: new THREE.CylinderGeometry(0.52, 0.55, 0.13, 10, 1, true).translate(0.05, 1.33, 0), mat: reflejante('#ffa62b'), tinte: 0 }]; },
     roca: () => [{ geo: G.roca(1.7), mat: material('roca', { roughness: 0.9, metalness: p.cielo.mar ? 0 : 0.02 }) }],
     aguja: () => { const g = new THREE.CylinderGeometry(0.42, 0.62, 3.6, 6, 1); g.translate(0, 1.5, 0); const h = g.clone(); h.scale(0.8, 0.7, 0.8); h.translate(0.95, 0, 0.3); const i = g.clone(); i.scale(0.9, 0.5, 0.9); i.translate(-0.5, 0, 0.9); return [{ geo: G.mergeGeometries([g, h, i]).toNonIndexed(), mat: material('roca', { roughness: 0.7 }), normales: 1 }]; },
     cristal: () => { const g = [[0, 0, 0, 3.4, 0.42, 0], [0.55, 0, 0.2, 2.2, 0.3, 0.42], [-0.5, 0, 0.1, 1.9, 0.28, -0.5], [0.05, 0, -0.55, 1.5, 0.24, 0.3]].map(([x, y, z, h, r, in_]) => { const a = new THREE.CylinderGeometry(r * 0.8, r, h * 0.75, 6, 1), b = new THREE.ConeGeometry(r * 0.8, h * 0.25, 6, 1); a.translate(0, h * 0.375, 0); b.translate(0, h * 0.875, 0); const c = G.mergeGeometries([a, b]); c.rotateZ(-in_); c.translate(x, y, z); return c; }); return [{ geo: G.mergeGeometries(g).toNonIndexed(), mat: material('muro', { roughness: 0.18, metalness: 0.1, emissive: '#4a30ff', emissiveIntensity: 0.4 }), normales: 1 }]; },
@@ -85,6 +95,8 @@ function piezas(p) {
     abeto: () => [{ geo: G.COPAS.abeto(), ralo: 1, mat: hoja('aguja') }, { geo: G.tronco(3, 0.28, 0.2), mat: material('muro', { color: '#3f3128' }), tinte: 0 }],
   };
   hacer.tejadoNieve = hacer.tejado;
+  function losa(l) { const g = new THREE.BoxGeometry(3.3, 2.1, 0.5, 6, 4, 1), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), n = 0.86 + 0.26 * fbm(x * 1.3 + 7, y * 1.5 + l * 3, 3); a.setXYZ(i, x * n, y * n, a.getZ(i) + (a.getZ(i) > 0 ? 0 : -0.25 * fbm(x + 3, y, 2))); } g.translate(0, 1.25, 0).deleteAttribute('uv'); const pt = [];
+    for (const x of [-0.62, 0.5]) for (const s of [-1, 1]) pt.push(new THREE.BoxGeometry(0.3, 1.02, 0.05).rotateZ(s * l * 0.72).translate(l * x, 1.25 + s * 0.33, 0.3)); return [{ geo: g.toNonIndexed(), mat: material('roca', { roughness: 0.9 }), normales: 1 }, { geo: G.mergeGeometries(pt), mat: reflejante('#ffb42e'), tinte: 0, sinSombra: 1 }]; }
   function hito(luz, f) { const c = (y, a, h) => { const g = new THREE.BoxGeometry(a, h, a); g.translate(0, y + h / 2, 0); return g; }; return [{ geo: G.mergeGeometries([c(-0.6, 0.5, 1.12), c(0.78, 0.54, 0.12)]), mat: material('muro', { color: '#8d8f92', roughness: 0.55, metalness: 0.35 }), tinte: 0 }, { geo: c(0.54, 0.46, 0.22), mat: emisivo(luz, f), tinte: 0 }]; }
   function poste(h, br, luz, f) { const a = new THREE.CylinderGeometry(0.07, 0.11, h, 8); a.translate(0, h / 2, 0); const b = new THREE.CylinderGeometry(0.05, 0.05, br, 6); b.rotateZ(Math.PI / 2); b.translate(br / 2, h, 0); const l = new THREE.SphereGeometry(0.24, 12, 8); l.scale(1.5, 0.6, 1); l.translate(br, h - 0.1, 0); return [{ geo: G.mergeGeometries([a, b]), mat: material('muro', { color: '#34363b', metalness: 0.5, roughness: 0.5 }), tinte: 0 }, { geo: l, mat: emisivo(luz, f), tinte: 0 }]; }
   function coral() { const az = crearAzar(12), g = []; const rama = (o, d, l, r, n) => { const c = new THREE.CylinderGeometry(r * 0.7, r, l, 6, 1); c.translate(0, l / 2, 0); c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d)); c.translate(o.x, o.y, o.z); g.push(c); const f = o.clone().addScaledVector(d, l); if (n) for (let i = 0; i < 3; i++) rama(f, d.clone().add(new THREE.Vector3(az() - 0.5, az() * 0.25, az() - 0.5).multiplyScalar(1.7)).normalize(), l * 0.72, r * 0.7, n - 1); else { const s = new THREE.IcosahedronGeometry(r * 1.3, 0); s.deleteAttribute('uv'); s.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(s.attributes.position.count * 2), 2)); s.translate(f.x, f.y, f.z); g.push(G.mergeGeometries([s.index ? s : indexar(s)])); } }; for (let i = 0; i < 4; i++) rama(new THREE.Vector3(0, 0, 0), new THREE.Vector3(Math.cos(i * 1.6) * 0.55, 1, Math.sin(i * 1.6) * 0.55).normalize(), 0.75, 0.14, 2); return G.mergeGeometries(g); }
@@ -93,14 +105,15 @@ function piezas(p) {
 }
 
 export function crearMundo(renderer, t, clave, detalle = true) {
-  const p = TEMAS[clave], grupo = new THREE.Group(), az = crearAzar(t.def.semilla * 100 + (p.como || clave).length * 7), pieza = piezas(p), siembra = new Map(), vivos = [], estorbos = [], aparcados = [], muros = { '-1': [], 1: [] }, tiras = new Map();
+  const tierra = t.def.tierra ? TEMAS[clave].tierra : null, p = tierra ? { ...TEMAS[clave], faros: tierra.faros ?? TEMAS[clave].faros } : TEMAS[clave], grupo = new THREE.Group(), az = crearAzar(t.def.semilla * 100 + (p.como || clave).length * 7), pieza = piezas(p, detalle), siembra = new Map(), vivos = [], estorbos = [], aparcados = [], muros = { '-1': [], 1: [] }, tiras = new Map();
   grupo.name = clave; grupo.visible = false;
   const nube = p.cielo.nubes ? hornearNubes(renderer, p, detalle) : null, cielo = crearCielo(p, nube); grupo.add(cielo.malla);
   const nuevo = (g, m, o = {}) => { const x = new THREE.Mesh(g, m); x.castShadow = o.sombra ?? true; x.receiveShadow = o.recibe ?? true; x.matrixAutoUpdate = o.movil ?? false; grupo.add(x); return x; };
 
   // Calzada
   const v = p.via, uVia = { uParches: { value: G.texturaParches(t) }, aBase: { value: col(v.base) }, aLinea: { value: col(v.linea) }, aCob: { value: col(v.cob) }, aPar: { value: new THREE.Vector4(...v.par) }, uTipoP: { value: v.tipo }, aMate: { value: v.mate || 0 }, aCebra: { value: v.cebra || 0 } };
-  const mVia = material('calzada', { roughness: 0.9 }, uVia); G.calzada(t, detalle ? 100 : 220).forEach((g) => { const m = nuevo(g, mVia, { sombra: false }); m.userData.via = 1; });
+  if (tierra) { uVia.aBase.value.set(tierra.base); uVia.aCob.value.set(tierra.suelta); uVia.aPar.value.set(0, 0, 0, 1); Object.assign(uVia, { eClaro: { value: col(tierra.claro) }, eBorde: { value: col(tierra.borde) }, eCap: { value: new THREE.Vector2(...tierra.capas) }, ePar: { value: new THREE.Vector4(...tierra.par) } }); }
+  const mVia = material(tierra ? 'camino' : 'calzada', { roughness: 0.9 }, uVia); G.calzada(t, detalle ? 100 : 220).forEach((g) => { const m = nuevo(g, mVia, { sombra: false }); m.userData.via = 1; });
   // Terreno
   const ter = G.terreno(t, p.alt, p.viaducto, undefined, undefined, detalle ? 48 : 96), q = p.suelo;
   const mTer = material('terreno', { roughness: 0.95 }, { tPiso: { value: col(q.piso) }, tRoca: { value: col(q.roca) }, tAlto: { value: col(q.alto) }, tExtra: { value: col(q.extra) }, tPar: { value: new THREE.Vector4(...q.par) }, tCap: { value: new THREE.Vector3(...q.capas) }, tTer: { value: q.terraza || 0 }, tCra: { value: q.crateres || 0 } });
@@ -115,7 +128,7 @@ export function crearMundo(renderer, t, clave, detalle = true) {
 
   const MUROS = {
     piedra: () => material('muro', { color: '#c9b291', roughness: 0.9 }, capa('piedra', 0.24, 1.1)), claro: () => material('muro', { color: '#ddd0b8', roughness: 0.85 }, capa('revoque', 0.3, 0.8)), hormigon: () => material('muro', { color: '#7b7d86', roughness: 0.6 }, capa('hormigon', 0.22, 0.8)), basalto: () => material('muro', { color: '#4a4444', roughness: 0.75 }, capa('roca', 0.3, 1.2)),
-    corte: () => material('muro', { color: '#9a8570', roughness: 0.92 }, capa('roca', 0.13, 1.6)), nieve: () => mTer, arena: () => mTer, metal: () => material('muro', { color: '#9aa4b0', roughness: 0.4, metalness: 0.75 }), metalViejo: () => material('muro', { color: '#a09484', roughness: 0.5, metalness: 0.65 }), metalMar: () => material('muro', { color: '#4e7078', roughness: 0.4, metalness: 0.6 }),
+    corte: () => material('muro', { color: '#9a8570', roughness: 0.92 }, capa('roca', 0.13, 1.6)), nieve: () => mTer, talud: () => mTer, metal: () => material('muro', { color: '#9aa4b0', roughness: 0.4, metalness: 0.75 }), metalMar: () => material('muro', { color: '#4e7078', roughness: 0.4, metalness: 0.6 }),
     ledA: () => emisivo('#ffc592', 3.4), luzRiel: () => emisivo('#ffe2b0', 3.2), ledLava: () => emisivo('#ff5a14', 3.2), ledMar: () => emisivo('#4deaff', 3), ledAstro: () => emisivo('#8f7bff', 3.2),
   }, mm = {};
   const LOSA = detalle ? 260 : 520, celda = (p.celda || CELDA) * (detalle ? 1 : 1.6); // en el teléfono cuestan más las llamadas que los triángulos: piezas más largas
@@ -134,8 +147,8 @@ export function crearMundo(renderer, t, clave, detalle = true) {
   const k = {
     t, az, alt: ter.altura, libre: (x, z, r, estricto) => ter.distancia(x, z) > t.borde + r + (estricto ? 6 : 0),
     poner(c, x, y, z, o = {}) { const e = o.e ?? 1; if (!o.fijo && t.cruces.some((q) => y < q.alto - 1 && Math.hypot(x - q.x, z - q.z) < 26 + (Array.isArray(e) ? Math.max(e[0], e[2]) / 2 : 0))) return; if (!o.fijo && HUELLA[c] && ter.distancia(x, z) < t.borde + HUELLA[c] * (Array.isArray(e) ? Math.max(e[0], e[2]) : e)) return; const s = siembra.get(c) || siembra.set(c, []).get(c); qt.setFromAxisAngle(ej, o.ry || 0); Array.isArray(e) ? es.set(...e) : es.setScalar(e); s.push({ x, z, m: new THREE.Matrix4().compose(ps.set(x, y, z), qt, es), c: o.c || '#fff' }); },
-    muro(perfil, lado, mat, o = {}) { if (!/^(led|luz)/.test(mat)) muros[lado].push({ perfil, alto: o.alto }); mm[mat] ||= MUROS[mat](); const tira = libreTunel((a, b) => { const k = mat + '|' + a; (tiras.get(k) || tiras.set(k, { mat, L: [] }).get(k)).L.push(G.extruir(t, perfil, lado, { ...o, a, b })); }); tira(0, t.tunel.a + 1); tira(t.tunel.b - 1, t.largo); }, // los dos lados del mismo tramo y material van juntos: ver `tiras`
-    farolas(cada, lado, tipo) { for (let s = 12, i = 0; s < t.largo; s += cada, i++) if (!t.enTunel(s)) { const l = tipo === 'farolBlanco' ? (i % 2 ? 1 : -1) : lado, pt = t.punto(s, l * (t.borde + 0.25)); k.poner(tipo, pt.x, pt.y - t.altRampa(s, l * t.borde), pt.z, { ry: pt.rumbo + (l > 0 ? 0 : Math.PI) }); } },
+    muro(perfil, lado, mat, o = {}) { if (tierra && mat !== 'talud' && perfil[0][0] < 1.5) return; /* en las pistas de tierra, el borde es siempre un talud */ if (!/^(led|luz)/.test(mat)) muros[lado].push({ perfil, alto: o.alto }); mm[mat] ||= MUROS[mat](); const tira = libreTunel((a, b) => { const k = mat + '|' + a; (tiras.get(k) || tiras.set(k, { mat, L: [] }).get(k)).L.push(G.extruir(t, perfil, lado, { ...o, a, b })); }); tira(0, t.tunel.a + 1); tira(t.tunel.b - 1, t.largo); }, // los dos lados del mismo tramo y material van juntos: ver `tiras`
+    farolas(cada, lado, tipo) { if (tierra) return; for (let s = 12, i = 0; s < t.largo; s += cada, i++) if (!t.enTunel(s)) { const l = tipo === 'farolBlanco' ? (i % 2 ? 1 : -1) : lado, pt = t.punto(s, l * (t.borde + 0.25)); k.poner(tipo, pt.x, pt.y - t.altRampa(s, l * t.borde), pt.z, { ry: pt.rumbo + (l > 0 ? 0 : Math.PI) }); } },
     arco(estilo, s, esc = 1) {
       if (t.enTunel(s)) return; const pt = t.punto(s, 0), w = (t.borde * t.ancha(s) + 1.3) * esc, h = 9.5 * esc; let g;
       if (estilo === 'costilla') { const c = new THREE.CatmullRomCurve3([[-w - 2, -3], [-w - 1, 3], [-w * 0.8, 9], [-w * 0.3, 12.5], [0, 13.2], [w * 0.3, 12.5], [w * 0.8, 9], [w + 1, 3], [w + 2, -3]].map(([a, b]) => new THREE.Vector3(a, b, Math.sin(b * 0.3)))); g = new THREE.TubeGeometry(c, 40, 0.62, 8); }
@@ -277,15 +290,26 @@ export function crearMundo(renderer, t, clave, detalle = true) {
     };
     return { parabolica, torre, base };
   }
-  const ruidoR = (a, b) => 0.5 + 0.5 * Math.sin(a * 2.3 + Math.sin(b * 1.7) * 2) * Math.cos(b * 1.9 + a * 0.7);
+  // Borde y señales de las pistas de tierra. El muro de la física está en t.borde: ahí se levanta el talud, y encima van las piedras
+  function camino() {
+    const de = (L) => L[Math.floor(az() * L.length)], P = {}, sem = t.def.semilla;
+    for (const l of [-1, 1]) k.muro([[-0.8, -0.08], [-0.25, 0.14], [0.35, 0.8], [1.05, 1.25], [2.1, 1.35], [3.6, 0.75], [7, -1.4]], l, 'talud', { paso: detalle ? 2.6 : 5, alto: (s) => 0.62 + 0.85 * fbm(s * 0.045 + l * 7, sem, 3), tosco: (s, j) => j < 2 || j > 5 ? 0 : (fbm(s * 0.21 + l * 5, j * 1.7 + sem, 3) - 0.45) * 0.75 });
+    const piedra = (c, s, l, fuera, e, hunde) => { t.punto(s, l * (t.borde + fuera), P); k.poner(c, P.x, P.y - t.altRampa(s, l * t.borde) - e * hunde, P.z, { ry: az() * 6.28, e: [e * (0.8 + az() * 0.5), e * (0.7 + az() * 0.5), e * (0.8 + az() * 0.5)], c: de(tierra.canto) }); };
+    for (const l of [-1, 1]) for (let s = 1; s < t.largo; s += (detalle ? 0.75 : 1.5) + az() * 0.9) { if (t.enTunel(s)) continue; piedra('canto', s, l, -0.1 + az() * 0.55, 0.3 + az() * az() * 0.75, 0.1); if (az() < 0.3) piedra('canto', s, l, 1 + az() * 1.6, 0.4 + az() * az() * 1.3, -0.75 / 0.6); }
+    for (let i = 0; i < (detalle ? 3600 : 0); i++) { const s = az() * t.largo, d = (1 - az() * az()) * t.medio * (az() < 0.5 ? -1 : 1); if (t.enTunel(s) || t.altRampa(s, d)) continue; t.punto(s, d, P); k.poner('guijarro', P.x, P.y, P.z, { ry: az() * 6.28, e: 0.06 + az() * az() * 0.13, c: de(tierra.canto) }); }
+    for (const q of t.islas) for (let u = 1; u < q.largo; u += 1.3) { const s = q.s + u, w = t.isla(s)?.w || 0; for (const l of [-1, 1]) { t.punto(s, q.d + l * w, P); k.poner('canto', P.x, P.y, P.z, { fijo: 1, ry: az() * 6.28, e: 0.45 + az() * 0.4, c: de(tierra.canto) }); } if (u < 2 || Math.abs(u % 26 - 13) < 0.65) { t.punto(s, q.d, P); k.poner('estaca', P.x, P.y + 0.8, P.z, { fijo: 1, c: '#ffa62b' }); } }
+    for (const q of senales(t)) { if (!detalle && q.tipo === 'mojon') continue; const fuera = q.tipo === 'estaca' ? 0.75 : 2.1; t.punto(q.s, q.l * (t.borde + fuera), P); const y = P.y - t.altRampa(q.s, q.l * t.borde) + (q.tipo === 'estaca' ? 0.35 : 0.7);
+      k.poner(q.c < 0 ? 'flechaIzq' : q.tipo, P.x, y, P.z, { fijo: 1, ry: q.tipo === 'flecha' ? t.punto(q.s - 40, 0, P2).rumbo + Math.PI : az() * 6.28, c: q.tipo !== 'estaca' ? tierra.canto[1] : q.l > 0 ? '#ffa62b' : '#e6efff' }); }
+  }
+  const P2 = {}, ruidoR = (a, b) => 0.5 + 0.5 * Math.sin(a * 2.3 + Math.sin(b * 1.7) * 2) * Math.cos(b * 1.9 + a * 0.7);
   const G_alto = (s) => { const pt = t.punto(s, -t.borde); return clave === 'costa' ? (0.27 + 0.73 * suave(0.42, 0.5, fbmMuro(s))) : 1; };
-  p.vestir(k); ponerPuertas(p.puerta, t, { nuevo, unir, poner: k.poner, vivos, material, emisivo, capa, texto, suelo: mTer, nombre: t.def.nombre });
+  p.vestir(k); if (tierra) camino(); ponerPuertas(p.puerta, t, { nuevo, unir, poner: k.poner, vivos, material, emisivo, capa, texto, suelo: mTer, nombre: t.def.nombre });
   for (const { mat, L } of tiras.values()) nuevo(L.length > 1 ? G.mergeGeometries(L) : L[0], mm[mat], { sombra: !/^(led|luz)/.test(mat) });
 
   // Isletas: bordillo alto con una tira de luz y, encima, rocas o ruinas del lugar
   for (const q of t.islas) {
     const n = Math.ceil(q.largo / 2), ps = [], ix = [], lu = [], li = [], P = {}; for (let i = 0; i <= n; i++) { const s = q.s + 0.05 + (q.largo - 0.1) * i / n, w = (t.isla(s)?.w || 0) + 0.02; [[-w, -0.4], [-w, 0.75], [-w * 0.86, 0.95], [w * 0.86, 0.95], [w, 0.75], [w, -0.4]].forEach(([d, h]) => { t.punto(s, q.d + d, P); ps.push(P.x, P.y + h, P.z); }); for (const [d, h] of [[-w - 0.02, 0.5], [-w - 0.02, 0.66], [w + 0.02, 0.5], [w + 0.02, 0.66]]) { t.punto(s, q.d + d, P); lu.push(P.x, P.y + h, P.z); } if (i) { const a = (i - 1) * 6, b = (i - 1) * 4; for (let j = 0; j < 5; j++) ix.push(a + j, a + j + 1, a + j + 6, a + j + 6, a + j + 1, a + j + 7); for (const j of [0, 2]) li.push(b + j, b + j + 1, b + j + 4, b + j + 4, b + j + 1, b + j + 5); } }
-    const g = G.malla(ps, ix), h = g.toNonIndexed(); h.computeVertexNormals(); nuevo(h, material('muro', { color: p.isleta?.[0] || '#77736f', roughness: 0.9, side: THREE.DoubleSide }, capa(p.isleta?.[1] || 'roca', 0.2, 1.3))); const m = emisivo(p.acento, p.faros > 0.5 ? 3.4 : 1.8); m.side = THREE.DoubleSide; nuevo(G.malla(lu, li), m, { sombra: false });
+    const g = G.malla(ps, ix), h = g.toNonIndexed(); h.computeVertexNormals(); nuevo(h, material('muro', { color: p.isleta?.[0] || '#77736f', roughness: 0.9, side: THREE.DoubleSide }, capa(p.isleta?.[1] || 'roca', 0.2, 1.3))); const m = emisivo(p.acento, p.faros > 0.5 ? 3.4 : 1.8); m.side = THREE.DoubleSide; if (!tierra) nuevo(G.malla(lu, li), m, { sombra: false });
     for (let u = 12; u < q.largo - 10; u += 5.5) { const s = q.s + u, w = t.isla(s).w * t.ancha(s), c = t.punto(s, q.d), r = az(); if (clave === 'abismo') k.poner(r < 0.35 ? 'columna' : r < 0.7 ? 'coral' : 'roca', c.x, c.y + 0.7, c.z, { fijo: 1, ry: az() * 6, e: r < 0.35 ? [0.8, 0.25 + az() * 0.6, 0.8] : r < 0.7 ? 0.9 + az() * 0.6 : w * 0.62, c: r < 0.35 ? '#a9b8a6' : ['#ff6f7d', '#ffa24d', '#5df0d0'][Math.floor(az() * 3)] });
       else k.poner(r < 0.2 ? 'cactus' : 'roca', c.x, c.y + 0.7, c.z, { fijo: 1, ry: az() * 6, e: r < 0.2 ? 0.8 + az() * 0.4 : [w * 0.72, w * (0.8 + az() * 1.5), w * 0.72], c: r < 0.2 ? '#4f7a3a' : ['#a8573a', '#b9694a', '#8f4630'][Math.floor(az() * 3)] }); }
   }
@@ -298,7 +322,7 @@ export function crearMundo(renderer, t, clave, detalle = true) {
   const nInst = {};
   for (const [c, lista] of siembra) {
     const celdas = new Map(); for (const o of lista) { const q = Math.floor(o.x / celda) + '_' + Math.floor(o.z / celda); (celdas.get(q) || celdas.set(q, []).get(q)).push(o); } nInst[c] = lista.length;
-    for (const l of celdas.values()) for (const pz of pieza(c)) { const m = new THREE.InstancedMesh(pz.geo, pz.mat, l.length); const cc = new THREE.Color(); l.forEach((o, i) => { m.setMatrixAt(i, o.m); if (pz.tinte !== 0) m.setColorAt(i, cc.set(o.c)); }); m.castShadow = !pz.mat.isMeshBasicMaterial && !pz.sinSombra; m.receiveShadow = true; m.matrixAutoUpdate = false; m.computeBoundingSphere(); if (pz.ralo) m.userData.finura = [pz.geo, pz.ralo]; if (MENUDO.has(c)) m.layers.set(1); m.userData.lejos = { hierba: 60, helecho: 90, mata: 260, baliza: 320, coral: 260, cristal: 420, coralLuz: 320, hito: 520, hitoBlanco: 520, alga: 280, farol: 520, poste: 700, roca: 900, tejado: 1300, tejadoDos: 1300, casa: 1300, chimenea: 420, balcon: 240, campanario: 1500, cactus: 600, maquina: 150, semaforo: 380 }[c] || (ARBOL.has(c) && !pz.ralo ? 320 : 2500); if (!detalle && m.userData.lejos < 700) m.userData.lejos *= 0.55; grupo.add(m); estorbos.push(m); }
+    for (const l of celdas.values()) for (const pz of pieza(c)) { const m = new THREE.InstancedMesh(pz.geo, pz.mat, l.length); const cc = new THREE.Color(); l.forEach((o, i) => { m.setMatrixAt(i, o.m); if (pz.tinte !== 0) m.setColorAt(i, cc.set(o.c)); }); m.castShadow = !pz.mat.isMeshBasicMaterial && !pz.sinSombra; m.receiveShadow = true; m.matrixAutoUpdate = false; m.computeBoundingSphere(); if (pz.ralo) m.userData.finura = [pz.geo, pz.ralo]; if (MENUDO.has(c)) m.layers.set(1); m.userData.lejos = { hierba: 60, helecho: 90, mata: 260, baliza: 320, canto: 190, guijarro: 45, estaca: 380, flecha: 640, flechaIzq: 640, mojon: 500, coral: 260, cristal: 420, coralLuz: 320, hito: 520, hitoBlanco: 520, alga: 280, farol: 520, poste: 700, roca: 900, tejado: 1300, tejadoDos: 1300, casa: 1300, chimenea: 420, balcon: 240, campanario: 1500, cactus: 600, maquina: 150, semaforo: 380 }[c] || (ARBOL.has(c) && !pz.ralo ? 320 : 2500); if (!detalle && m.userData.lejos < 700) m.userData.lejos *= 0.55; grupo.add(m); estorbos.push(m); }
   }
   // Casi todo está quieto: solo se recalcula el sitio de lo que se mueve, y nada del mundo que no se ve
   grupo.updateMatrixWorld(true); const mueven = grupo.children.filter((o) => o.matrixAutoUpdate); grupo.userData.mueven = mueven; grupo.updateMatrixWorld = () => { if (grupo.visible) for (const o of mueven) o.updateMatrixWorld(true); };

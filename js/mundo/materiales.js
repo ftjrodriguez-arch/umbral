@@ -40,6 +40,7 @@ export const U = {
   fRuido: f1(1), fRug: f1(1), fFres: f1(1), fNorm: f1(1), fSss: f1(1), fCau: f1(1), fNie: f1(1), fOcl: f1(1), fRef: f1(1),
   nCol: c3(), nColSol: c3(), nPar: { value: new THREE.Vector4(0.002, 0, 0.02, 1) },
   uAgua: f1(-999), uCauFuerza: f1(0), uReflTex: { value: null }, uVivo: { value: null }, uVivoF: f1(0), uPint: f1(0.9), uLaca: f1(0.05), uSig: { value: new THREE.Vector4(1.2, 0.3, 0.6, 0.3) }, /* luz que sigue a la cámara: color, brillo, cantos y mínimo de noche */ uReflMat: { value: new THREE.Matrix4() }, uReflY: { value: new THREE.Vector4(0, 1, 0, 0) },
+  uOsc: { value: new THREE.Vector4(0, 0, 0, 0) }, uReflej: { value: new THREE.Vector2(0, 1) }, // oscurece (pistas de tierra): color que tapa el cielo y cuánto · reflejantes: fuerza de tus faros y luz del día
   uFaro: { value: new THREE.Vector4() }, uFaroC: c3(), // faro del mar: sitio y ángulo del haz; color y fuerza (negro: no hay)
   uTunel: { value: new THREE.Vector2(1e9, 1e9) }, uLuzTunel: c3(), uNieve: f1(0), tCol: { value: null }, tRel: { value: null },
   // Reflejo de las farolas en la carrocería: tramo de vía del jugador y rejilla de lámparas (cada, a los lados, altura, fuerza)
@@ -115,6 +116,10 @@ const VIVO = `{ float kv=uVivoF*smoothstep(.7,.4,material.roughness); vec3 rv=in
 
 // La sombra de las nubes apaga solo el sol, no las farolas ni los faros
 const LUZ_NUBE = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', '$&\n\t\tdirectLight.color*=solNube();');
+
+// Ondas de las gotas en los charcos, y el agua que el viento riza
+const CHARCOS = `if(uLluvia.x>0.&&char_>.02){ float cr=length(vMundo-cameraPosition); if(cr<17.) nor=normalize(nor+mat3(viewMatrix)*vec3(anillos(w*2.6),0.).xzy*.55*char_*smoothstep(17.,5.,cr)*fNorm); }
+    if(uTipoP==1||uLluvia.y>0.){ vec2 q=w*.35; float o=texture2D(uRuidoTex,q+uTiempo*vec2(.21,.13)).g-texture2D(uRuidoTex,q*1.3-uTiempo*vec2(.17,.2)).g; nor=normalize(nor+mat3(viewMatrix)*vec3(o,0.,o)*.07*char_*fNorm); }`;
 
 // Trozos por tipo de superficie. Cada uno puede cambiar: color, rug (rugosidad), nor (normal de vista), luz (luz añadida al final)
 const TIPOS = {
@@ -203,16 +208,15 @@ const TIPOS = {
     char_=max(char_,max(par,smoothstep(.56-.10*uLluvia.x,.70,r1*.7+r2*.3)*.85)*smoothstep(.15,.9,ll)); diffuseColor.rgb*=1.-ll*(.42+.25*char_); if(uTipoP!=1) cob*=1.-.7*ll;
     rug=mix(.86,mix(mix(.82,.58,r2),.3,moj*(1.-cob*.6)),fRug); rug=mix(rug,.05,char_*fRug);`,
     nor: `{ vec3 ta=rel(0.,ua); vec3 la=normalize(cross(vec3(0.,1.,0.),vNorM)+vec3(1e-4,0.,0.)); nor=normalize(nor+mat3(viewMatrix)*vec3(ta.x,0.,ta.y)*.55*(1.-moj*.45)*(1.-.5*ll)*(1.-char_)*fNorm); } if(uTipoP!=1) nor=relieve(nor,.045,.16*(1.-char_)*(1.-.88*ll),2);
-    if(uLluvia.x>0.&&char_>.02){ float cr=length(vMundo-cameraPosition); if(cr<17.) nor=normalize(nor+mat3(viewMatrix)*vec3(anillos(w*2.6),0.).xzy*.55*char_*smoothstep(17.,5.,cr)*fNorm); }
-    if(uTipoP==1||uLluvia.y>0.){ vec2 q=w*.35; float o=texture2D(uRuidoTex,q+uTiempo*vec2(.21,.13)).g-texture2D(uRuidoTex,q*1.3-uTiempo*vec2(.17,.2)).g; nor=normalize(nor+mat3(viewMatrix)*vec3(o,0.,o)*.07*char_*fNorm); }`,
+    ${CHARCOS}`,
     luz: `
     luz=max(luz-reflectedLight.directSpecular*aMate,0.); // con el Sol bajo y de frente, la calzada seca se quemaba
     { vec3 vi=normalize(vViewPosition); float ct=max(dot(normalize(normal),vi),0.), F=.03+.97*pow(1.-ct,5.);
       float m=max(char_,moj*(.55+.2*uLluvia.y))*fRef*uEspVia; vec3 nw=(vec4(normal,0.)*viewMatrix).xyz;
       if(m>.01) luz+=reflejoPlano(nw.xz*vec2(.06,.05),rug*2.2)*F*m*(1.15+.5*uLluvia.y);
       // Rojo de los pilotos y blanco de los faros sobre la calzada: en mojado se alargan
-      for(int i=0;i<6;i++){ if(i>=uNCo) break; vec2 o=w-uCo[i].xy; if(dot(o,o)>1100.) continue; float la=dot(o,uCo[i].zw), an=dot(o,vec2(-uCo[i].w,uCo[i].z)), at=-la-1.9, de=la-2.2, mo=max(char_,moj);
-        float r=smoothstep(-.9,.5,at)*exp(-max(at,0.)*mix(.8,.42,mo))*exp(-an*an/(1.3+max(at,0.)*.16))*uFr[i].x; float b=smoothstep(-.4,2.,de)*exp(-max(de,0.)*.085)*exp(-an*an/(1.1+max(de,0.)*.55))*uFr[i].y;
+      for(int i=0;i<6;i++){ if(i>=uNCo) break; vec2 o=w-uCo[i].xy; float os=clamp(uFr[i].y-1.,0.,1.); /* a oscuras (pistas de tierra), más largo y más ancho */ if(dot(o,o)>1100.+1700.*os) continue; float la=dot(o,uCo[i].zw), an=dot(o,vec2(-uCo[i].w,uCo[i].z)), at=-la-1.9, de=la-2.2, mo=max(char_,moj);
+        float r=smoothstep(-.9,.5,at)*exp(-max(at,0.)*mix(.8,.42,mo))*exp(-an*an/(1.3+max(at,0.)*.16))*uFr[i].x; float b=smoothstep(-.4,2.,de)*exp(-max(de,0.)*(.085-.045*os))*exp(-an*an/((1.1+max(de,0.)*.55)*(1.+2.*os)))*uFr[i].y*(1.-os*smoothstep(28.,50.,de));
         luz+=vec3(1.,.035,.02)*r*(diffuseColor.rgb*2.2+.05+.30*mo*(1.-rug)*(.6+.8*r2))+vec3(1.,.93,.8)*b*(diffuseColor.rgb*1.6+.02+.05*mo); }
       float lamp=pow(.5+.5*cos(S*6.2831/14.),2.)*.75+.35;
       luz=mix(luz,diffuseColor.rgb*uLuzTunel*lamp*2.6+uLuzTunel*.05*lamp,dentro*.93); }`,
@@ -321,6 +325,34 @@ const TIPOS = {
   },
 };
 
+// Camino de tierra: sin líneas. Rodadas que serpentean, ondas que hace el viento, grava y, en la roca volcánica, brasas en las grietas.
+// La forma se calcula en metros sobre la vía (S a lo largo, D a lo ancho) y sale como pendiente: por eso el sol y los faros la dibujan
+TIPOS.camino = {
+  ...TIPOS.calzada,
+  cab: TIPOS.calzada.cab + '\nuniform vec3 eClaro,eBorde; uniform vec2 eCap; uniform vec4 ePar; // ePar: ondas por metro, fuerza de las ondas, grava, brasas',
+  color: `
+    float S=vPis.x, D=vPis.y, aD=abs(D); vec2 w=vMundo.xz; float dv=length(vMundo-cameraPosition), ce=smoothstep(150.,30.,dv);
+    float r1=texture2D(uRuidoTex,w*.021).r, r2=texture2D(uRuidoTex,w*.13).a, r3=texture2D(uRuidoTex,w*.9).g, gri=texture2D(uRuidoTex,w*.045).b;
+    float par=texture2D(uParches,vec2(S/uLargo,D/(2.*uMitad)+.5)).r; par=smoothstep(.25,.7,par+(r2-.5)*.5*fRuido);
+    float dentro=smoothstep(uTunel.x-6.,uTunel.x+16.,S)*(1.-smoothstep(uTunel.y-22.,uTunel.y+6.,S));
+    float bo=smoothstep(uMitad-2.6,uMitad+1.1,aD+(r2-.5)*3.4*fRuido); // hacia el borde, material suelto
+    vec2 pe=vec2(0.); float al=0., ru=0., me=(texture2D(uRuidoTex,vec2(S*.0021,.37)).r-.5)*4.5;
+    for(int i=-1;i<=1;i++){ float fi=float(i), x=D-fi*uMitad*.55-me*(1.+.35*fi), q=abs(x)-.8, lo=abs(q)-.33, g=exp(-q*q*18.), h=exp(-lo*lo*42.); ru+=g; al+=.6*h-g; pe.y+=(36.*q*g-50.*lo*sign(q)*h)*sign(x)*.055; }
+    float hu=(.45+.8*r1)*(1.-.8*bo)*(1.-.6*par); ru=min(ru*hu,1.); al*=hu; pe.y*=hu;
+    float fo=S*ePar.x+(r1-.5)*17.+(r2-.5)*3.4+D*.5, on=ePar.y*max(smoothstep(.44,.6,r1+.12*r2),max(par,bo*.8))*(1.-ru)*(1.-smoothstep(.7,2.4,fwidth(fo)));
+    pe.x+=(cos(fo)+.35*cos(fo*2.+.6))*on*.2; al+=sin(fo)*on*.9;
+    float gv=ePar.z*smoothstep(.5,.68,r2*.6+(1.-r1)*.35+.12*bo-.15*ru);
+    vec3 col=mix(aBase,eClaro,smoothstep(.34,.66,r1*.6+r2*.45-.22*ru)*fRuido); col=mix(col,eBorde,bo); col=mix(col,aCob,par*.85);
+    if(uTipoP==2) col=mix(col,vec3(.05,.085,.115)+.06*gri,par*.92);
+    vec2 ub=w*.23, uc=w*.15+.37; vec3 fa=mix(foto2(eCap.x,ub,.4),foto2(eCap.y,uc,.35),gv); fa=mix(fa,foto(eCap.x,w*.031),.5*(1.-ce)); col*=fa*mix(1.,.74+.52*r3,fRuido);
+    col*=1.+fRuido*clamp(al*.26,-.34,.3); col*=1.-.2*ru*aPar.w*fRuido; col*=mix(1.,.72+.5*r1,fRuido);
+    float cob=.7; diffuseColor.rgb=col;`,
+  nor: `{ vec3 dx=dFdx(vMundo), dy=dFdy(vMundo); vec2 ux=dFdx(vPis), uy=dFdy(vPis); float de=ux.x*uy.y-ux.y*uy.x; vec3 Ts=(dx*uy.y-dy*ux.y)/de, Td=(dy*ux.x-dx*uy.x)/de, ta=mix(rel(eCap.x,ub),rel(eCap.y,uc)*1.7,gv); float se=(1.-char_)*(1.-.5*ll)*fNorm;
+      if(abs(de)>1e-9) nor=normalize(nor-mat3(viewMatrix)*(Ts*pe.x+Td*pe.y)*ce*se); nor=normalize(nor+mat3(viewMatrix)*vec3(ta.x,0.,ta.y)*.85*se); nor=relieve(nor,.12,1.5*se,3); }
+    ${CHARCOS}`,
+  luz: TIPOS.calzada.luz + 'if(ePar.w>0.) luz+=vec3(1.5,.2,.02)*ePar.w*smoothstep(.2,.02,gri)*smoothstep(.5,.68,r1+.2*r2)*(.65+.35*sin(uTiempo*.8+r1*40.))*(1.-dentro)*(1.-.7*bo);',
+};
+
 // Lava que corre: x a lo ancho (0..1), y metros aguas abajo. Placas frías que arrastra la corriente
 TIPOS.rio = {
   cab: 'varying vec2 vPis; uniform float uCorre, uCae; // uCae: 1 = cascada, vetas largas y bordes rotos', cabV: 'varying vec2 vPis;', vert: 'vPis=uv;',
@@ -376,13 +408,13 @@ export function material(tipo, params = {}, extra = {}) {
     if (esCoche) f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${VIVO}`);
     f = f.replace('#include <lights_fragment_begin>', LUZ_NUBE);
     f = f.replace('#include <color_fragment>', `#include <color_fragment>\n${T.color || ''}`);
-    f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nfloat rug=roughnessFactor${junto ? '*vAcab.x' : ''};\n${T.rug || ''}\n${esCoche || tipo === 'lava' || tipo === 'rio' || tipo === 'agua' || tipo === 'calzada' || tipo === 'tunel' ? '' : 'if(uLluvia.y>0.){ float mo=uLluvia.y*(.45+.55*max(vNorM.y,0.)); diffuseColor.rgb*=1.-.38*mo; rug=mix(rug,rug*' + (tipo === 'terreno' || tipo === 'hoja' || tipo === 'aguja' ? '.8' : '.45') + ',mo*fRug); }'}\nroughnessFactor=clamp(rug,.03,1.);`);
+    f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nfloat rug=roughnessFactor${junto ? '*vAcab.x' : ''};\n${T.rug || ''}\n${esCoche || tipo === 'lava' || tipo === 'rio' || tipo === 'agua' || tipo === 'calzada' || tipo === 'camino' || tipo === 'tunel' ? '' : 'if(uLluvia.y>0.){ float mo=uLluvia.y*(.45+.55*max(vNorM.y,0.)); diffuseColor.rgb*=1.-.38*mo; rug=mix(rug,rug*' + (tipo === 'terreno' || tipo === 'hoja' || tipo === 'aguja' ? '.8' : '.45') + ',mo*fRug); }'}\nroughnessFactor=clamp(rug,.03,1.);`);
     f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{vec3 nor=normal;\n${T.nor || ''}\nnormal=nor;}`);
     f = f.replace('#include <opaque_fragment>', `
     vec3 luz=outgoingLight; vec3 viV=normalize(vViewPosition); vec3 solV=mat3(viewMatrix)*uSolDir;
     ${T.ao ? `luz*=mix(1.,${T.ao},fOcl);` : ''}
     ${T.sss ? `{ float paso=pow(max(dot(-viV,solV),0.),3.)*.9+.22*max(dot(-normal,solV),0.); luz+=diffuseColor.rgb*(uSolCol*paso*1.1+uCielo*.35)*fSss*(${T.sss}); }` : ''}
-    { float bor=pow(1.-abs(dot(normalize(normal),viV)),4.); luz+=(uSolCol*(.12+.5*pow(max(dot(-viV,solV),0.),2.))+uCielo*.35)*bor*fFres*${esCoche ? '(.8-.68*uVivoF)*(1.-uInt)' : tipo === 'calzada' || tipo === 'agua' || tipo === 'tunel' ? '0.' : '.6'}*(1.-.6*roughnessFactor); }
+    { float bor=pow(1.-abs(dot(normalize(normal),viV)),4.); luz+=(uSolCol*(.12+.5*pow(max(dot(-viV,solV),0.),2.))+uCielo*.35)*bor*fFres*${esCoche ? '(.8-.68*uVivoF)*(1.-uInt)' : tipo === 'calzada' || tipo === 'camino' || tipo === 'agua' || tipo === 'tunel' ? '0.' : '.6'}*(1.-.6*roughnessFactor); }
     if(uLavaL.y>0.){ float al=max(vMundo.y-uLavaL.x,0.); luz+=diffuseColor.rgb*vec3(1.,.25,.045)*uLavaL.y*(exp(-al*.16)+.16*exp(-al*.018))*(.62-.42*normalize(vNorM).y)${esCoche ? '*.3' : ''}; }
     if(uCauFuerza>0.&&vMundo.y<uAgua) luz+=diffuseColor.rgb*uSolCol*caustica(vMundo.xz*.06+vMundo.y*.02)*uCauFuerza*fCau*clamp(vNorM.y*.8+.35,0.,1.);
     ${tipo === 'agua' || tipo === 'lava' || tipo === 'rio' || tipo === 'ladera' ? '' : `if(uSonda>0.){ float ds=length(vMundo-uViaO); if(ds<60.){ vec3 nW=(vec4(normalize(normal),0.)*viewMatrix).xyz; luz+=diffuseColor.rgb*min(textureLod(uVivo,nW,uNivS).rgb,vec3(5.))*uSonda*smoothstep(60.,12.,ds)*${esCoche ? '1.' : '.7'}; } }`}

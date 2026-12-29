@@ -5,7 +5,7 @@ const ARCHIVOS = ['index.html', 'manifest.webmanifest', 'icono.svg', 'css/estilo
   ...de('iconos', 'png', '180 192 512 recortable'),
   ...de('js', 'js', 'principal coches sonido voz'),
   ...de('js/mundo', 'js', 'cielo dibujo efectos escaparate geometria materiales mundo nubes portada post premios puertas restos taller temas'),
-  ...de('js/nucleo', 'js', 'armas cajas copa fantasma festejo fisica garaje jefe ligero peligros piloto puntos qr retos ritmo sigue tormenta trailer trazado util vuelo'),
+  ...de('js/nucleo', 'js', 'armas cajas camino copa fantasma festejo fisica garaje jefe ligero peligros piloto puntos qr retos ritmo sigue tormenta trailer trazado util vuelo'),
   'js/red.js',
   ...de('js/ui', 'js', 'controles giro hud iconos menu'),
   ...de('datos', 'json', 'armas coches copas jefes mejoras pistas portada retos temas'),

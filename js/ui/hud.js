@@ -12,6 +12,7 @@ const rayas = () => Array.from({ length: 40 }, (_, i) => {
   return `<line x1="${(100 + c * 80).toFixed(1)}" y1="${(100 + s * 80).toFixed(1)}" x2="${(100 + c * 93).toFixed(1)}" y2="${(100 + s * 93).toFixed(1)}"/>`;
 }).join('');
 
+const VA = 320; // metros de camino que se resaltan por delante en el mapa
 export function crearHud(raiz, trazado, segundo = false, deArma = null) { // segundo: el del jugador 2, sin botones táctiles
   const m = mapaSvg(trazado);
   raiz.classList.add('hud'); raiz.classList.remove('cine');
@@ -26,7 +27,7 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
   <div class="h-avisos" aria-live="polite"></div>
   <div class="h-contra">SENTIDO CONTRARIO</div>
   <svg class="h-mapa" viewBox="0 0 100 100" role="img" aria-label="Mapa de la pista">
-    <path class="m-base" d="${m.todo}Z"/><path class="m-tunel" d="${m.tunel}"/>
+    <path class="m-fondo" d="${m.todo}Z"/><path class="m-base" d="${m.todo}Z"/><path class="m-va" d="${m.todo}Z" pathLength="1" stroke-dasharray="${VA / trazado.largo} ${1 - VA / trazado.largo}"/><path class="m-tunel" d="${m.tunel}"/>
     <path class="m-meta" d="M${m.meta.x - 2.5} ${m.meta.y}h5M${m.meta.x} ${m.meta.y - 2.5}v5"/><g class="m-coches"></g></svg>
   <div class="h-abajo"><div class="h-vida" role="meter" aria-label="Vida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>BLINDAJE</span><div><u data-k="vida"></u></div></div></div>
   <div class="h-armas"></div>
@@ -39,7 +40,7 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
   const $ = (s) => raiz.querySelector(s), k = {}, ultimo = {};
   for (const n of raiz.querySelectorAll('[data-k]')) k[n.dataset.k] = n;
   const rayitas = [...raiz.querySelectorAll('.v-rayas line')], avisos = $('.h-avisos'), capaCoches = $('.m-coches'), armas = $('.h-armas');
-  const puntosMapa = [], filas = [], tabla = $('.h-orden'); let tOrden = 0, tPuesto = 0;
+  const puntosMapa = [], filas = [], tabla = $('.h-orden'); let tOrden = 0, tPuesto = 0, tMapa = 0;
   let firmaArmas = '', casillas = [], rayasOn = -1, tCuenta = 0;
   const texto = (n, v) => { if (ultimo[n] !== v) { ultimo[n] = v; k[n].textContent = v; } };
   const barra = (n, f) => { const v = Math.round(Math.max(0, Math.min(1, f)) * 200) / 200; if (ultimo[n] !== v) { ultimo[n] = v; k[n].style.transform = `scaleX(${v})`; } };
@@ -90,6 +91,8 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
         if (f !== c.f) { c.f = f; c.u.style.transform = `scaleX(${f})`; c.t?.style.setProperty('--f', f); }
       }
 
+      if ((tMapa -= dt) <= 0) { tMapa = 0.045; // el mapa, unas 20 veces por segundo: redibujarlo en cada fotograma costaba más que se notaba
+      const va = Math.round((e.jugador?.s || 0) / 6); if (va !== ultimo.va) { ultimo.va = va; $('.m-va').style.strokeDashoffset = -va * 6 / trazado.largo; }
       const lista = e.coches || [];
       while (puntosMapa.length < lista.length + 1) {
         const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -101,7 +104,7 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
         if (!p) continue;
         c.setAttribute('cx', m.px(p.x)); c.setAttribute('cy', m.pz(p.z)); c.setAttribute('r', i === 0 ? 3.4 : 2);
         c.setAttribute('class', i === 0 ? 'yo' : p.jefe ? 'jefe' : 'otro');
-      }
+      } }
       // Cuatro veces por segundo, o al cambiar tu puesto: dos coches emparejados no hacen parpadear los nombres
       if ((tOrden -= dt) <= 0 || e.puesto !== tPuesto) {
         tOrden = 0.25; tPuesto = e.puesto; const o = e.orden || [];

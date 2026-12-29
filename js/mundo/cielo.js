@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { U } from './materiales.js';
 
 const F = /* glsl */`
-uniform sampler2D uRuidoTex; uniform vec3 cCenit,cMedio,cHor,cSol,sDir; uniform vec4 cPar; uniform float uTiempo; uniform vec3 cMar,uRayoD,nLuz,nSom; uniform vec4 uLluvia; uniform sampler2D tNube; // cPar: nubes, estrellas, aurora, tamaño del sol · cMar.x: bajo el agua
+uniform sampler2D uRuidoTex; uniform vec3 cCenit,cMedio,cHor,cSol,sDir; uniform vec4 cPar; uniform float uTiempo; uniform vec3 cMar,uRayoD,nLuz,nSom; uniform vec4 uLluvia,uOsc; uniform sampler2D tNube; // cPar: nubes, estrellas, aurora, tamaño del sol · cMar.x: bajo el agua
 varying vec3 vD;
 float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 #ifdef GALAXIA
@@ -93,6 +93,7 @@ void main(){ vec3 d=normalize(vD); float y=d.y; vec3 c;
   if(uLluvia.z+uLluvia.w>0.&&cMar.x<.5&&y>-.12){ float yy=max(y,0.); vec2 p=d.xz/(yy+.16)*.05+uTiempo*vec2(.0035,.002); float n=textureLod(uRuidoTex,p,0.).r*.62+textureLod(uRuidoTex,p*2.9+.3,0.).a*.38, b=textureLod(uRuidoTex,p+vec2(.02,.012),0.).r;
     float cu=smoothstep(.92-uLluvia.z*1.05,1.12-uLluvia.z*.86,n)*smoothstep(-.12,.03,y)*min(uLluvia.z*3.,1.); vec3 g=mix(vec3(dot(cMedio,vec3(.333)))*.62+cMedio*.12,cHor*.34,.35*exp(-yy*7.)); g*=.42+.95*n+clamp((n-b)*1.6,-.2,.35); c=mix(c,g,cu*.96);
     float cerca=max(dot(normalize(vec3(d.x,yy*.6,d.z)),uRayoD),0.); c+=vec3(.60,.70,1.)*uLluvia.w*(.10+.35*cu*n+pow(cerca,14.)*(.35+2.4*n*n)*(.4+.6*cu)); }
+  if(uOsc.w>0.){ float n=textureLod(uRuidoTex,d.xz/(max(y,0.)+.3)*.09+uTiempo*vec2(.006,.003),0.).r; c=mix(c,uOsc.rgb*(.45+1.1*n),uOsc.w*smoothstep(-.02,.3,uOsc.w*1.5-.5+n*.6)); } // tormenta de arena, nube de ceniza o eclipse
   gl_FragColor=vec4(c,1.); }`;
 
 let tierra; // se pide solo al correr en la Luna, y se queda
@@ -100,7 +101,7 @@ const laTierra = () => { if (!tierra) { tierra = new THREE.TextureLoader().load(
 
 export function crearCielo(p, nube = null) { // p: definición visual del tema
   const solDir = new THREE.Vector3(...p.sol.dir).normalize(), C = (v) => ({ value: new THREE.Color(v) });
-  const u = { uRuidoTex: U.uRuidoTex, uTiempo: U.uTiempo, uLluvia: U.uLluvia, uRayoD: U.uRayoD, cCenit: C(p.cielo.cenit), cMedio: C(p.cielo.medio), cHor: C(p.cielo.horizonte), cSol: { value: new THREE.Color(p.sol.color).multiplyScalar(p.cielo.sol ?? 1) }, tNube: { value: nube }, nSom: C(p.cielo.nube || '#888'), nLuz: { value: new THREE.Color(p.sol.color).multiplyScalar(p.cielo.nubeSol ?? 1) }, sDir: { value: solDir }, cPar: { value: new THREE.Vector4(p.cielo.nubes || 0, p.cielo.estrellas || 0, p.cielo.aurora || 0, p.cielo.disco || 0.9994) }, cMar: { value: new THREE.Vector3(p.cielo.mar ? 1 : 0) } };
+  const u = { uRuidoTex: U.uRuidoTex, uTiempo: U.uTiempo, uLluvia: U.uLluvia, uOsc: U.uOsc, uRayoD: U.uRayoD, cCenit: C(p.cielo.cenit), cMedio: C(p.cielo.medio), cHor: C(p.cielo.horizonte), cSol: { value: new THREE.Color(p.sol.color).multiplyScalar(p.cielo.sol ?? 1) }, tNube: { value: nube }, nSom: C(p.cielo.nube || '#888'), nLuz: { value: new THREE.Color(p.sol.color).multiplyScalar(p.cielo.nubeSol ?? 1) }, sDir: { value: solDir }, cPar: { value: new THREE.Vector4(p.cielo.nubes || 0, p.cielo.estrellas || 0, p.cielo.aurora || 0, p.cielo.disco || 0.9994) }, cMar: { value: new THREE.Vector3(p.cielo.mar ? 1 : 0) } };
   if (p.cielo.planeta) { u.gPlaneta = { value: new THREE.Vector3(...p.cielo.planeta).normalize() }; u.gLuna = { value: new THREE.Vector3(...p.cielo.luna).normalize() }; }
   if (p.cielo.tierra) { const n = (v) => new THREE.Vector3(...v).normalize(), c = n(p.cielo.centro), h = new THREE.Vector3(0, 1, 0).cross(c).normalize(), a = c.clone().cross(h); u.gTierra = { value: n(p.cielo.tierra) }; u.gCen = { value: c }; u.gVia = { value: h.multiplyScalar(0.72).addScaledVector(a, 0.69).cross(c).normalize() }; u.tTierra = { value: laTierra() }; } // la banda cruza inclinada
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ uniforms: u, defines: p.cielo.planeta ? { GALAXIA: 1 } : p.cielo.tierra ? { GALAXIA: 1, LUNA: 1 } : {}, side: THREE.BackSide, depthWrite: false, depthTest: true, toneMapped: false, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 q=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position*100.,1.); gl_Position=q.xyww; }', fragmentShader: F }));
@@ -108,7 +109,7 @@ export function crearCielo(p, nube = null) { // p: definición visual del tema
 }
 
 export function crearEntorno(renderer, p, nube = null) {
-  const esc = new THREE.Scene(), { malla } = crearCielo(p); malla.material = malla.material.clone(); malla.material.uniforms.tNube.value = nube; malla.material.uniforms.uTiempo = { value: 0 }; malla.material.uniforms.uLluvia = { value: new THREE.Vector4() };
+  const esc = new THREE.Scene(), { malla } = crearCielo(p); malla.material = malla.material.clone(); malla.material.uniforms.tNube.value = nube; malla.material.uniforms.uTiempo = { value: 0 }; malla.material.uniforms.uLluvia = { value: new THREE.Vector4() }; malla.material.uniforms.uOsc = { value: new THREE.Vector4(0, 0, 0, 0) }; /* Vector4() nace con w = 1: horneaba el entorno a oscuras */
   if (tierra && p.cielo.tierra) malla.material.uniforms.tTierra.value = tierra; // la copia, aún sin imagen, da un aviso
   malla.material.uniforms.cPar.value.w = 0.9985; malla.material.vertexShader = 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position*60.,1.); }'; esc.add(malla);
   const piso = new THREE.Mesh(new THREE.CircleGeometry(58, 32), new THREE.MeshBasicMaterial({ color: p.cielo.suelo || '#333' })); piso.rotation.x = -Math.PI / 2; piso.position.y = -5; esc.add(piso);

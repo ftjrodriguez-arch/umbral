@@ -36,17 +36,18 @@ export function texturaParches(t) {
 }
 
 // Perfil [[fuera, alto], …] arrastrado por el borde. lado: +1 derecha, −1 izquierda. `fuera` se mide desde el borde del arcén.
-export function extruir(t, perfil, lado, { a = 0, b = t.largo, paso = 4, alto = null, base = null } = {}) {
+// tosco(s, j): metros que sube cada punto, para taludes; con él las aristas salen redondeadas
+export function extruir(t, perfil, lado, { a = 0, b = t.largo, paso = 4, alto = null, base = null, tosco = null } = {}) {
   const pos = [], uv = [], ix = [], L = b - a, n = Math.max(1, Math.round(L / paso)), m = perfil.length;
   const lar = [0]; for (let j = 1; j < m; j++) lar.push(lar[j - 1] + Math.hypot(perfil[j][0] - perfil[j - 1][0], perfil[j][1] - perfil[j - 1][1]));
   let v = 0;
   for (let i = 0; i <= n; i++) {
     const s = a + L * i / n, h = alto ? alto(s) : 1, p0 = t.punto(s, lado * t.borde), y0 = p0.y - t.altRampa(s, lado * t.borde);
-    for (let j = 0; j < m; j++) { const p = t.punto(s, lado * (t.borde + perfil[j][0])); const y = base !== null && perfil[j][1] === -99 ? base : y0 + perfil[j][1] * (perfil[j][1] > 0 ? h : 1); pos.push(p.x, y, p.z); uv.push(s, lar[j]); }
+    for (let j = 0; j < m; j++) { const p = t.punto(s, lado * (t.borde + perfil[j][0])); const y = base !== null && perfil[j][1] === -99 ? base : y0 + perfil[j][1] * (perfil[j][1] > 0 ? h : 1) + (tosco ? tosco(s, j) : 0); pos.push(p.x, y, p.z); uv.push(s, lar[j]); }
     if (i) for (let j = 0; j < m - 1; j++) { const q = (i - 1) * m + j, w = q + m; lado > 0 ? ix.push(q, q + 1, w, w, q + 1, w + 1) : ix.push(q, w, q + 1, w, w + 1, q + 1); }
     v += m;
   }
-  const g = malla(pos, ix, { uv: [uv, 2] }), q = g.toNonIndexed(); q.computeVertexNormals(); g.dispose(); return q; // aristas vivas
+  const g = malla(pos, ix, { uv: [uv, 2] }); if (tosco) return g; const q = g.toNonIndexed(); q.computeVertexNormals(); g.dispose(); return q; // aristas vivas
 }
 
 // Túnel: bóveda por dentro, corteza de roca por fuera y un aro de luz en cada boca

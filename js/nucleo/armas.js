@@ -63,15 +63,18 @@ export function crearCombate({ armas, trazado, azar }) {
     if (!seg || c.jefe || t < (inmune.get(c.id) || 0)) return;
     c.aturdido = Math.min(seg, ATURDE_MAX); inmune.set(c.id, t + c.aturdido + INMUNE);
   }
+  // Por wifi cada golpe lo decide un solo teléfono, y los demás lo saben por un mensaje (k: quién dispara, w: arma; «a» y «de» son del servidor) (`avisa` → principal.js → `recibe` o `pisada`):
+  // en balas, riel, fuego, misiles y pulso, el de quien dispara, que es quien ve si acierta; en minas y aceite, el de quien las pisa.
+  const avisa = (m) => eventos.push({ tipo: 'red', m });
   // Único camino por el que un arma afecta a un coche. Devuelve false si el escudo lo paró.
   // El daño que de verdad quita se apunta en `autor.danoHecho`: es lo que puntúa (puntos.js).
-  function golpear(c, a, autor, { dano = a.dano, frena = 0, lado = 0, aturde = a.aturde } = {}) {
-    const de = autor.id;
+  function golpear(c, a, autor, { dano = a.dano, frena = 0, lado = 0, aturde = a.aturde, firme = false } = {}) { // firme: ya decidido (trampa, o aviso de quien disparó)
+    const de = autor.id; if (!firme && autor.ajeno && !c.ajeno && !c.trafico) return true; // disparo de otro teléfono: aquí solo se ve pasar, y si acierta lo dirá él
     if (autor.jefe) dano *= autor.jefe.dano ?? 1; // los primeros jefes pegan más flojo
     if (c.jefe && !autor.jugador) dano *= 0.25; // el jefe es cosa del jugador: que no lo tumben los rivales
     if (c.escudo > 0) { ev('bloqueado', a.id, de, c.id, c); return false; }
     ev('impacto', a.id, de, c.id, c);
-    if (c.ajeno) { if (!c.trafico && autor !== c) autor.danoHecho = (autor.danoHecho || 0) + Math.min(dano, c.vida); return true; } // por wifi, el daño lo decide el teléfono de ese coche
+    if (c.ajeno) { if (!c.trafico && autor !== c) autor.danoHecho = (autor.danoHecho || 0) + Math.min(dano, c.vida); if (!firme && !autor.ajeno && !c.trafico) avisa({ t: 'dano', c: c.id, k: de, w: a.id, n: a.nivel, f: frena, l: lado }); return true; }
     empujar(c, frena, lado);
     if (c.trafico) return true;
     aturdir(c, aturde);
@@ -146,24 +149,24 @@ export function crearCombate({ armas, trazado, azar }) {
       for (const o of coches) if (o !== c && vivo(o) && Math.hypot(o.x - c.x, o.z - c.z) <= a.alcance) golpear(o, a, c, { frena: 0.35, lado: o.d >= c.d ? 4 : -4 });
     },
     escudo(c, a) { c.escudo = Math.max(c.escudo || 0, a.duracion); c.resbala = 0; ev('escudo', a.id, c.id, c.id, c); },
-    mina(c, a) { poner(c, a); },
-    mancha(c, a) { poner(c, a); }
+    mina(c, a, coches, blanco, clave) { poner(c, a, clave); },
+    mancha(c, a, coches, blanco, clave) { poner(c, a, clave); }
   };
-  function poner(c, a) {
-    trampas.push({ id: ++serie, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s - 4.5), d: lim(c.d, -T.medio, T.medio), vida: a.duracion, edad: 0, pisada: new Set() });
+  function poner(c, a, clave = `${c.id}:${serie}`) {
+    trampas.push({ id: ++serie, clave, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s - 4.5), d: lim(c.d, -T.medio, T.medio), vida: a.duracion, edad: 0, pisada: new Set() });
   }
 
-  // cual: hueco o arma del arsenal. blanco: el coche marcado por la mira; balas, riel, misiles y cohetes van a por él
-  function disparar(coche, cual, coches, blanco) {
+  // cual: hueco o arma del arsenal. blanco: el coche marcado por la mira; balas, riel, misiles y cohetes van a por él. clave: el nombre que le puso a su trampa el teléfono que la soltó; cada uno la ve caer detrás del coche tal como lo ve
+  function disparar(coche, cual, coches, blanco, clave) {
     const h = coche.huecos?.[cual] || coche.arsenal?.[cual];
     if (!h || !vivo(coche) || coche.aturdido > 0 || h.espera > 0 || h.municion <= 0) return false;
     const def = armas.find((x) => x.id === h.arma);
     if (!def) return false;
-    const a = armaEnNivel(def, h.nivel);
+    const a = { ...armaEnNivel(def, h.nivel), nivel: h.nivel };
     h.municion--;
     h.espera = h.municion > 0 ? a.cadencia : a.recarga * (h.suelta || 1);
     ev('disparo', a.id, coche.id, null, coche);
-    DISPARO[a.tipo](coche, a, coches, blanco && vivo(blanco) ? blanco : null);
+    DISPARO[a.tipo](coche, a, coches, blanco && vivo(blanco) ? blanco : null, clave);
     return true;
   }
 
@@ -223,12 +226,12 @@ export function crearCombate({ armas, trazado, azar }) {
       m.vida -= dt; m.edad += dt;
       let gastada = m.vida <= 0;
       if (!gastada && m.edad > 0.4) for (const c of coches) {
-        if (!vivo(c) || c.enAire || (c.id === m.de && m.edad < 1.5)) continue;
+        if (c.ajeno || !vivo(c) || c.enAire || (c.id === m.de && m.edad < 1.5)) continue;
         const largo = a.tipo === 'mancha' ? a.largo : medioLargo(c);
         if (Math.abs(T.dif(c.s, m.s)) > largo || Math.abs(c.d - m.d) > a.ancho) continue;
         if (a.tipo === 'mina') {
-          ev('explosion', a.id, m.de, c.id, enPista(m.s, m.d, 0.3));
-          golpear(c, a, m.autor, { frena: 0.45, lado: c.d >= m.d ? 5 : -5 });
+          avisa({ t: 'pisa', c: c.id, k: m.clave }); ev('explosion', a.id, m.de, c.id, enPista(m.s, m.d, 0.3));
+          golpear(c, a, m.autor, { frena: 0.45, lado: c.d >= m.d ? 5 : -5, firme: true });
           gastada = true; break;
         }
         if (m.pisada.has(c.id)) continue;
@@ -240,5 +243,16 @@ export function crearCombate({ armas, trazado, azar }) {
     }
   }
 
-  return { proyectiles, trampas, eventos, disparar, destruir, paso, quitarEventos: () => eventos.splice(0) };
+  // Avisos de otro teléfono. dano: acertó a un coche que se mueve aquí · pisa: uno de los suyos ha pisado una mina
+  function recibe(m, c, autor) {
+    const def = armas.find((x) => x.id === m.w); if (!def || !c || c.ajeno || c.trafico || !vivo(c) || !autor?.ajeno || ![m.f, m.l].every(Number.isFinite)) return;
+    golpear(c, armaEnNivel(def, lim(m.n | 0, 1, 3)), autor, { frena: lim(m.f, 0, 1), lado: lim(m.l, -5, 5), firme: true });
+  }
+  function pisada(m, c) {
+    const i = trampas.findIndex((x) => x.def.tipo === 'mina' && x.clave === m.k); if (i < 0 || !c) return;
+    const [x] = trampas.splice(i, 1); ev('explosion', x.arma, x.de, c.id, enPista(x.s, x.d, 0.3)); ev(c.escudo > 0 ? 'bloqueado' : 'impacto', x.arma, x.de, c.id, c);
+    if (!c.trafico && !x.autor.ajeno && x.autor !== c && !(c.escudo > 0)) x.autor.danoHecho = (x.autor.danoHecho || 0) + Math.min(x.def.dano, c.vida); // la mina era de un coche de aquí: puntúa
+  }
+
+  return { proyectiles, trampas, eventos, recibe, pisada, disparar, destruir, paso, quitarEventos: () => eventos.splice(0) };
 }

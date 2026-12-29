@@ -123,7 +123,8 @@ export const TEMAS = {
     cielo: { cenit: '#5c86b8', medio: '#a3bdd6', horizonte: '#dfe6ee', nube: '#8798b0', nubes: 0.6, nubeSol: 1.25, sombraNube: 0.45, sol: 0.7, suelo: '#dfe7f0' },
     niebla: { color: '#c3d0de', sol: '#f3e3d8', dens: 0.0024, base: 25, caida: 0.012, max: 0.94, aire: 0.5 }, rayos: 0.35, haz: [3.6, 0.45],
     grado: { exposicion: 0.88, contraste: 0.42, saturacion: 1.06, vineta: 0.42, umbral: 1.7, resplandor: 0.18, sombras: '#d2e4f8', luces: '#fff4e8' }, onda: [0, 0],
-    via: { base: '#5b636d', linea: '#d9a63a', cob: '#dfe7ef', par: [0.35, 0.92, 0.05, 0.9], tipo: 2 }, lluvia: { tipo: 'nieve', n: 6500 }, luzTunel: '#ffc98a', acento: '#8fd0ff', nieve: 1,
+    via: { base: '#5b636d', linea: '#d9a63a', cob: '#dfe7ef', par: [0.35, 0.92, 0.05, 0.9], tipo: 2 }, lluvia: { tipo: 'nieve', n: 6500 },
+    tierra: { base: '#a7afba', claro: '#e4ebf3', borde: '#edf2f8', suelta: '#cddfee', capas: [7, 8], par: [5.6, 0.5, 0.8, 0], canto: ['#8f959c', '#c9d3dd', '#6f757d'] }, luzTunel: '#ffc98a', acento: '#8fd0ff', nieve: 1,
     agua: { nivel: -14, hondo: '#5e8aa8', claro: '#9cc3d6' }, caustica: 0, espejo: 'via', polvo: '#eef4fb',
     suelo: { capas: [7, 4, 7], piso: '#e3eaf2', roca: '#56585f', alto: '#f0f4f9', extra: '#cfdcea', par: [0.68, 90, 0, 0.55] },
     alt: (e, l, yr, x, z) => l < 0 ? yr + suave(5, 40, e) * 7 + suave(20, 210, e) * 190 * cresta(x * 0.004 + 2, z * 0.004, 5) + (fbm(x * 0.03, z * 0.03) - 0.4) * 14 * suave(8, 40, e)
@@ -145,15 +146,14 @@ export const TEMAS = {
     cielo: { cenit: '#2f6db8', medio: '#86b0d2', horizonte: '#ecd3a8', nube: '#8fa3bd', nubes: 0.36, nubeSol: 1.7, sombraNube: 0.6, sol: 0.9, suelo: '#b5763f' },
     niebla: { color: '#dcb485', sol: '#fbe0b4', dens: 0.0008, base: 0, caida: 0.02, max: 0.9, aire: 0.9 }, rayos: 0.2, haz: [0.8, 0.6], tormenta: { a: 0.44, b: 0.68, dens: 0.011, color: '#c58a4e' },
     grado: { exposicion: 0.86, contraste: 0.46, saturacion: 1.06, vineta: 0.42, umbral: 1.8, resplandor: 0.16, sombras: '#e6e8ee', luces: '#fff1d6' }, onda: [1, 0],
-    via: { base: '#8a7464', linea: '#e6c35a', cob: '#c5844c', par: [0, 0.78, 0.0, 1], tipo: 3 }, lluvia: { tipo: 'arena', n: 2600 }, luzTunel: '#ffd08a', acento: '#ffcf5c',
+    via: { base: '#8a7464', linea: '#e6c35a', cob: '#c5844c', par: [0, 0.78, 0.0, 1], tipo: 3 }, lluvia: { tipo: 'arena', n: 2600 },
+    tierra: { base: '#b67f55', claro: '#dcac78', borde: '#cc9362', suelta: '#e2bb8c', capas: [6, 4], par: [8.4, 1, 0.7, 0], canto: ['#a5603f', '#b9724c', '#8f5236'] }, oscuro: { color: '#432b18', cielo: '#6a4526', tapa: 0.97, dens: 0.0065, luz: 0.6, aviso: ['TORMENTA', 'Con faros'] }, luzTunel: '#ffd08a', acento: '#ffcf5c',
     caustica: 0, espejo: null, polvo: '#d79a5e',
     suelo: { capas: [6, 4, 8], piso: '#c49a68', roca: '#a5603f', alto: '#bd8055', extra: '#dcb988', par: [0.8, 70, 1, 0.95] },
     alt: (e, l, yr, x, z) => { const m = fbm(x * 0.0058 + 4, z * 0.0058, 3), q = fbm(x * 0.03, z * 0.03), me = suave(0.44, 0.5, m + (q - 0.5) * 0.12) * 46 + suave(0.56, 0.6, m + (q - 0.5) * 0.1) * 38, dun = 5 * cresta(x * 0.012 + q * 0.4, z * 0.006, 2);
       return yr * lim(1 - e / 260, 0.25, 1) + (me * suave(10, 34, e) + dun * suave(5, 30, e)) * (l < 0 ? 1 : 0.92); },
     vestir(k) {
       const { t, az } = k;
-      for (const l of [-1, 1]) { k.muro([[0.05, 0.42], [-0.04, 0.55], [0.05, 0.66], [-0.04, 0.8]], l, 'metalViejo'); k.muro([[-0.2, -0.1], [0.8, 0.12], [2.4, 0.3], [6, -1.2]], l, 'arena'); }
-      for (let s = 4; s < t.largo; s += 6) if (!t.enTunel(s)) for (const l of [-1, 1]) { const p = t.punto(s, l * (t.borde + 0.16)); k.poner('poste', p.x, p.y - 0.4, p.z, { e: [0.14, 1.2, 0.14], c: '#7d6a58' }); }
       for (let i = 0; i < 900; i++) { const s = az() * t.largo, l = az() < 0.5 ? -1 : 1, p = t.punto(s, l * (t.borde + 4 + az() * 120)), y = k.alt(p.x, p.z); if (!k.libre(p.x, p.z, 4)) continue; const r = az(); if (r < 0.3) if (Math.abs(k.alt(p.x + 1.5, p.z) - k.alt(p.x - 1.5, p.z)) + Math.abs(k.alt(p.x, p.z + 1.5) - k.alt(p.x, p.z - 1.5)) < 1.6) k.poner('cactus', p.x, y - 0.2, p.z, { e: 0.8 + az() * 0.9, ry: az() * 6, c: '#5f7a42' }); else if (r < 0.65) k.poner('mata', p.x, y - 0.2, p.z, { e: 0.5 + az() * 0.9, ry: az() * 6, c: '#9a8a4e' }); else k.poner('roca', p.x, y - 0.5, p.z, { e: 1 + az() * az() * 9, ry: az() * 6, c: '#a5643f' }); }
       k.espesura(2400, 0, [1, 26], [['mata', 0.35, 0.9, ['#a89a58', '#8f8a4a', '#b8a468']], ['helecho', 0.6, 1.2, ['#8a9a5a', '#a8a860']]], 0.46); k.hierba(4200, ['#c8b070', '#b8a060', '#d8c488'], [0.8, 16]); k.aves({ color: '#2a2220', tam: 1.5, bandadas: 8, posadas: 5, alto: [22, 48] });
       for (const f of [0.08, 0.35, 0.8]) k.arcoRoca(f * t.largo, '#a5603f');
@@ -168,7 +168,8 @@ export const TEMAS = {
     entorno: [['#ff5a14', 4, 0.6, -2, 50, 4], ['#ff7a28', 4, 3.4, -2, 60, 5], ['#c9ccd6', 1.6, 5.0, 14, 24, 10]],
     niebla: { color: '#54444a', sol: '#d0703e', dens: 0.0015, base: 0, caida: 0.018, max: 0.9 }, rayos: 0, haz: [1.2, 0.5],
     grado: { exposicion: 1.34, contraste: 0.36, saturacion: 1.1, vineta: 0.48, umbral: 1.0, resplandor: 0.42, sombras: '#dde4f6', luces: '#ffe6c8' }, onda: [1, 0],
-    via: { base: '#4a4443', linea: '#f0903a', cob: '#7d736f', par: [0, 0.72, 0.08, 0.8], tipo: 3 }, lluvia: { tipo: 'ceniza', n: 3200 }, luzTunel: '#ff6a2a', acento: '#ff7a2c',
+    via: { base: '#4a4443', linea: '#f0903a', cob: '#7d736f', par: [0, 0.72, 0.08, 0.8], tipo: 3 }, lluvia: { tipo: 'ceniza', n: 3200 },
+    tierra: { base: '#686869', claro: '#98989a', borde: '#45413f', suelta: '#a3a09e', capas: [8, 4], par: [6.6, 0.55, 1, 0], canto: ['#3a3331', '#4b4241', '#2b2625'], faros: 0 }, oscuro: { color: '#1b1517', cielo: '#241a1c', tapa: 0.94, dens: 0.0032, luz: 0.55, aviso: ['CENIZA', 'Con faros'] }, luzTunel: '#ff6a2a', acento: '#ff7a2c',
     lava: 5, caustica: 0, espejo: null, polvo: '#6b5f5a', rocas: true,
     suelo: { capas: [8, 4, 4], piso: '#4a403c', roca: '#332d2c', alto: '#5a4c46', extra: '#6d5e56', par: [0.8, 120, 0, 0.7] },
     alt: (e, l, yr, x, z) => { const rio = Math.abs(fbm(x * 0.006 + 8, z * 0.006, 3) - 0.5); const corte = suave(0.05, 0.015, rio) * suave(9, 26, e);
@@ -190,7 +191,8 @@ export const TEMAS = {
     entorno: [['#ff5a14', 4, 0.6, -2, 50, 4], ['#ff7a28', 3.4, 3.8, -2, 60, 4], ['#a8c0d8', 1.8, 5.0, 16, 30, 12], ['#c9ccd6', 1.6, 2.2, 20, 30, 10]],
     niebla: { color: '#2c1318', sol: '#2c1318', dens: 0.0005, base: 0, caida: 0.03, max: 0.7 }, rayos: 0,
     grado: { exposicion: 1.3, contraste: 0.22, saturacion: 1.1, vineta: 0.4, umbral: 1.0, resplandor: 0.42, sombras: '#eef2ff', luces: '#fff4ea' }, onda: [1, 0],
-    via: { base: '#434a4b', linea: '#d9d2ff', cob: '#5c6463', par: [0, 0.3, 0.08, 0.8], tipo: 3 }, lluvia: { tipo: 'ceniza', n: 1100 }, luzTunel: '#9a86ff', acento: '#a58cff',
+    via: { base: '#434a4b', linea: '#d9d2ff', cob: '#5c6463', par: [0, 0.3, 0.08, 0.8], tipo: 3 }, lluvia: { tipo: 'ceniza', n: 1100 },
+    tierra: { base: '#4d5057', claro: '#7b7e87', borde: '#2f2f36', suelta: '#77767f', capas: [8, 4], par: [5.2, 0.35, 1, 0.55], canto: ['#33323a', '#44424c', '#26252b'], faros: 0 }, oscuro: { color: '#060409', cielo: '#030208', tapa: 0.72, dens: 0.0007, luz: 0.7, aviso: ['ECLIPSE', 'Con faros'] }, luzTunel: '#9a86ff', acento: '#a58cff',
     lava: 7.5, luzLava: 5.5, caustica: 0, espejo: null, polvo: '#57505c', rocas: 'chorro',
     suelo: { capas: [8, 4, 4], piso: '#33363a', roca: '#25272a', alto: '#3f4346', extra: '#4a4a4e', par: [0.8, 120, 0, 0.7] },
     alt: (e, l, yr, x, z) => { const q = (cresta(x * 0.019, z * 0.019, 4) - 0.42) * suave(9, 55, e);
@@ -240,7 +242,8 @@ export const TEMAS = {
     cielo: { cenit: '#7fe3f2', medio: '#1580ad', horizonte: '#0a4a70', sol: 1.0, mar: 1, suelo: '#0b2a38' },
     niebla: { color: '#0b4c74', sol: '#2fa6cc', dens: 0.0036, base: 0, caida: 0.012, max: 0.97 }, rayos: 0.6, haz: [4.5, 1, 0.022, 0],
     grado: { exposicion: 1.12, contraste: 0.25, saturacion: 1.12, vineta: 0.5, umbral: 0.9, resplandor: 0.42, sombras: '#e2f6ff', luces: '#f2ffff' }, onda: [0, 1],
-    via: { base: '#3b4a50', linea: '#7dffe8', cob: '#8d8a6c', par: [0.2, 0.66, 0.14, 0.7], tipo: 3 }, lluvia: { tipo: 'burbuja', n: 1500 }, luzTunel: '#6fe9ff', acento: '#5cf2ff',
+    via: { base: '#3b4a50', linea: '#7dffe8', cob: '#8d8a6c', par: [0.2, 0.66, 0.14, 0.7], tipo: 3 }, lluvia: { tipo: 'burbuja', n: 1500 },
+    tierra: { base: '#8a8468', claro: '#b7ac8c', borde: '#c6b98f', suelta: '#ded2a8', capas: [6, 4], par: [9.6, 1, 0.5, 0], canto: ['#5f7672', '#7d8f84', '#4c625f'] }, luzTunel: '#6fe9ff', acento: '#5cf2ff',
     sumergido: 400, caustica: 1.5, espejo: null, polvo: '#9fb7a8',
     suelo: { capas: [6, 4, 6], piso: '#b7ac8c', roca: '#5d6a78', alto: '#8f94a0', extra: '#d2c49c', par: [0.76, 90, 0, 0.8] },
     alt: (e, l, yr, x, z) => yr - 0.6 + (l > 0 ? -suave(20, 260, e) * 40 : suave(20, 260, e) * 50 * fbm(x * 0.006, z * 0.006)) + (cresta(x * 0.013, z * 0.013, 4) - 0.35) * 34 * suave(10, 70, e),
