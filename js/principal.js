@@ -292,7 +292,8 @@ const PARADAS = Q.has('wifi') ? [] : ['stun:stun.l.google.com:19302', 'stun:stun
   hola() { menu.sala({ yo: red.yo }); },
   salas(m) { menu.sala({ salas: m.l, gente: [], codigo: '' }); },
   nosala(m) { red.codigo = ''; menu.sala({ codigo: '', aviso: m.m }); },
-  sala(m) { menu.sala({ gente: m.gente, codigo: m.c, aviso: '' }); if (C?.red && !C.red.solo) for (const i of [...C.red.dentro]) if (!m.gente.some((g) => g.id === i)) sale(i); },
+  sala(m) { menu.sala({ gente: m.gente, codigo: m.c, aviso: '' }); if (m.c !== salaVoz) { salaVoz = m.c; if (!callado) voz.pon(true); } // al entrar se abre el micrófono solo; si no hay permiso, se oye a los demás y ya está
+    if (C?.red && !C.red.solo) for (const i of [...C.red.dentro]) if (!m.gente.some((g) => g.id === i)) sale(i); },
   correr(m) { if (m.gente.some((g) => g.id === red.yo)) correr({ ...m.cfg, modo: 'wifi', gente: m.gente }).catch(fallo); },
   ya() { if (C?.espera) { C.espera = false; C.red.t0 = performance.now() + 4200; } },
   fuera(m) { sale(m.de); },
@@ -310,11 +311,12 @@ const PARADAS = Q.has('wifi') ? [] : ['stun:stun.l.google.com:19302', 'stun:stun
   corte() { menu.sala({ yo: 0, salas: [], gente: [] }); if (C?.red) { C.red.solo = true; for (const i of [...C.red.dentro]) if (i !== C.jug.humano) C.red.dentro.delete(i); if (C.espera) this.ya(); repartir(); C.hud.aviso('SIN CONEXIÓN', 'Sigues tú solo', 'malo'); } },
 }, SERVIDOR, PARADAS) : null;
 // Hablar: el botón redondo, quién está hablando, y el juego más bajo mientras tanto
-const voz = red && crearVoz(red, () => menu.sala({ voz: voz.on, vozMal: '' })), bVoz = $('voz'), hablar = async (b = !voz.on) => { const mal = await voz.pon(b); if (mal) { menu.sala({ voz: false, vozMal: mal }); C?.hud.aviso('SIN MICRÓFONO', voz.puede ? 'Falta el permiso' : 'Hace falta la web segura', 'malo'); } };
+let salaVoz = '', callado = false; // callado: quien se silencia sigue silenciado en la siguiente sala
+const voz = red && crearVoz(red, () => menu.sala({ voz: voz.on, vozMal: '' })), bVoz = $('voz'), hablar = async (b = !voz.on) => { callado = !b; const mal = await voz.pon(b); if (mal) { menu.sala({ voz: false, vozMal: mal }); C?.hud.aviso('SIN MICRÓFONO', voz.puede ? 'Falta el permiso' : 'Hace falta la web segura', 'malo'); } };
 if (voz) {
   let pin = ''; bVoz.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); hablar(); }); bVoz.addEventListener('keydown', (ev) => { if (['Enter', 'Space'].includes(ev.code)) hablar(); });
   setInterval(() => {
-    const ids = red.codigo ? voz.hablan() : [], ve = !!(C?.red && !C.red.solo && !C.fin && estado === 'carrera' && !menu.abierta); if (!red.codigo && voz.on) voz.pon(false); sonido.agacha(ids.length > 0); if (C?.red) C.hud.habla(ids);
+    const ids = red.codigo ? voz.hablan() : [], ve = !!(C?.red && !C.red.solo && !C.fin && estado === 'carrera' && !menu.abierta); if (!red.codigo) { salaVoz = ''; if (voz.on) voz.pon(false); } sonido.agacha(ids.length > 0); if (C?.red) C.hud.habla(ids);
     const f = `${ve}${voz.on}${ids}`; if (f === pin) return; pin = f; bVoz.hidden = !ve; bVoz.classList.toggle('on', voz.on); bVoz.setAttribute('aria-pressed', voz.on); bVoz.setAttribute('aria-label', voz.on ? 'Cerrar micrófono' : 'Abrir micrófono'); bVoz.innerHTML = icono(voz.on ? 'micro' : 'sinMicro') + '<span></span>'; bVoz.querySelector('span').textContent = C?.red ? C.lista.filter((c) => ids.includes(c.humano)).map((c) => c.nombre).join(', ') : '';
   }, 180);
 }
