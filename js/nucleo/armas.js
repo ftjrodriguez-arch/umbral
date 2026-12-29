@@ -136,7 +136,7 @@ export function crearCombate({ armas, trazado, azar }) {
       for (let i = 0; i < n; i++) {
         const abre = n > 1 ? (i / (n - 1) - 0.5) * 2 : 0;
         proyectiles.push({ id: ++serie, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s + 2.5), d: c.d, h: 1.3, vs: Math.max(c.vel, 30) + a.velocidad + (n > 1 ? azar() * 6 : 0),
-          vd: abre * 9, vida: 5, objetivo, desvio: abre * 0.9 });
+          vd: abre * 9, vida: 5, objetivo, desvio: abre * 0.9, fino: !!c.jugador && objetivo != null });
       }
     },
     pulso(c, a, coches) {
@@ -186,20 +186,23 @@ export function crearCombate({ armas, trazado, azar }) {
     for (let i = proyectiles.length - 1; i >= 0; i--) {
       const p = proyectiles[i], a = p.def;
       p.vida -= dt;
-      let o = null;
+      let o = null, corre = p.vs;
       if (a.tipo === 'bala' && p.objetivo != null) { const b = coches.find((c) => c.id === p.objetivo); if (b && T.dif(b.s, p.s) > 0) p.vd = lim((b.d - p.d) * 9, -20, 20); }
       if (a.tipo === 'guiado') {
         if (p.objetivo != null) for (const c of coches) if (c.id === p.objetivo) { o = c; break; }
         // primero se abre en abanico y luego gira hacia el objetivo con velocidad lateral limitada
-        const quiere = o ? lim((o.d + p.desvio - p.d) * 5, -a.giro, a.giro) : 0;
-        p.vd += lim(quiere - p.vd, -40 * dt, 40 * dt);
+        // el de quien juega calcula lo que le queda para llegar y gira lo que haga falta: de cerca no se pasa de largo. Y salta por encima del tráfico
+        const falta = o ? o.d + p.desvio - p.d : 0, q = o ? T.dif(o.s, p.s) : 0, cerca = p.fino && q > 0 && (a.cantidad < 2 || p.vida < 4.85) ? 1.6 * Math.max(p.vs - o.vel, 10) / Math.max(q, 1) : 0, giro = Math.max(a.giro, Math.min(45, Math.abs(falta) * cerca)), tira = cerca ? 260 : 40;
+        p.vd += lim(lim(falta * Math.max(5, cerca), -giro, giro) - p.vd, -tira * dt, tira * dt);
+        if (p.fino && q > 0) corre = Math.min(corre, Math.max(o.vel, 0) + q / Math.max(Math.abs(falta) / 28, 0.01)); // si aún está de lado, espera a ponerse en línea
+        if (p.fino) { let alto = 1.3; for (const c of coches) if (c.trafico && Math.abs(c.d - p.d) < 2.5) { const k = T.dif(c.s, p.s); if (k > -6 && k < 22) alto = Math.max(alto, (c.stats.masa > 2 ? 3.2 : 1.6) + 1); } p.h += lim(alto - p.h, -5 * dt, 14 * dt); }
       }
-      const antes = p.s, avance = p.vs * dt;
+      const antes = p.s, avance = corre * dt;
       p.s = T.vuelta(p.s + avance);
       p.d = lim(p.d + p.vd * dt, -T.medio, T.medio); // nunca cruza el muro
       let dado = null;
       for (const c of coches) {
-        if (c.id === p.de || !vivo(c)) continue;
+        if (c.id === p.de || !vivo(c) || p.fino && c.trafico) continue;
         const q = T.dif(c.s, antes); // barrido: no se salta coches aunque vaya muy rápido
         if (q >= -medioLargo(c) && q <= avance + medioLargo(c) && Math.abs(c.d - p.d) <= medioAncho(c) + (a.tipo === 'guiado' ? 0.4 : 0.1)) { dado = c; break; }
       }
