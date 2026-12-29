@@ -48,7 +48,7 @@ export function crearCajas(t, armas, azar, suerte = azar) {
         const largo = (c.stats?.largo || 4.4) / 2, medio = (c.stats?.ancho || 1.9) / 2;
         for (const o of cosas) {
           if (o.falta > 0 || o.tipo === 'moneda' && !c.jugador) continue; const r = RADIO[o.tipo];
-          if (Math.abs(o.d - c.d) * t.ancha(o.s) > medio + r || Math.abs(t.dif(o.s, c.s)) > largo + r * 0.6) continue;
+          const u = Math.abs(o.s - c.s); if (Math.min(u, t.largo - u) > largo + r * 0.6 || Math.abs(o.d - c.d) * t.ancha(o.s) > medio + r) continue; // primero lo barato: casi todas están lejos
           if (o.tipo !== 'roca') { if (c.enAire && c.y > t.altura(c.s, c.d) + 2.6) continue; quita(o.i); eventos.push({ c: c.id, i: o.i, tipo: o.tipo, ...premiar(c, o.tipo === 'sorpresa' ? sorpresa(suerte()) : o.tipo, armas) }); continue; }
           if (c.enAire && c.y > t.altura(c.s, c.d) + 1.6) continue;
           quita(o.i); const v = Math.abs(c.vel); eventos.push({ c: c.id, i: o.i, tipo: 'roca', que: 'roca', v }); if (c.escudo > 0) continue;

@@ -109,7 +109,7 @@ export function crearRestos(esc, t, az, densidad = 1) {
       for (let i = 0; i < NC; i++) { const c = cuerpos[i]; if (!c) continue; toca = true; c.vida -= dt; mueve(c, dt); if (c.vida <= 0) { cuerpos[i] = null; trozos.setMatrixAt(i, NADA); } else trozos.setMatrixAt(i, m4.compose(c.p, c.q, e.setScalar(c.e * lim(c.vida * 2, 0, 1)))); } trozos.visible = toca; if (toca) trozos.instanceMatrix.needsUpdate = true;
       for (let i = sueltas.length - 1; i >= 0; i--) { const c = sueltas[i]; c.vida -= dt; mueve(c, dt); c.o.position.copy(c.p); c.o.quaternion.copy(c.q); if (c.vida <= 0) { c.o.removeFromParent(); sueltas.splice(i, 1); } }
     },
-    muestra(c) { trozos.visible = true; suelo.pon(v.set(c.x, c.y, c.z), n.set(0, 1, 0), 0.01, 0); }, // para que se prepare en la carga
+    muestra(c, todos) { for (const q of todos) chapaDe(q.vista, q.modelo); trozos.visible = true; suelo.pon(v.set(c.x, c.y, c.z), n.set(0, 1, 0), 0.01, 0); }, // para que se prepare en la carga
     borra() { suelo.limpia(); },
     soltar() { suelo.soltar(); for (const { capa } of enCoche.values()) capa.soltar(); for (const m of [...Object.values(tipos), trozos]) { m.geometry.dispose(); m.material.dispose(); m.dispose(); } for (const c of sueltas) c.o.removeFromParent(); grupo.removeFromParent(); },
   };

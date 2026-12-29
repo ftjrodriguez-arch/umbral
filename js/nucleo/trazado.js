@@ -49,7 +49,7 @@ export function crearTrazado(def) {
   const ancho = def.ancho, medio = ancho / 2, borde = medio + ARCEN;
   // def.anchos: [[parte de la vuelta, veces], …]. El túnel y la salida, siempre a su medida
   const anc = new Float32Array(n).fill(1); if (def.anchos) { const A = [[0, 1], ...def.anchos, [1, 1]]; for (let i = 0; i < n; i++) { const f = i / n, k = A.findIndex((q) => q[0] > f), [a, x0] = A[k - 1], [b, x1] = A[k]; anc[i] = x0 + (x1 - x0) * suave(a, b, f); } }
-  const vuelta = (s) => ((s % largo) + largo) % largo;
+  const vuelta = (s) => s >= 0 && s < largo ? s : ((s % largo) + largo) % largo; // casi siempre viene ya dentro, y se llama miles de veces por segundo
   const dif = (a, b) => { let v = vuelta(a - b); return v > largo / 2 ? v - largo : v; }; // a − b por el camino corto
   // El túnel cruza de un mundo a otro justo antes de la meta
   const tunel = { a: vuelta(largo - 330), b: vuelta(largo - 40), medio: vuelta(largo - 150) };

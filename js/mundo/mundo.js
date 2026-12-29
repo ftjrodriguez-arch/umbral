@@ -131,7 +131,7 @@ export function crearMundo(renderer, t, clave, detalle = true) {
     corte: () => material('muro', { color: '#9a8570', roughness: 0.92 }, capa('roca', 0.13, 1.6)), nieve: () => mTer, talud: () => mTer, metal: () => material('muro', { color: '#9aa4b0', roughness: 0.4, metalness: 0.75 }), metalMar: () => material('muro', { color: '#4e7078', roughness: 0.4, metalness: 0.6 }),
     ledA: () => emisivo('#ffc592', 3.4), luzRiel: () => emisivo('#ffe2b0', 3.2), ledLava: () => emisivo('#ff5a14', 3.2), ledMar: () => emisivo('#4deaff', 3), ledAstro: () => emisivo('#8f7bff', 3.2),
   }, mm = {};
-  const LOSA = detalle ? 260 : 520, celda = (p.celda || CELDA) * (detalle ? 1 : 1.6); // en el teléfono cuestan más las llamadas que los triángulos: piezas más largas
+  const LOSA = detalle ? 260 : tierra ? 520 : 1e9, celda = (p.celda || CELDA) * (detalle ? 1 : 1.6); // en el teléfono cuestan más las llamadas que los triángulos: piezas más largas, y los bordes del asfalto, que tienen muy pocos, de una pieza
   const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), ps = new THREE.Vector3(), es = new THREE.Vector3(), ej = new THREE.Vector3(0, 1, 0);
   const libreTunel = (f) => (a, b) => { for (let s = a; s < b; s += LOSA) f(s, Math.min(s + LOSA, b)); };
   const mover = (g, pt, ry) => { m4.makeRotationY(ry); g.applyMatrix4(m4); g.translate(pt.x, pt.y, pt.z); return g; };
@@ -180,12 +180,12 @@ export function crearMundo(renderer, t, clave, detalle = true) {
       unir('cartel' + j, () => material('muro', { map: texto(pal[j], '#dccfae', { fondo: ['#2c5a4a', '#8a4030', '#33546b', '#a5803c'][j % 4], w: 2048, h: 160 }), roughness: 0.9 }, capa('piedra', 0.24, 1)), g); } },
     // Acera con tiendas abiertas, toldos, máquinas y coches aparcados, al borde de la vía. Tramos [desde, hasta] en metros
     comercios(l, tramos) {
-      const F0 = 5.9, H = 5.1, por = (pf, a, b, mat, uv) => { const g = G.extruir(t, pf, l, { a, b }); if (uv) { const q = g.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, -l * q.getX(i) / uv, q.getY(i) / H); } nuevo(g, mat, { sombra: false }); };
+      const F0 = 5.9, H = 5.1, suelta = (g, n) => detalle ? nuevo(g, mm[n], { sombra: false }) : unir('luz' + n, () => mm[n], g), por = (pf, a, b, n, uv) => { const g = G.extruir(t, pf, l, { a, b }); if (uv) { const q = g.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, -l * q.getX(i) / uv, q.getY(i) / H); } suelta(g, n); };
       mm.tienda ||= (() => { const m = tiendas(); return material('muro', { map: m, emissiveMap: m, emissive: '#fff', emissiveIntensity: 1.5, roughness: 0.5 }, capa('hormigon', 0.22, 0)); })(); mm.acera ||= material('muro', { color: '#8b8580', roughness: 0.55 }, capa('hormigon', 0.4, 0.9)); mm.toldo ||= material('muro', { color: '#a8402f', roughness: 0.8, side: THREE.DoubleSide, emissive: '#ff7a3a', emissiveIntensity: 0.12 }); mm.cornisa ||= emisivo('#ffcf9a', 2.6); mm.techoT ||= material('muro', { color: '#3a3c46', roughness: 0.7 }, capa('hormigon', 0.22, 0.8));
       for (const [a, b] of tramos) {
         if (t.enTunel(a) || t.enTunel(b)) continue;
-        por([[0.5, 0.18], [F0, 0.18]], a, b, mm.acera); por([[F0, 0.18], [F0, 0.18 + H]], a, b, mm.tienda, 48); por([[F0 - 0.25, H + 0.1], [F0 - 0.25, H + 0.5], [F0 + 1.7, H + 0.6], [F0 + 1.7, -2.6], [0.5, -2.6]], a, b, mm.techoT); por([[F0 - 0.28, H + 0.2], [F0 - 0.28, H + 0.28]], a, b, mm.cornisa);
-        { const g = []; for (let s = a + 1; s < b - 6; s += 6) if (az() < 0.6) g.push(G.extruir(t, [[F0 - 1.3, 2.75], [F0, 3.25]], l, { a: s, b: s + 4.6 })); if (g.length) nuevo(G.mergeGeometries(g), mm.toldo, { sombra: false }); }
+        por([[0.5, 0.18], [F0, 0.18]], a, b, 'acera'); por([[F0, 0.18], [F0, 0.18 + H]], a, b, 'tienda', 48); por([[F0 - 0.25, H + 0.1], [F0 - 0.25, H + 0.5], [F0 + 1.7, H + 0.6], [F0 + 1.7, -2.6], [0.5, -2.6]], a, b, 'techoT'); por([[F0 - 0.28, H + 0.2], [F0 - 0.28, H + 0.28]], a, b, 'cornisa');
+        { const g = []; for (let s = a + 1; s < b - 6; s += 6) if (az() < 0.6) g.push(G.extruir(t, [[F0 - 1.3, 2.75], [F0, 3.25]], l, { a: s, b: s + 4.6 })); if (g.length) suelta(G.mergeGeometries(g), 'toldo'); }
         for (const s of [a, b]) { const c = t.punto(s, l * (t.borde + F0 + 0.8)); k.poner('pilar', c.x, c.y - 2.6, c.z, { e: [1.9, H + 3.2, 0.35], ry: c.rumbo, c: '#6a6672' }); }
         for (let s = a + 4; s < b - 4; s += 7 + az() * 7) { const c = t.punto(s, l * (t.borde + F0 - 0.5)); if (az() < 0.5 && detalle) k.poner('maquina', c.x, c.y + 0.18, c.z, { ry: c.rumbo - l * Math.PI / 2, c: '#fff' }); }
         for (let s = a + 8; s < b - 8; s += 8 + az() * 9) { const c = t.punto(s, l * (t.borde + 1.95)); aparcados.push({ x: c.x, y: c.y + 0.18, z: c.z, ry: c.rumbo + (az() < 0.5 ? 0 : Math.PI), n: Math.floor(az() * 3), c: Math.floor(az() * 8) }); }
@@ -321,7 +321,8 @@ export function crearMundo(renderer, t, clave, detalle = true) {
   // Siembra → instancias agrupadas por celdas para poder descartar las lejanas
   const nInst = {};
   for (const [c, lista] of siembra) {
-    const celdas = new Map(); for (const o of lista) { const q = Math.floor(o.x / celda) + '_' + Math.floor(o.z / celda); (celdas.get(q) || celdas.set(q, []).get(q)).push(o); } nInst[c] = lista.length;
+    const poco = !detalle && lista.length * pieza(c).reduce((n, q) => n + (q.geo.index || q.geo.attributes.position).count / 3, 0) < 120000, lado = celda * (poco ? 3 : 1); // en el teléfono, lo que pesa poco va en pocas piezas grandes
+    const celdas = new Map(); for (const o of lista) { const q = Math.floor(o.x / lado) + '_' + Math.floor(o.z / lado); (celdas.get(q) || celdas.set(q, []).get(q)).push(o); } nInst[c] = lista.length;
     for (const l of celdas.values()) for (const pz of pieza(c)) { const m = new THREE.InstancedMesh(pz.geo, pz.mat, l.length); const cc = new THREE.Color(); l.forEach((o, i) => { m.setMatrixAt(i, o.m); if (pz.tinte !== 0) m.setColorAt(i, cc.set(o.c)); }); m.castShadow = !pz.mat.isMeshBasicMaterial && !pz.sinSombra; m.receiveShadow = true; m.matrixAutoUpdate = false; m.computeBoundingSphere(); if (pz.ralo) m.userData.finura = [pz.geo, pz.ralo]; if (MENUDO.has(c)) m.layers.set(1); m.userData.lejos = { hierba: 60, helecho: 90, mata: 260, baliza: 320, canto: 190, guijarro: 45, estaca: 380, flecha: 640, flechaIzq: 640, mojon: 500, coral: 260, cristal: 420, coralLuz: 320, hito: 520, hitoBlanco: 520, alga: 280, farol: 520, poste: 700, roca: 900, tejado: 1300, tejadoDos: 1300, casa: 1300, chimenea: 420, balcon: 240, campanario: 1500, cactus: 600, maquina: 150, semaforo: 380 }[c] || (ARBOL.has(c) && !pz.ralo ? 320 : 2500); if (!detalle && m.userData.lejos < 700) m.userData.lejos *= 0.55; grupo.add(m); estorbos.push(m); }
   }
   // Casi todo está quieto: solo se recalcula el sitio de lo que se mueve, y nada del mundo que no se ve
