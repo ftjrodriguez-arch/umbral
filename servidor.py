@@ -2,7 +2,7 @@
 # En casa: servidor.py [puerto] [--sin-abrir]; solo lo ve quien esté en la misma wifi. En internet (Render): lo mismo, con PORT y ORIGENES en el entorno.
 import base64, functools, gzip, hashlib, http.server, ipaddress, itertools, json, os, queue, secrets, socket, struct, sys, threading, time, webbrowser
 RAIZ = os.path.dirname(os.path.abspath(__file__))
-PUBLICO = ('css', 'js', 'libs', 'datos', 'modelos', 'texturas', 'fotos', 'index.html', 'icono.svg', 'iconos', 'manifest.webmanifest', 'sw.js')  # lo demás de la carpeta no se enseña
+PUBLICO = ('css', 'js', 'libs', 'datos', 'modelos', 'texturas', 'fotos', 'index.html', 'mando.html', 'icono.svg', 'iconos', 'manifest.webmanifest', 'sw.js')  # lo demás de la carpeta no se enseña
 MAX_GENTE, MAX_MENSAJE = 8, 16384
 
 TEXTO = {'.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml'}  # van comprimidos: three.js pasa de 2,4 a 0,5 MB
@@ -27,7 +27,7 @@ def pagina(url):
 NUBE = bool(os.environ.get('RENDER') or os.environ.get('UMBRAL_NUBE'))  # publicado en internet, detrás de un intermediario que dice la dirección real
 ORIGENES = set(os.environ.get('ORIGENES', '').split())  # otras webs desde las que se puede entrar (la del juego publicado)
 MAX_CONEX, MAX_RED, MAX_RITMO, LETRAS = 300, 40, 150, 'ABCDEFGHJKMNPQRSTUVWXYZ'  # sin I, L ni O: se confunden al dictar el código
-REPARTE = {'e', 'tr', 'tiro', 'dano', 'pisa', 'caja', 'roto', 'meta', 'fin', 'duerme', 'fuera', 'rtc'}
+REPARTE = {'e', 'tr', 'tiro', 'dano', 'pisa', 'caja', 'roto', 'meta', 'fin', 'duerme', 'fuera', 'rtc', 'mi', 'me', 'mg', 'mo', 'mh'}
 CERROJO, TODOS, SALAS, SERIE = threading.RLock(), {}, {}, itertools.count(1)
 
 def red_de(ip):
@@ -37,7 +37,7 @@ def red_de(ip):
     return str(d) if d.version == 4 else str(ipaddress.ip_network((d, 64), False))
 
 class Sala:
-    def __init__(s, codigo, red): s.codigo, s.red, s.gente, s.faltan = codigo, red, {}, None; SALAS[codigo] = s
+    def __init__(s, codigo, red, tele=False): s.codigo, s.red, s.tele, s.gente, s.faltan = codigo, red, tele, {}, None; SALAS[codigo] = s
     def a_todos(s, m, menos=None, solo=None):
         t = json.dumps(m, ensure_ascii=False)
         for i, q in list(s.gente.items()):
@@ -50,7 +50,7 @@ class Sala:
         if not s.faltan: s.faltan = None; s.a_todos({'t': 'ya'})
 
 def anuncia(red):
-    t = json.dumps({'t': 'salas', 'l': [{'c': x.codigo, 'nombre': next(iter(x.gente.values())).ficha['nombre'], 'n': len(x.gente)} for x in SALAS.values() if x.red == red and x.gente]}, ensure_ascii=False)
+    t = json.dumps({'t': 'salas', 'l': [{'c': x.codigo, 'nombre': next(iter(x.gente.values())).ficha['nombre'], 'n': len(x.gente)} for x in SALAS.values() if x.red == red and x.gente and not x.tele]}, ensure_ascii=False)
     for q in list(TODOS.values()):
         if q.red == red and not q.sala: q.manda(t)
 def llega(q):
@@ -75,7 +75,7 @@ def recibe(q, texto):
     with CERROJO:
         t, x = m.get('t'), q.sala
         if t == 'p': return q.manda('{"t":"p"}')
-        if t in ('crea', 'entra', 'soy'): q.ficha = {'nombre': str(m.get('nombre', ''))[:12].strip() or f'Piloto {q.id}', 'coche': str(m.get('coche', ''))[:20]}
+        if t in ('crea', 'entra', 'soy'): q.ficha = {'nombre': str(m.get('nombre', ''))[:12].strip() or f'Piloto {q.id}', 'coche': str(m.get('coche', ''))[:20], **{k: 1 for k in ('tv', 'mando') if m.get(k)}}
         if t in ('crea', 'entra'):
             q.intentos += 1
             if q.intentos > 30: return q.cierra()  # nadie se equivoca tanto: está probando códigos
@@ -83,7 +83,9 @@ def recibe(q, texto):
             if t == 'crea':
                 while not c or c in SALAS: c = ''.join(secrets.choice(LETRAS) for _ in range(4))
             elif c not in SALAS and not (m.get('otra') and len(c) == 4 and set(c) <= set(LETRAS)): return q.manda(json.dumps({'t': 'nosala', 'm': 'No hay ninguna sala con ese código.'}))
-            return entra(q, SALAS.get(c) or Sala(c, q.red))  # «otra»: vuelve quien perdió la conexión, y su sala pudo cerrarse mientras
+            tele = 'tv' in q.ficha or 'mando' in q.ficha  # las salas de televisor son aparte: solo ellos y sus mandos
+            if c in SALAS and SALAS[c].tele != tele: return q.manda(json.dumps({'t': 'nosala', 'm': 'Ese código es de una sala de juego, no de una tele.' if tele else 'Ese código es de una tele: apunta a su QR con la cámara.'}))
+            return entra(q, SALAS.get(c) or Sala(c, q.red, tele))  # «otra»: vuelve quien perdió la conexión, y su sala pudo cerrarse mientras
         if not x: return
         if t == 'soy': x.avisa()
         elif t == 'deja': deja(q); anuncia(q.red)
@@ -124,7 +126,8 @@ class H(http.server.SimpleHTTPRequestHandler):
         if ruta == '/sala': return s.enlace()
         if ruta == '/entrar':
             b = pagina(f'http://{mi_ip()}:{s.server.server_port}'); s.send_response(200); s.send_header('Content-Type', 'text/html; charset=utf-8'); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b); return
-        if s.path == '/': s.send_response(302); s.send_header('Location', '/index.html?wifi'); s.send_header('Content-Length', '0'); s.end_headers(); return
+        atajo = {'/': '/index.html?wifi', '/tele': '/index.html?wifi&tele', '/mando': '/mando.html?wifi'}.get(s.path)
+        if atajo: s.send_response(302); s.send_header('Location', atajo); s.send_header('Content-Length', '0'); s.end_headers(); return
         real = os.path.relpath(s.translate_path(s.path), RAIZ).replace(os.sep, '/')
         if real.split('/')[0] not in PUBLICO: return s.send_error(404)
         lleno, tipo = os.path.join(RAIZ, real), TEXTO.get(os.path.splitext(real)[1])
@@ -170,7 +173,7 @@ if __name__ == '__main__':
     try: servir(puerto)
     except OSError: sys.exit(f'El puerto {puerto} ya está en uso. ¿Está abierta otra ventana de Umbral por wifi?')
     if NUBE: threading.Event().wait()
-    print(f'\n  UMBRAL POR WIFI\n\n  En cada teléfono, conectado a esta misma wifi, abre:\n\n      http://{mi_ip()}:{puerto}\n\n  Deja esta ventana abierta mientras jugáis. Para terminar, ciérrala.\n')
+    print(f'\n  UMBRAL POR WIFI\n\n  En cada teléfono, conectado a esta misma wifi, abre:\n\n      http://{mi_ip()}:{puerto}\n\n  Con los teléfonos como mandos, abre en el televisor:\n\n      http://{mi_ip()}:{puerto}/tele\n\n  Deja esta ventana abierta mientras jugáis. Para terminar, ciérrala.\n')
     if '--sin-abrir' not in sys.argv: webbrowser.open(f'http://localhost:{puerto}/entrar')
     try: threading.Event().wait()
     except KeyboardInterrupt: pass

@@ -15,7 +15,9 @@
 <canvas id="lienzo" aria-hidden="true"></canvas>
 <div id="hud" hidden></div>
 <div id="hud2" hidden></div>
+<div id="hud3" hidden></div>
 <button id="voz" type="button" hidden></button>
+<div id="tele" hidden></div>
 <div id="menu" role="region" aria-label="Umbral" hidden></div>
 <div id="carga" role="progressbar" aria-label="Cargando" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
   <h1>UMBRAL</h1><div><u></u></div><p>Preparando…</p>
@@ -23,6 +25,7 @@
 <script>
 // antes del módulo del juego, para no perder ningún aviso de avance ni de error
 const carga = document.getElementById('carga');
+window.structuredClone ||= (o) => JSON.parse(JSON.stringify(o)); // televisores de 2023
 let arrancado = false;
 addEventListener('carga', ({ detail: { f, texto } }) => {
   carga.querySelector('u').style.transform = `scaleX(${f})`;

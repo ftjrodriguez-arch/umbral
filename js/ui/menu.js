@@ -139,7 +139,7 @@ export function crearMenu(raiz, op) {
     inicio() {
       const p = D.pistas.find((q) => q.id === E.pista), r = perfil.records[p.id];
       return `<div class="inicio"><h1 class="logo"><span>UMBRAL</span></h1><p class="lema">Cruza el túnel. La carretera sigue; el mundo, no.</p>
-      <nav class="principal">${boton('ir', `Correr<small>${p.nombre}</small>`, { v: 'pistas', clase: 'grande' })}<div class="modos">${enHorizontal()}${op.sala ? boton('ir', icono('juntos') + 'Jugar juntos', { v: 'salas', clase: 'juntos' }) : ''}${[['copas', 'copa', 'Campeonato'], ['crono', 'crono', 'Contrarreloj'], ['garaje', 'garaje', 'Garaje'], ['retos', 'retos', 'Retos'], ['controles', 'controles', 'Controles'], ['ajustes', 'ajustes', 'Ajustes']].map(([v, i, n]) => boton('ir', icono(i) + n, { v })).join('')}${op.instalable?.() ? boton('instalar', icono('instalar') + 'Instalar la app') : ''}</div></nav>
+      <nav class="principal">${boton('ir', `Correr<small>${p.nombre}</small>`, { v: 'pistas', clase: 'grande' })}<div class="modos">${enHorizontal()}${op.sala ? boton('ir', icono('juntos') + 'Jugar juntos', { v: 'salas', clase: 'juntos' }) : ''}${op.sala && !matchMedia('(pointer: coarse)').matches ? boton('tele', icono('tele') + 'Jugar en la tele', { clase: 'juntos' }) : ''}${[['copas', 'copa', 'Campeonato'], ['crono', 'crono', 'Contrarreloj'], ['garaje', 'garaje', 'Garaje'], ['retos', 'retos', 'Retos'], ['controles', 'controles', 'Controles'], ['ajustes', 'ajustes', 'Ajustes']].map(([v, i, n]) => boton('ir', icono(i) + n, { v })).join('')}${op.instalable?.() ? boton('instalar', icono('instalar') + 'Instalar la app') : ''}</div></nav>
       ${almacen ? '' : '<p class="nota">Este navegador no deja guardar: la partida se perderá al cerrar.</p>'}${saldo()}</div>
       <section class="mapas t-${p.tema}" aria-label="Mapas"><div class="elegido">${trazo(p)}<div><h2>${p.nombre}</h2><b>${p.condicion}</b><p>${p.resumen}</p><small>${r?.vuelta ? 'Mejor vuelta ' + tiempoTxt(r.vuelta) : 'Sin marca'}</small></div></div>
         <div class="tira">${D.pistas.map((q) => `<button type="button" class="t-${q.tema}" data-a="pista" data-v="${q.id}" aria-pressed="${q.id === E.pista}"><img src="fotos/${q.id}_mini.jpg" alt="" width="320" height="180"><span>${q.nombre}</span></button>`).join('')}</div></section>`;
@@ -464,6 +464,7 @@ export function crearMenu(raiz, op) {
     siguiente: (v) => { op.alSalir?.(); E.pista = v; E.probar = null; ACC.correr(); },
     aCompra: (v) => { const [que, hueco] = v.split('|'); op.alSalir?.(); if (hueco) E.hueco = hueco; abrir('garaje', { pestana: que }); },
     aRetos: () => { op.alSalir?.(); abrir('retos'); },
+    tele: () => op.sala.tele(),
     revancha: () => { const c = info.cfg; op.alSalir?.(); op.sala.empieza(c); },
     aGaraje: () => { op.alSalir?.(); abrir('garaje'); }
   };

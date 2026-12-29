@@ -30,8 +30,8 @@ i, em { font-style: italic; }
 #averia button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 /* ── HUD ── */
-:is(#hud, #hud2), #menu { border: solid transparent; border-width: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-:is(#hud, #hud2) { position: fixed; inset: 0; z-index: 5; pointer-events: none; font-style: italic; font-weight: 700; text-shadow: 0 2px 6px rgba(0,0,0,.7), 0 0 2px rgba(0,0,0,.6);
+:is(#hud, #hud2, #hud3), #menu { border: solid transparent; border-width: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+:is(#hud, #hud2, #hud3) { position: fixed; inset: 0; z-index: 5; pointer-events: none; font-style: italic; font-weight: 700; text-shadow: 0 2px 6px rgba(0,0,0,.7), 0 0 2px rgba(0,0,0,.6);
   --e: clamp(.56px, min(.1vh * 1.25, .1vw * .72), 1.5px); }
 .hud > div, .hud > svg { position: absolute; }
 .hud i { font-style: italic; }
@@ -62,7 +62,7 @@ i, em { font-style: italic; }
 .h-jefe.furia u { background: var(--ambar); }
 .m-coches .jefe { fill: var(--rojo); r: 4px; }
 .h-avisos { left: 50%; top: calc(2vh + 92 * var(--e)); transform: translateX(-50%); text-align: center; } /* en el cielo: nunca sobre la curva */
-:is(#hud, #hud2).en-cabina .h-avisos { left: 31%; top: 19%; transform: none; text-align: left; } /* a la izquierda del retrovisor */
+:is(#hud, #hud2, #hud3).en-cabina .h-avisos { left: 31%; top: 19%; transform: none; text-align: left; } /* a la izquierda del retrovisor */
 .h-aviso { animation: aviso 1.8s ease-out both; white-space: nowrap; }
 .h-aviso b { font-size: max(17px, calc(30 * var(--e))); line-height: 1; margin-right: .3em; }
 .h-aviso i { font-size: max(15px, calc(24 * var(--e))); color: var(--ambar); }
@@ -120,8 +120,8 @@ i, em { font-style: italic; }
 .h-cuenta.salta { animation: salta .5s cubic-bezier(.2, 1.5, .4, 1); }
 @keyframes salta { from { transform: scale(1.8); opacity: 0; } }
 .cine > :not(.h-win):not(.h-destello) { display: none !important; }
-:is(#hud, #hud2).cine::before, :is(#hud, #hud2).cine::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #000; animation: franja .5s ease-out both; }
-:is(#hud, #hud2).cine::before { top: 0; } :is(#hud, #hud2).cine::after { bottom: 0; }
+:is(#hud, #hud2, #hud3).cine::before, :is(#hud, #hud2, #hud3).cine::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #000; animation: franja .5s ease-out both; }
+:is(#hud, #hud2, #hud3).cine::before { top: 0; } :is(#hud, #hud2, #hud3).cine::after { bottom: 0; }
 @keyframes franja { from { height: 0; } }
 .h-win { display: none; left: 0; right: 0; top: 11vh; text-align: center; line-height: .86; }
 .h-win.on { display: block; }
@@ -336,7 +336,7 @@ i, em { font-style: italic; }
 #tactil .t-editor [data-e=si] { background: var(--ambar); }
 .t-arriba { position: absolute; right: max(8px, env(safe-area-inset-right)); top: max(4px, env(safe-area-inset-top)); display: flex; } /* se tocan en 44 px, se ven más pequeños */
 #tactil .t-arriba button { width: 44px; height: 44px; border: 6px solid transparent; background: rgba(16,11,22,.5) padding-box; box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); background-clip: padding-box; } #tactil .t-arriba button.on { background-color: var(--ambar); }
-.tactil :is(#hud, #hud2) { --e: .72px; }
+.tactil :is(#hud, #hud2, #hud3) { --e: .72px; }
 .tactil .h-armas, .tactil :is(.h-mejor, .h-total), .tactil .h-orden .lejos:not(.habla) { display: none; }
 .tactil .h-izq { left: 10px; top: 7px; gap: 4px; } .tactil .h-cab { gap: 8px; } .tactil .h-puesto { font-size: 13px; } .tactil .h-puesto b { font-size: 30px; } .tactil .h-puesto i { font-size: 15px; } .tactil .h-vuelta { font-size: 11px; } .tactil .h-vuelta b { font-size: 14px; } .tactil .h-vuelta i { font-size: 12px; } .tactil .h-tiempo { font-size: 16px; }
 .tactil .h-orden { font-size: 12px; line-height: 14px; gap: 2px; }
@@ -573,3 +573,43 @@ i, em { font-style: italic; }
   .menu .modos .juntos.juntos, .menu .modos > :last-child:last-child:last-child { grid-column: auto; } .principal .modos button { padding: .2em .6em; line-height: 1.05; font-size: 1em; } .mapas { gap: 5px; } .elegido { padding: 4px 12px 4px 8px; } .elegido svg { width: 3.2em; } .elegido h2 { font-size: 1.3em; } .elegido small { display: none; } .tira span { padding-block: 2px; }
 }
 @media (orientation: portrait) and (max-width: 350px) { .pest button { font-size: .8em; } .pilotos { grid-template-columns: 1fr; } .menu .opc button { padding-inline: .5em; font-size: .92em; } .tira { grid-auto-columns: 104px; } }
+
+/* ── La pantalla grande con los teléfonos de mandos (tele.js) ── */
+.despierta { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .01; z-index: -1; pointer-events: none; }
+.trio #hud { right: 66.667%; } .trio #hud2 { left: 33.333%; right: 33.333%; } .trio #hud3 { left: 66.667%; }
+.trio :is(#hud, #hud2) { box-shadow: 3px 0 #000; }
+.en-tele :is(#hud, #hud2, #hud3) { --e: min(.128vh, .072vw); } .en-tele.trio :is(#hud, #hud2, #hud3) { --e: min(.128vh, .069vw); }
+.en-tele :is(.h-mejor, .h-orden, .h-puntos, .h-mapa, .h-armas, .h-tiempo) { display: none; }
+.en-tele .h-izq { left: calc(18 * var(--e)); top: 2.4vh; } .en-tele .h-cab { flex-wrap: wrap; gap: calc(6 * var(--e)) calc(18 * var(--e)); }
+.en-tele .h-cab::before { content: attr(data-nombre); flex: 0 0 100%; width: max-content; max-width: 100%; font-size: calc(34 * var(--e)); line-height: 1.15; color: var(--yo); }
+.en-tele .h-puesto b { font-size: calc(84 * var(--e)); } .en-tele .h-puesto { font-size: calc(32 * var(--e)); } .en-tele .h-vuelta { font-size: calc(24 * var(--e)); } .en-tele .h-vuelta b { font-size: calc(34 * var(--e)); }
+.en-tele .h-velo { bottom: 2.4vh; } .en-tele .v-num b { font-size: calc(76 * var(--e)); } .en-tele .v-num small { font-size: calc(20 * var(--e)); }
+.en-tele :is(.h-nitro, .h-vida) { font-size: calc(21 * var(--e)); } .en-tele :is(.h-nitro, .h-vida) div { height: calc(16 * var(--e)); }
+.en-tele .h-aviso b { font-size: calc(38 * var(--e)); } .en-tele .h-aviso i { display: block; font-size: calc(30 * var(--e)); } .en-tele .h-avisos { top: 23vh; width: 94%; }
+.en-tele .h-mira b, .en-tele .h-mira i { font-size: calc(22 * var(--e)); }
+#tele { position: fixed; inset: 0; z-index: 15; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 5vw; padding: 4vh 5vw; font-size: min(2.7vh, 1.55vw); line-height: 1.25; background: linear-gradient(rgba(12,8,20,.86), rgba(12,8,20,.93)), var(--foto) center / cover #100b16; }
+#tele[hidden] { display: none; } #tele[data-p=pausa] { background: rgba(12,8,20,.72); } #tele[data-p=fin] { background: rgba(12,8,20,.8); }
+#tele h1 { font-size: 2.6em; font-style: italic; line-height: 1.05; } #tele small { color: var(--tenue); font-size: .85em; } #tele ul, #tele ol { list-style: none; }
+.te-qr { display: grid; justify-items: center; gap: .55em; text-align: center; } .te-qr .qr { width: min(56vh, 34vw); display: block; box-shadow: 0 0 0 .3em var(--ambar); } .te-qr p { font-size: 1.15em; font-weight: 700; }
+#tele .te-cod { font-size: 1.5em; } .te-cod b { font-size: 1.7em; letter-spacing: .16em; color: var(--ambar); line-height: 1; }
+.te-espera { width: min(56vh, 34vw); aspect-ratio: 1; display: grid; place-content: center; font-size: 1.4em; font-weight: 700; background: var(--fila); }
+.te-lado { display: grid; gap: 1.1em; } .te-lado ul { display: grid; gap: .6em; } .te-aviso { color: var(--ambar); font-weight: 700; }
+.te-lado li { display: flex; align-items: center; gap: 1em; min-height: 4.6em; padding-right: 1em; border-left: .5em solid var(--c); background: var(--fila); } .te-lado li img { width: 8.2em; height: 4.6em; object-fit: cover; }
+.te-lado li b { display: block; font-size: 1.6em; line-height: 1.1; color: var(--c); } .te-lado .vacio { border-left-style: dashed; padding-left: 1em; } .te-lado :is(.vacio, .fuera) { opacity: .6; }
+.te-pista { display: flex; align-items: center; gap: 1.2em; } .te-pista img { width: 11em; } .te-pista h2 { font-size: 1.6em; line-height: 1.1; }
+.te-fin { display: grid; gap: 1em; min-width: 0; } .te-fin p { font-size: 1.15em; } #tele:not([data-p=sala]) { grid-template-columns: minmax(0, 1fr) auto; } .te-qr.chico .qr { width: min(34vh, 22vw); }
+.te-fin ol { display: grid; gap: .3em; font-size: 1.35em; } .te-fin li { display: flex; gap: .8em; padding: .18em .8em; background: var(--fila); } .te-fin li b { min-width: 1.2em; } .te-fin li span { flex: 1; } .te-fin li i { font-variant-numeric: tabular-nums; } .te-fin li.yo { background: var(--c); color: var(--tinta); font-weight: 700; }
+#tefalta { position: fixed; inset: 0; z-index: 6; display: flex; pointer-events: none; } #tefalta:empty { display: none; } #tefalta > div { flex: 1; min-width: 0; display: grid; place-items: center; padding-top: 12vh; }
+#tefalta > div > div { width: min(34vh, 24vw); padding: .8em; background: rgba(12,8,20,.86); border-top: .4em solid var(--c); font-size: min(2.3vh, 1.4vw); text-align: center; } #tefalta .qr { width: 80%; margin: 0 auto .5em; } #tefalta p > b:first-child { display: block; color: var(--c); font-size: 1.2em; }
+
+/* ── El teléfono como mando (mando.html) ── */
+.mando { background: radial-gradient(circle at 50% 0, color-mix(in srgb, var(--yo, #ffb52e) 26%, #16101f), #0c0812 75%); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#mando { position: absolute; inset: 0; overflow: auto; touch-action: pan-y; display: flex; flex-flow: row wrap; align-content: safe center; justify-content: center; gap: 12px; padding: 12px max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left)); font-size: 18px; }
+#mando > * { flex: 1 1 100%; max-width: 560px; } #mando h1 { font-size: 32px; font-style: italic; line-height: 1.05; color: var(--yo, #ffb52e); text-align: center; } .ma-nota { text-align: center; color: var(--texto); }
+#mando label { flex: 1 1 240px; max-width: 274px; font-weight: 700; } #mando input { display: block; width: 100%; height: 50px; margin-top: 4px; font-size: 24px; user-select: text; -webkit-user-select: text; } #mando [data-a=codigo] { letter-spacing: .2em; text-transform: uppercase; }
+#mando button { min-height: 52px; } #mando .grande { min-height: 60px; font-size: 26px; }
+#mando .ma-coche { flex: 1 1 260px; max-width: 274px; background: var(--fila); } .ma-coche img { display: block; width: 100%; height: 88px; object-fit: cover; } .ma-pasa { display: flex; align-items: center; min-height: 52px; } .ma-pasa b { flex: 1; text-align: center; line-height: 1.05; } #mando .ma-pasa button { width: 56px; padding: 0; font-size: 30px; line-height: 1; clip-path: none; }
+.en-carrera #mando { overflow: hidden; pointer-events: none; align-content: flex-start; padding-top: 54px; } #mando .ma-estado { flex: none; width: 150px; margin-left: -60px; text-align: center; font-weight: 700; font-style: italic; } .ma-estado > b { font-size: 20px; color: var(--yo); } .ma-puesto { font-size: 60px; line-height: .95; } .ma-puesto i { font-size: 28px; }
+.ma-vida { height: 10px; margin-top: 8px; background: rgba(255,255,255,.16); transform: skewX(-24deg); } .ma-vida u { display: block; height: 100%; background: var(--texto); transform-origin: left; }
+.mando #tactil .t-der { --g: clamp(60px, 27vh, 104px); --p: clamp(50px, 19vh, 74px); gap: 14px; bottom: max(16px, env(safe-area-inset-bottom)); } .mando #tactil :is(.t-fuego, .t-sis) { gap: 14px; } .mando .t-guia { opacity: .7; left: calc(max(12px, env(safe-area-inset-left)) + 30px); bottom: 14vh; }
+.mando:not(.manda) .t-arriba [data-b=pausa] { display: none; } .mando #tactil .t-der button > b { font-size: 16px; line-height: 22px; min-width: 26px; border-radius: 12px; }

@@ -27,7 +27,7 @@ export function aplicaTrafico(c, a) {
 
 // El servidor presenta a los aparatos y guarda la sala. Las posiciones y los tiros van directos de uno a otro (WebRTC, dentro de la propia wifi);
 // con quien no se logre el enlace directo, pasan por el servidor. al: una función por tipo de mensaje; al.corte() si se pierde el enlace
-const DIRECTO = { e: 'v', tr: 'v', tiro: 'r', dano: 'r', pisa: 'r', caja: 'r' }; // v: rápido, lo perdido no se repite · r: seguro
+const DIRECTO = { e: 'v', tr: 'v', tiro: 'r', dano: 'r', pisa: 'r', caja: 'r', mi: 'v', me: 'v', mg: 'r', mo: 'r', mh: 'r' }; // v: rápido, lo perdido no se repite · r: seguro. Los que empiezan por m, entre el televisor y sus mandos (tele.js, mando.js)
 // paradas: servidores que dicen a cada aparato su dirección en internet (STUN); hacen falta cuando cada uno está en su casa. No ven la partida ni la voz
 export function crearRed(al, servidor, paradas = []) {
   let ws = null, quiere = false, tP = 0, micro = null; const pares = new Map(), envia = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
@@ -51,7 +51,7 @@ export function crearRed(al, servidor, paradas = []) {
   function par(id) {
     const cerrado = { readyState: 'closed' }, p = { v: cerrado, r: cerrado }; pares.set(id, p); if (!window.RTCPeerConnection) return p;
     const pc = p.pc = new RTCPeerConnection({ iceServers: paradas.map((urls) => ({ urls })) }); pc.ontrack = (ev) => al.voz?.(id, ev.track); if (R.yo < id) canta(p, pc.addTransceiver('audio', { direction: 'sendrecv' })); p.v = pc.createDataChannel('v', { negotiated: true, id: 0, maxRetransmits: 0 }); p.r = pc.createDataChannel('r', { negotiated: true, id: 1 });
-    p.v.onmessage = p.r.onmessage = (ev) => { const m = JSON.parse(ev.data); if (Object.hasOwn(DIRECTO, m.t)) al[m.t]({ ...m, de: id }, 0.03); };
+    p.v.onmessage = p.r.onmessage = (ev) => { const m = JSON.parse(ev.data); if (Object.hasOwn(DIRECTO, m.t)) al[m.t]?.({ ...m, de: id }, 0.03); };
     pc.onicecandidate = (ev) => { if (ev.candidate) envia({ t: 'rtc', a: [id], c: ev.candidate }); };
     if (R.yo < id) pc.setLocalDescription().then(() => envia({ t: 'rtc', a: [id], d: pc.localDescription })).catch(() => {});
     return p;
@@ -68,7 +68,7 @@ export function crearRed(al, servidor, paradas = []) {
       if (m.t === 'p') { R.viaje = Math.min(0.25, 0.02 + (performance.now() - tP) / 1000); return; }
       if (m.t === 'rtc') { presenta(m); return; }
       if (m.t === 'hola') { R.yo = m.id; R.casa = m.casa; if (R.codigo) envia({ t: 'entra', c: R.codigo, otra: 1, ...R.ficha }); late(); }
-      if (m.t === 'sala') { R.codigo = m.c; const otros = m.gente.map((g) => g.id).filter((i) => i !== R.yo); suelta(otros); for (const i of otros) if (!pares.has(i)) par(i); }
+      if (m.t === 'sala') { R.codigo = m.c; const otros = (al.pares?.(m.gente) || m.gente).map((g) => g.id).filter((i) => i !== R.yo); suelta(otros); for (const i of otros) if (!pares.has(i)) par(i); }
       if (Object.hasOwn(al, m.t)) al[m.t](m, R.viaje);
     };
     w.onclose = () => { if (w !== ws) return; const estaba = R.yo; R.yo = 0; suelta(); if (estaba || !quiere) al.corte(); if (quiere) setTimeout(() => { if (quiere && w === ws) conecta(); }, 2000); };

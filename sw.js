@@ -1,13 +1,13 @@
 // sw.js — Para jugar sin conexión. Con red, todo sale del servidor (nunca de la caché); sin red, de la última copia COMPLETA.
 // Al añadir un archivo al juego hay que apuntarlo aquí. Los que aún no existan (404) se saltan.
 const de = (dir, ext, nombres) => nombres.split(' ').map((n) => `${dir}/${n}.${ext}`);
-const ARCHIVOS = ['index.html', 'manifest.webmanifest', 'icono.svg', 'css/estilos.css',
+const ARCHIVOS = ['index.html', 'mando.html', 'manifest.webmanifest', 'icono.svg', 'css/estilos.css',
   ...de('iconos', 'png', '180 192 512 recortable'),
-  ...de('js', 'js', 'principal coches sonido voz'),
+  ...de('js', 'js', 'principal coches mando sonido tele voz'),
   ...de('js/mundo', 'js', 'cielo dibujo efectos escaparate geometria materiales mundo nubes portada post premios puertas restos taller temas'),
-  ...de('js/nucleo', 'js', 'armas cajas camino copa fantasma festejo fisica garaje jefe ligero motor peligros piloto puntos qr retos ritmo sigue tormenta trailer trazado util vuelo'),
+  ...de('js/nucleo', 'js', 'armas cajas camino copa fantasma festejo fisica garaje jefe ligero mando motor peligros piloto puntos qr retos ritmo sigue tormenta trailer trazado util vuelo'),
   'js/red.js',
-  ...de('js/ui', 'js', 'controles giro hud iconos menu'),
+  ...de('js/ui', 'js', 'controles despierta giro hud iconos menu'),
   ...de('datos', 'json', 'armas coches copas jefes mejoras motores pistas portada retos temas'),
   ...de('modelos', 'bin', 'armas aro cabina cabra camion coloso cuna dardo filo jefe furgoneta jabali levita musculo rally tridente turismo voltio'),
   ...de('texturas', 'jpg', 'color relieve color_512 relieve_512 tierra'),

@@ -35,9 +35,12 @@ import { crearSonido } from './sonido.js';
 import { STATS_JEFE, jefePara, vidaJefe, entraJefe, sitioJefe, furioso, cobrarJefe } from './nucleo/jefe.js';
 import { crearVoz } from './voz.js';
 import { icono } from './ui/iconos.js';
+import { crearTele } from './tele.js';
 import { crearRed, foto, aplica, desliza, fotoTrafico, aplicaTrafico } from './red.js';
 
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search), QA = Q.has('qa');
+// Dónde está el servidor de las salas: en casa, el mismo que sirve la página (?wifi); en la web publicada y en la app, el de internet. Dentro de un marco no se puede
+const NUBE = 'umbral-salas.onrender.com', SERVIDOR = Q.has('wifi') ? location.host : window.top === window ? NUBE : '', TELE = Q.has('tele') && !!SERVIDOR; // ?tele: esta pantalla es la grande y los teléfonos, los mandos (tele.js)
 const carga = (f, texto) => dispatchEvent(new CustomEvent('carga', { detail: { f, texto } })), respiro = () => new Promise((r) => setTimeout(r, 0));
 const lee = async (n) => { const r = await fetch(`datos/${n}.json`); if (!r.ok) throw new Error('datos/' + n); return r.json(); };
 const guardado = { leer() { try { return localStorage.getItem('umbral.perfil'); } catch { return null; } }, poner(p) { try { localStorage.setItem('umbral.perfil', JSON.stringify(p)); } catch { /* sin almacenamiento: se juega igual */ } } };
@@ -48,11 +51,11 @@ const datos = { coches, armas, mejoras, pistas, copas, retos, jefes }, previo = 
 let perfil = GA.cargarPerfil(previo, datos); if (QA && Q.get('coche')) { perfil.coche = Q.get('coche'); perfil.coches[perfil.coche] ||= structuredClone(perfil.coches.cuna); }
 const movil = matchMedia('(pointer: coarse)').matches;
 if (!previo && movil) { perfil.ajustes.imagen.calidad = 'baja'; for (const e of ['oclusion', 'reflejo', 'profundidad']) perfil.ajustes.efectos[e] = false; }
-const aj = perfil.ajustes;
+const aj = perfil.ajustes; if (TELE) { guardado.poner = () => {}; aj.imagen.calidad = 'baja'; aj.imagen.escala = 0.8; aj.controles.ayudaGiro = true; for (const e of ['oclusion', 'reflejo', 'profundidad', 'causticas']) aj.efectos[e] = false; } // un televisor dibuja despacio; y nada de esto cambia la partida guardada
 if (Q.get('calidad')) aj.imagen.calidad = Q.get('calidad');
 
 iniciarMateriales();
-const D = crearDibujo($('lienzo')), cams = [0, 1].map(() => new THREE.PerspectiveCamera(62, 1, 0.3, 6500)), camR = new THREE.PerspectiveCamera(24, 512 / 144, 0.5, 700);
+const D = crearDibujo($('lienzo')), cams = [0, 1, 2].map(() => new THREE.PerspectiveCamera(62, 1, 0.3, 6500)), camR = new THREE.PerspectiveCamera(24, 512 / 144, 0.5, 700);
 let cam = cams[0]; // la de la vista que se está atendiendo
 carga(0.08, 'Cargando coches'); const modeloDe = (id) => coches.find((c) => c.id === id).modelo; await cargarModelos(['armas', modeloDe(perfil.coche)], (f) => carga(0.08 + f * 0.5));
 // El menú solo necesita tu coche. Lo demás llega por detrás mientras se mira la portada, y correr() espera lo que falte
@@ -82,7 +85,7 @@ function usar(v) { const a = C.v; if (v === a) return; for (const k of PROPIO) {
 function cada(f) { for (const v of C.vs) { usar(v); f(v); } usar(C.vs[0]); }
 function con(id, f) { const v = C.vs.find((q) => q.jug.id === id), a = C.v; if (v) { usar(v); f(); usar(a); } }
 const resumen = () => ({ choques: 0, derrapes: 0, saltos: 0, casi: 0, adelantamientos: 0, destruidos: 0, velMax: 0, lluvia: 0, fantasmaBatido: false });
-function partir(n) { D.partes = n; document.body.classList.toggle('duo', n > 1); controles.dos(n > 1); talla(); }
+function partir(n) { D.partes = n; document.body.classList.toggle('duo', n === 2); document.body.classList.toggle('trio', n === 3); controles.dos(n > 1); talla(); }
 // El segundo jugador lleva el vehículo que elija, con las mismas mejoras, neumáticos y armas que el primero: gana quien conduce mejor
 function cocheDos(id, color, pj) {
   const c = coches.find((q) => q.id === id) || coches[0], p = structuredClone(pj); p.coches[c.id] = { ...structuredClone(pj.coches[pj.coche]), color: null }; p.coche = c.id;
@@ -111,11 +114,12 @@ async function correr(cfg) {
   const claves = cfg.cruce ? [def.tema, def.cruce] : [def.tema];
   for (const [i, k] of claves.entries()) { carga(0.12 + i * 0.34, 'Construyendo ' + temas[k].nombre.toLowerCase()); await respiro(); await respiro(); esc.userData.quieto = () => C?.mundos[C.iM]?.grupo; const m = crearMundo(D.r, t, k, aj.imagen.calidad !== 'baja'); esc.add(m.grupo); mundos.push(m); }
   const crono = cfg.modo === 'crono'; let pj = perfil; if (cfg.modo === 'prueba') { pj = GA.perfilNuevo(datos); pj.coches[cfg.coche] ||= structuredClone(pj.coches.cuna); pj.coche = cfg.coche; } // prueba libre: de serie, aunque no sea tuyo
+  const tv = cfg.modo === 'tele', varios = tv || cfg.modo === 'duelo'; if (tv) pj = perfilWifi(cfg.gente[0].coche, 0, def.tema);
   const puestoW = wifi ? cfg.gente.findIndex((g) => g.id === red.yo) : -1; if (wifi) pj = perfilWifi(cfg.gente[puestoW].coche, puestoW, def.tema);
   const ef = crearEfectos(esc), statsJ = GA.statsDe(pj, pj.coche, datos), cocheJ = coches.find((c) => c.id === pj.coche), lista = [];
   const jug = crearCoche({ id: 'j', nombre: 'Tú', jugador: true, stats: statsJ, modelo: cocheJ.modelo, color: GA.colorDe(pj, pj.coche, datos), huecos: crearHuecos(crono ? {} : pj.coches[pj.coche].huecos, pj.armas, armas) });
-  if (!crono) jug.arsenal = crearArsenal(jug.huecos, pj.armas, armas);
-  if (wifi) Object.assign(jug, { id: 'w' + red.yo, humano: red.yo, nombre: cfg.gente[puestoW].nombre }); const gente = wifi ? cfg.gente.map((g, i) => i === puestoW ? jug : cocheWifi(g, i, def.tema)) : [];
+  if (!crono && !tv) jug.arsenal = crearArsenal(jug.huecos, pj.armas, armas);
+  if (wifi) Object.assign(jug, { id: 'w' + red.yo, humano: red.yo, nombre: cfg.gente[puestoW].nombre }); const gente = wifi ? cfg.gente.map((g, i) => i === puestoW ? jug : cocheWifi(g, i, def.tema)) : tv ? cfg.gente.map((g, i) => Object.assign(i ? cocheWifi(g, i, def.tema) : jug, { id: 'w' + g.id, nombre: g.nombre, color: g.color, arsenal: null })) : []; // en la tele, el coche lleva el color de su mando
   // Rivales: coches del mismo catálogo con las mejoras que pide la dificultad
   const nivel = (DIFICULTAD[cfg.dificultad] || DIFICULTAD.normal).mejoras, porH = (h) => armas.filter((a) => a.hueco === h).map((a) => a.id);
   const otros = GA.rivales(coches, wifi ? cfg.gente[0].coche : cocheJ.id, wifi ? Math.min(cfg.rivales, 8 - gente.length) : cfg.rivales, az), duo = cfg.modo === 'duelo', dos = duo && cocheDos(cfg.coche2, jug.color, pj); if (duo) jug.nombre = 'Jugador 1'; carga(0.8, 'Cargando coches'); await texturas(); await cargarModelos([...DE_CARRERA, cocheJ.modelo, ...(dos ? [dos.c.modelo] : []), ...gente.map((c) => c.modelo), ...otros.map((c) => c.modelo)]);
@@ -124,18 +128,20 @@ async function correr(cfg) {
     const de = (h) => porH(h)[Math.floor(az() * porH(h).length)], hu = { frontal: de('frontal'), techo: az() < 0.4 + nivel * 0.12 ? de('techo') : null, trasero: az() < 0.4 + nivel * 0.12 ? de('trasero') : null };
     const r = crearCoche({ id: 'r' + i, nombre: NOMBRES[cfg.modo === 'copa' ? i : (i + def.semilla) % 8], stats: GA.statsDe(pf, c.id, datos), modelo: c.modelo, color: pf.coches[c.id].color, huecos: crearHuecos(hu, {}, armas) }); r.piloto = crearPiloto(cfg.dificultad, az, i); lista.push(r);
   }
-  if (dos) lista.push(dos.j); if (wifi) lista.push(...gente); else lista.push(jug); lista.forEach((c, i) => { colocar(c, t, t.largo - 9 - i * 6.5, i % 2 ? 3 : -3); c.vuelta = -1; c.avance = c.s - t.largo; });
+  if (dos) lista.push(dos.j); if (gente.length) lista.push(...gente); else lista.push(jug); lista.forEach((c, i) => { colocar(c, t, t.largo - 9 - i * 6.5, i % 2 ? 3 : -3); c.vuelta = -1; c.avance = c.s - t.largo; });
   const trafico = []; for (let i = 0; i < (crono ? 0 : def.trafico); i++) { const m = modeloTrafico(az), se = az() < 0.6 ? 1 : -1, q = { id: 't' + i, trafico: true, ...m, sentido: se, carril: se * (t.medio * (az() < 0.5 ? 0.3 : 0.68)), crucero: 17 + az() * 9, vel: 18, golpe: 0, d: 0, s: t.vuelta(170 + i * (t.largo - 330) / def.trafico), stats: { masa: m.modelo === 'camion' ? 3 : 1 }, vida: 1, vy: 0, vx: 0, vz: 0, escudo: 0, aturdido: 0, destruido: 0, velGiro: 0 }; q.d = q.carril; pasoTrafico(q, t, 0); trafico.push(q); }
   const jefe = cfg.jefe ? await cocheJefe(cfg, def) : null; // se monta y se dibuja en la carga, y espera fuera de la pista hasta la última vuelta
   const todos = [...lista, ...trafico, ...(jefe ? [jefe] : [])]; for (const c of todos) { c.vista = crearVista({ modelo: c.modelo, color: c.color, stats: c.stats, huecos: c.trafico ? {} : Object.fromEntries(GA.HUECOS.map((h) => [h, c.huecos[h]?.arma])) }); esc.add(c.vista.grupo); }
-  for (const c of gente) if (c !== jug) { c.rotulo = rotulo(c.nombre, c.stats.alto); c.vista.grupo.add(c.rotulo); }
-  const cabina = duo || jug.vista.abierto ? null : crearCabina(jug.color); if (cabina) { cabina.espejo(D.retroTex); esc.add(cabina.grupo); }
+  for (const c of gente) if (c !== jug || tv) { c.rotulo = rotulo(c.nombre, c.stats.alto); c.vista.grupo.add(c.rotulo); }
+  const cabina = varios || jug.vista.abierto ? null : crearCabina(jug.color); if (cabina) { cabina.espejo(D.retroTex); esc.add(cabina.grupo); }
   const restos = crearRestos(esc, t, crearAzar(def.semilla), aj.imagen.calidad === 'baja' ? 0.5 : 1); restos.ver(aj.efectos.destrozos); const cajas = def.cajas && !crono ? crearCajas(t, armas, crearAzar(def.semilla + 5), Math.random) : null, premios = cajas && crearPremios(esc, t, cajas, { volcan: '#3b302e', galaxia: '#4a3a3a' }[def.tema] || '#a4633f');
-  const combate = crearCombate({ armas, trazado: t, azar: az }), hud = crearHud($('hud'), t, false, controles.deArma);
-  C = { cajas, premios, cfg, dif: DIFICULTAD[cfg.dificultad] || DIFICULTAD.normal, coche: cocheJ, vMax: -1, crono: crono ? { graba: null } : null, res: resumen(), def, t, esc, az, mundos, luces, ef, restos, jug, foco: jug, lista, trafico, todos, jefe: jefe && { c: jefe, def: jefe.jefe, fase: 'espera', t: 0 }, cabina, combate, puntos: crearPuntos(), peligros: crearPeligros(t, wifi ? crearAzar(cfg.semilla + 1) : az), tormentas: claves.map((k, i) => temas[k].tormenta ? crearTormenta(temas[k].tormenta, wifi ? crearAzar(cfg.semilla + 2 + i) : az) : null), hud, iM: -1, clima: null, T: 0, tVuelta: 0, mejor: null, cuenta: 4.2, ultCuenta: 9, acum: 0, vista: QA && Q.get('vista') ? +Q.get('vista') : VISTAS[aj.imagen.vista] ? aj.imagen.vista : 0, fin: null, sacude: 0, camP: new THREE.Vector3(), camL: new THREE.Vector3(), camIni: false, ocultar: [], tVista: 0, llegados: [], desenf: 0, tunel: 0, oscuro: 0 };
+  const combate = crearCombate({ armas, trazado: t, azar: az }), hud = crearHud($('hud'), t, tv, tv ? null : controles.deArma);
+  C = { varios, cajas, premios, cfg, dif: DIFICULTAD[cfg.dificultad] || DIFICULTAD.normal, coche: cocheJ, vMax: -1, crono: crono ? { graba: null } : null, res: resumen(), def, t, esc, az, mundos, luces, ef, restos, jug, foco: jug, lista, trafico, todos, jefe: jefe && { c: jefe, def: jefe.jefe, fase: 'espera', t: 0 }, cabina, combate, puntos: crearPuntos(), peligros: crearPeligros(t, wifi ? crearAzar(cfg.semilla + 1) : az), tormentas: claves.map((k, i) => temas[k].tormenta ? crearTormenta(temas[k].tormenta, wifi ? crearAzar(cfg.semilla + 2 + i) : az) : null), hud, iM: -1, clima: null, T: 0, tVuelta: 0, mejor: null, cuenta: 4.2, ultCuenta: 9, acum: 0, vista: QA && Q.get('vista') ? +Q.get('vista') : VISTAS[aj.imagen.vista] ? aj.imagen.vista : 0, fin: null, sacude: 0, camP: new THREE.Vector3(), camL: new THREE.Vector3(), camIni: false, ocultar: [], tVista: 0, llegados: [], desenf: 0, tunel: 0, oscuro: 0 };
   C.v = { i: 0, cam, jug }; C.vs = [C.v]; jug.mando = C.v;
   if (wifi) { C.red = { dentro: new Set(cfg.gente.map((g) => g.id)), dormidos: new Set(), jefe: 0, t0: 0, tE: 0, n: 0, aviso: 0 }; C.espera = true; repartir(); }
-  if (dos) { if (C.vista === 1) C.vista = 0; const v = { i: 1, cam: cams[1], jug: dos.j, foco: dos.j, vista: C.vista, hud: crearHud($('hud2'), t, true), puntos: crearPuntos(), res: resumen(), vMax: -1, tVuelta: 0, mejor: null, camIni: false, sacude: 0, tunel: 0, desenf: 0 }; dos.j.mando = v; C.vs.push(v); partir(2); }
+  if (tv || dos && C.vista === 1) C.vista = 0; const mas = dos ? [dos.j] : tv ? gente.slice(1) : [];
+  for (const [k, j] of mas.entries()) { const v = { i: k + 1, cam: cams[k + 1], jug: j, foco: j, vista: C.vista, hud: crearHud($('hud' + (k + 2)), t, true), puntos: crearPuntos(), res: resumen(), vMax: -1, tVuelta: 0, mejor: null, camIni: false, sacude: 0, tunel: 0, desenf: 0 }; j.mando = v; C.vs.push(v); } if (mas.length) partir(C.vs.length);
+  if (tv) for (const [k, g] of cfg.gente.entries()) { const h = $('hud' + (k ? k + 1 : '')); h.style.setProperty('--yo', g.color); h.querySelector('.h-cab').dataset.nombre = g.nombre; }
   if (crono) { for (const [i, q] of C.tormentas.entries()) if (q) q.fija = temas[claves[i]].tormenta.min; const f = huecoFantasma.leer(def.id); C.crono.previo = !!f; if (f) { await cargarModelos([coches.find((c) => c.id === f.coche)?.modelo].filter(Boolean)); sombra(f); }
     if (!C.crono.vista) { const g = crearGrabadora(); g.paso(0, jug); sombra({ coche: cocheJ.id, tiempo: Infinity, texto: g.texto() }); C.crono.previo = false; } } // sin fantasma aún, uno vacío prepara el dibujo y evita el tirón en la segunda vuelta. Y siempre el mismo tiempo: si no, el fantasma no sería justo
   for (const m of mundos) if (m.aparcados.length) { await cargarModelos(['turismo', 'furgoneta']); const g = crearAparcados(m.aparcados, aj.imagen.calidad !== 'baja'); m.grupo.add(g); g.updateMatrixWorld(true); m.estorbos.push(...g.children); }
@@ -143,16 +149,16 @@ async function correr(cfg) {
   // Todos los sombreadores a la vez y sin parar la página: uno tras otro, al dibujar, eran 6 s en el ordenador
   ponerMundo(mundos.length - 1, true); D.r.setRenderTarget(D.post.destino); await D.r.compileAsync(esc, cam);
   // Se dibujan los dos mundos una vez detrás de la pantalla de carga, con lluvia y rayo: así ni el cruce ni la tormenta dan tirones
-  for (let i = mundos.length - 1; i >= 0; i--) { ponerMundo(i, true); if (C.tor) { const q = C.tor; ef.rayoCae(cam.position, 0, 500); Object.assign(q, { lluvia: 1, agua: 1, brillo: 1 }); tiempoTormenta(0); pinta(0.016); await respiro(); Object.assign(q, { lluvia: temas[mundos[i].clave].tormenta.min, agua: temas[mundos[i].clave].tormenta.min > 0 ? 1 : 0, brillo: 0 }); tiempoTormenta(0); } camara(0.016, 1); if (jug.vista.abierto) jug.vista.primera(false); mundos[i].paso(0, cam.position); ef.muestra(jug.s + 8, jug, t); restos.muestra(jug, todos); const deLejos = todos.map((c) => c.mando ? null : c.vista.alejar(aj.imagen.calidad === 'baja' ? 2 : 1)).filter(Boolean); for (const c of todos) { c.vista.grupo.visible = true; c.vista.escudo.visible = true; } for (const m of deLejos) m.visible = true; for (const m of mundos[i].estorbos) m.visible = true; /* también lo que está lejos: subirlo en plena carrera daba un tirón */ if (cabina) cabina.grupo.visible = true;
+  for (let i = mundos.length - 1; i >= 0; i--) { ponerMundo(i, true); if (C.tor) { const q = C.tor; ef.rayoCae(cam.position, 0, 500); Object.assign(q, { lluvia: 1, agua: 1, brillo: 1 }); tiempoTormenta(0); pinta(0.016); await respiro(); Object.assign(q, { lluvia: temas[mundos[i].clave].tormenta.min, agua: temas[mundos[i].clave].tormenta.min > 0 ? 1 : 0, brillo: 0 }); tiempoTormenta(0); } camara(0.016, 1); if (jug.vista.abierto) jug.vista.primera(false); mundos[i].paso(0, cam.position); ef.muestra(jug.s + 8, jug, t); restos.muestra(jug, todos); const deLejos = todos.map((c) => c.mando && !(TELE && C.vs.length > 1) ? null : c.vista.alejar(aj.imagen.calidad === 'baja' ? 2 : 1)).filter(Boolean); for (const c of todos) { c.vista.grupo.visible = true; c.vista.escudo.visible = true; } for (const m of deLejos) m.visible = true; for (const m of mundos[i].estorbos) m.visible = true; /* también lo que está lejos: subirlo en plena carrera daba un tirón */ if (cabina) cabina.grupo.visible = true;
     esc.traverse((o) => { o.userData.fc = o.frustumCulled; o.frustumCulled = false; }); pinta(0.016); esc.traverse((o) => { o.frustumCulled = o.userData.fc; }); for (const m of deLejos) m.visible = false; await respiro(); }
   if (jefe) { todos.pop(); jefe.vista.grupo.visible = false; }
   restos.borra(); ef.objetos([], t, 0, 0); ef.paso(1, cam.position, false); for (const c of todos) c.vista.escudo.visible = false;
   cada(() => { C.hud.mostrar(true); C.hud.destello(); }); for (let i = 0; i < 4; i++) await respiro(); cada(() => C.hud.destello(false)); // su primer dibujo cuesta 60 ms: se paga tras la pantalla de carga
-  if (!duo && !wifi && !cfg.directo && (!QA || Q.has('intro'))) { C.intro = { t: 0, n: 0 }; C.hud.cine(); C.hud.pista(def.nombre, def.condicion); }
-  controles.tactil(!duo && !C.intro); sonido.musica(true, claves[0]); estado = 'carrera'; pausa = false; ultimo = performance.now(); carga(1, ''); if (wifi) red.manda({ t: 'listo' });
+  if (!varios && !wifi && !cfg.directo && (!QA || Q.has('intro'))) { C.intro = { t: 0, n: 0 }; C.hud.cine(); C.hud.pista(def.nombre, def.condicion); }
+  controles.tactil(!varios && !C.intro); sonido.musica(true, claves[0]); estado = 'carrera'; pausa = false; ultimo = performance.now(); carga(1, ''); if (wifi) red.manda({ t: 'listo' });
 }
 
-function terminar() { if (!C) return; for (const c of C.lista) if (c.rotulo) { c.rotulo.removeFromParent(); c.rotulo.material.map.dispose(); c.rotulo.material.dispose(); } cam = cams[0]; $('hud').hidden = $('hud2').hidden = true; if (D.partes > 1) partir(1); controles.tactil(false); sonido.motor(null); sonido.musica(false); sonido.lluvia(0); sonido.ambiente(null); for (const c of C.todos) c.vista.soltar(); if (C.jefe && !C.todos.includes(C.jefe.c)) C.jefe.c.vista.soltar(); C.crono?.vista?.soltar(); C.crono?.mat?.dispose(); C.premios?.soltar(); C.restos.soltar(); C.ef.soltar(); C.mundos.forEach((m) => m.soltar()); C.luces.sol.shadow.map?.dispose(); U.uReflej.value.set(0, 1); U.uOsc.value.w = 0; C = null; D.post.cortar(); }
+function terminar() { if (!C) return; for (const c of C.lista) if (c.rotulo) { c.rotulo.removeFromParent(); c.rotulo.material.map.dispose(); c.rotulo.material.dispose(); } cam = cams[0]; $('hud').hidden = $('hud2').hidden = $('hud3').hidden = true; if (D.partes > 1) partir(1); controles.tactil(false); sonido.motor(null); sonido.musica(false); sonido.lluvia(0); sonido.ambiente(null); for (const c of C.todos) c.vista.soltar(); if (C.jefe && !C.todos.includes(C.jefe.c)) C.jefe.c.vista.soltar(); C.crono?.vista?.soltar(); C.crono?.mat?.dispose(); C.premios?.soltar(); C.restos.soltar(); C.ef.soltar(); C.mundos.forEach((m) => m.soltar()); C.luces.sol.shadow.map?.dispose(); U.uReflej.value.set(0, 1); U.uOsc.value.w = 0; C = null; D.post.cortar(); }
 
 function ponerMundo(i, callado) {
   if (C.iM === i) return; C.mundos.forEach((m, k) => k !== i && m.desactivar()); C.iM = i; const m = C.mundos[i], p = m.p; m.activar(C.esc, C.luces); C.clima = { ...temas[m.clave].fisica, tema: m.clave, muro: C.dif.muro };
@@ -180,7 +186,7 @@ function paso(dt) { // un paso fijo de física y reglas
   if (C.fin?.f) { pasoFestejo(C.foco, t, C.fin.f, dt); return; } // en la escena final solo se mueve el ganador
   for (const c of lista) {
     if (c.ajeno) { if (performance.now() - c.oido > 900) Object.assign(c.entrada, { acel: 0, freno: 1, nitro: false }); // sin noticias suyas: que frene
-    } else if (c.mando && !C.fin && !c.llego && !C.auto) {
+    } else if (c.mando && !C.fin && !c.llego && !C.auto && !c.auto) {
       const k = c.mando === C.v ? C.ent : c.mando.ent, en = c.entrada; en.acel = k.acel; en.freno = k.freno; en.mano = k.mano; en.nitro = k.nitro;
       guiar(c, t, clima, k.giro, dt, aj.controles.ayudaGiro ? C.dif.ayuda : 0);
       if (corre) { for (const h of GA.HUECOS) if (k[h]) combateDispara(c, h); if (c.arsenal && k.armas) for (const a of k.armas) combateDispara(c, a); }
@@ -190,7 +196,7 @@ function paso(dt) { // un paso fijo de física y reglas
     if (c.choque > 10 && c.escudo <= 0) abolla(c, (c.choque - 9) * 0.9, c.id);
     if (c.eraDestruido && c.destruido <= 0) { colocar2(c, 16); C.restos.limpia(c); } c.eraDestruido = c.destruido > 0;
     if (c.mando && !c.llego) con(c.id, () => { if (c.vuelta > C.vMax) vueltaHecha(); C.crono?.graba?.paso(C.tVuelta, c); });
-    if (c.vuelta >= C.cfg.vueltas && !c.llego) { c.llego = C.red ? (performance.now() - C.red.t0) / 1000 : C.T; C.llegados.push(c); if (C.red) { di({ t: 'meta', c: c.id, T: c.llego }); if (c.mando) llegaWifi(c); } else if (c.mando) { if (C.cfg.modo === 'duelo') llegaDuelo(c); else meta(); if (C.fin?.f) return; } }
+    if (c.vuelta >= C.cfg.vueltas && !c.llego) { c.llego = C.red ? (performance.now() - C.red.t0) / 1000 : C.T; C.llegados.push(c); if (C.red) { di({ t: 'meta', c: c.id, T: c.llego }); if (c.mando) llegaWifi(c); } else if (c.mando) { if (C.varios) llegaDuelo(c); else meta(); if (C.fin?.f) return; } }
   }
   for (const c of trafico) pasoTrafico(c, t, dt, trafico);
   if (C.jefe && !C.fin) pasoJefe(dt, primero(lista.filter((c) => (C.red ? C.red.dentro.has(c.humano) : c.mando) && !c.llego)) || lider); // quien ya cruzó la meta deja de ser su presa
@@ -256,8 +262,6 @@ addEventListener('pointerdown', (ev) => {
 });
 
 // ───────── Jugar juntos ─────────
-// Dónde está el servidor de las salas: en casa, el mismo que sirve la página (?wifi); en la web publicada y en la app, el de internet. Dentro de un marco no se puede
-const NUBE = 'umbral-salas.onrender.com', SERVIDOR = Q.has('wifi') ? location.host : window.top === window ? NUBE : '';
 // El QR de la sala lleva a esta misma página con ?sala=CÓDIGO. Quien lo abre entra una vez; al recargar ya no
 const invita = /^[A-Z]{4}$/i.test(Q.get('sala') || '') && SERVIDOR ? Q.get('sala').toUpperCase() : ''; if (Q.has('sala')) history.replaceState(null, '', aqui((q) => q.delete('sala')));
 function aqui(cambia) { const u = new URL(location.href); cambia(u.searchParams); return u; }
@@ -281,7 +285,7 @@ function finWifi(tabla) {
   g.llego = gana.tiempo; C.llegados = [g]; C.fin = { t: 0, puesto: tabla.find((f) => f.id === C.jug.id).puesto }; menuFin = { modo: 'wifi', cfg: (({ pista, vueltas, rivales, dificultad, cruce, jefe }) => ({ pista, vueltas, rivales, dificultad, cruce, jefe }))(C.cfg), tabla: tabla.map((f) => ({ ...f, jugador: f.id === C.jug.id, humano: !!C.lista.find((c) => c.id === f.id).humano })), perfil, jefe: C.jefe && { nombre: C.jefe.def.nombre, vencido: !!C.jefe.vencido, por: C.jefe.por } }; festejo();
 }
 const enPista = () => C?.red && !C.red.solo && !C.fin, porId = (id) => id === 'jefe' ? C.jefe?.fase === 'dentro' && C.jefe.c : C.lista.find((c) => c.id === id);
-const red = SERVIDOR ? crearRed({
+const PARADAS = Q.has('wifi') ? [] : ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'], red = SERVIDOR ? crearRed({
   hola() { menu.sala({ yo: red.yo }); },
   salas(m) { menu.sala({ salas: m.l, gente: [], codigo: '' }); },
   nosala(m) { red.codigo = ''; menu.sala({ codigo: '', aviso: m.m }); },
@@ -301,7 +305,7 @@ const red = SERVIDOR ? crearRed({
   fin(m) { if (enPista()) finWifi(m.tabla); },
   voz(id, pista) { voz.llega(id, pista); }, calla(quedan) { voz.sale(quedan); },
   corte() { menu.sala({ yo: 0, salas: [], gente: [] }); if (C?.red) { C.red.solo = true; for (const i of [...C.red.dentro]) if (i !== C.jug.humano) C.red.dentro.delete(i); if (C.espera) this.ya(); repartir(); C.hud.aviso('SIN CONEXIÓN', 'Sigues tú solo', 'malo'); } },
-}, SERVIDOR, Q.has('wifi') ? [] : ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']) : null;
+}, SERVIDOR, PARADAS) : null;
 // Hablar: el botón redondo, quién está hablando, y el juego más bajo mientras tanto
 const voz = red && crearVoz(red, () => menu.sala({ voz: voz.on, vozMal: '' })), bVoz = $('voz'), hablar = async (b = !voz.on) => { const mal = await voz.pon(b); if (mal) { menu.sala({ voz: false, vozMal: mal }); C?.hud.aviso('SIN MICRÓFONO', voz.puede ? 'Falta el permiso' : 'Hace falta la web segura', 'malo'); } };
 if (voz) {
@@ -344,8 +348,9 @@ function llegaDuelo(c) {
   if (C.vs.every((v) => v.jug.llego)) finDuelo();
 }
 function finDuelo() {
+  if (TELE) C.llegados.sort((a, b) => !!b.mando - !!a.mando); // la escena es para la mejor persona
   const ord = orden(), puesto = (v) => ord.indexOf(v.jug) + 1; C.fin = { t: 0, puesto: puesto(C.vs[0]), detalle: C.vs.map((v) => `${v.jug.nombre}, ${puesto(v)}.º`).join(' · ') };
-  menuFin = { modo: 'duelo', tabla: tablaDe(ord), perfil }; C.vs = [C.v]; $('hud2').hidden = true; partir(1); festejo();
+  menuFin = { modo: 'duelo', tabla: tablaDe(ord).map((f, i) => ({ ...f, id: ord[i].id })), perfil }; C.vs = [C.v]; $('hud2').hidden = $('hud3').hidden = true; partir(1); festejo();
 }
 function meta() {
   C.puntos.guardar(); const j = C.jug, pu = C.llegados.length, modo = C.cfg.modo || 'carrera', solo = C.lista.length < 2; C.fin = { t: 0, puesto: pu }; if (solo) C.hud.cuenta('META'); sonido.efecto('salida', 1);
@@ -538,16 +543,17 @@ function pinta(dt) {
   C.desenf = aj.imagen.desenfoque ? lim((dt > 0 ? 1 / (dt * 60) : 1), 0.4, 1.6) * (0.75 + 0.45 * (C.empuje = mezcla(C.empuje || 0, c.usaNitro ? 1 : 0, Math.min(1, dt * 5)))) : 0; // con el nitro, el mundo se estira más
   // Foco: el ganador en su escena; dentro, el salpicadero queda suave; en carrera, solo lo muy lejano
   const dF = C.fin?.f || C.intro && !C.prim ? cam.position.distanceTo(g) : 0; C.enfoca = dF ? [Math.max(0.3, dF - 3), dF + 4, 14, 0.016] : U.uInt.value ? [0.55, 90, 160, 0.006] : C.vista === 4 ? [1.1, 100, 160, 0.006] : C.vista === 0 ? [1.6, 85 - Math.min(35, c.vel * 0.4), 130, c.usaNitro ? 0.009 : 0.0045] : null;
-  D.cuadro({ foco: C.enfoca, esc: C.esc, cam, fx: ritmo.ligero ? { ...aj.efectos, ...fxLigero } : aj.efectos, grado: p.grado, haz: p.haz && { f: p.haz[0] * (1 - nb * 0.85) * dia, luz: luces.sol, color: hazCol.set(p.sol.color).multiplyScalar(p.sol.fuerza), nubes: p.haz[1], dibujo: p.haz[2] || 0.0007, base: g.y, caida: p.haz[3] ?? 0.03 }, solDir: m.cielo.solDir, rayos: p.rayos * (1 - C.tunel) * dia, desenfoque: C.desenf, tiempo: C.T, espejo: esp, parte: C.v.i, vivo: C.vs.length > 1 ? null : { // el cubo de reflejos sigue a un solo coche
+  D.cuadro({ foco: C.enfoca, esc: C.esc, cam, fx: ritmo.ligero ? { ...aj.efectos, ...fxLigero } : TELE && C.vs.length > 1 ? { ...aj.efectos, resplandor: false } : aj.efectos, grado: p.grado, haz: p.haz && { f: p.haz[0] * (1 - nb * 0.85) * dia, luz: luces.sol, color: hazCol.set(p.sol.color).multiplyScalar(p.sol.fuerza), nubes: p.haz[1], dibujo: p.haz[2] || 0.0007, base: g.y, caida: p.haz[3] ?? 0.03 }, solDir: m.cielo.solDir, rayos: p.rayos * (1 - C.tunel) * dia, desenfoque: C.desenf, tiempo: C.T, espejo: esp, parte: C.v.i, vivo: C.vs.length > 1 ? null : { // el cubo de reflejos sigue a un solo coche
      p: v3.set(g.x, g.y + 1.1, g.z), ocultar: [c.vista.grupo, C.cabina?.grupo] }, ocultarEspejo: via ? C.ocultar : C.ocultar.filter((o) => !o.userData?.via), retro: C.vista === 1 && C.cabina && !C.fin ? camR : null, cabina: C.cabina?.grupo });
 }
 
-function pintaTodo(dt) { cada(() => { despeja(); if (C.vs.length > 1) C.ef.ojo(cam.position, C.t.enTunel(C.foco.s)); C.mundos[C.iM].paso(C.T, cam.position); pinta(dt); }); }
+const ajenos = (n) => { if (TELE && C.vs.length > 1) for (const v of C.vs) if (v.jug !== C.jug) v.jug.vista.detalle(n); }; // en la tele, los otros coches con mando se dibujan simples: son 17 llamadas menos por coche y vista
+function pintaTodo(dt) { cada(() => { despeja(); ajenos(2); if (TELE && !C.fin) for (const v of C.vs) v.jug.rotulo.visible = v.jug !== C.jug; /* el nombre propio taparía la vista */ if (C.vs.length > 1) C.ef.ojo(cam.position, C.t.enTunel(C.foco.s)); C.mundos[C.iM].paso(C.T, cam.position); pinta(dt); ajenos(0); }); }
 
 const QUIETO = { acel: 0, freno: 0, giro: 0 };
 function carrera(dt) {
-  const { t } = C, duo = C.vs.length > 1; let alto = false;
-  cada((v) => { const { jug, hud } = C, k = C.ent = C.enMenu ? QUIETO : controles.leer(v.i);
+  const { t } = C, duo = C.vs.length > 1 || TELE; let alto = false;
+  cada((v) => { const { jug, hud } = C, m = TELE && !C.fin ? tele.lee(v.i) : null, k = C.ent = C.enMenu || TELE && !m ? QUIETO : m || controles.leer(v.i); if (TELE) jug.auto = !m; // sin su mando, el coche sigue solo
   if (k.pausa && C.fin?.f) C.fin.t = DURA; else if (k.pausa && !C.fin) alto = true; if (k.camara) { C.vista = SIGUE[C.vista]; if (duo && C.vista === 1) C.vista = 4; if (!duo) aj.imagen.vista = C.vista; hud.aviso(...VISTAS[C.vista]); if (!QA && !duo) guardado.poner(perfil); C.camIni = false; D.post.cortar(); } if (k.volver && jug.destruido <= 0 && C.cuenta <= 0) { colocar2(jug, 6); D.post.cortar(); C.camIni = false; }
   // Atascado: pide moverse y no se mueve (muro, tráfico encima…) → de vuelta al centro sin tener que pulsar nada
   C.quieto = C.cuenta <= 0 && !C.fin && !jug.llego && !C.auto && Math.max(k.acel, k.freno) > 0.5 && Math.hypot(jug.vx, jug.vz) < 1.5 && jug.aturdido <= 0 && jug.destruido <= 0 ? (C.quieto || 0) + dt : 0;
@@ -561,19 +567,23 @@ function carrera(dt) {
   C.acum += Math.min(dt, 0.1); while (C.acum >= DT) { paso(DT); C.acum -= DT; } if (C.red) emite(dt); const a = C.acum / DT;
   if (C.mundos.length > 1) ponerMundo(Math.abs(C.foco.vuelta + (C.foco.s > t.tunel.medio ? 1 : 0)) % 2);
   oscurece(); farosSolos();
-  const flojo = aj.imagen.calidad === 'baja', dc = flojo && C.vs.length < 2 && C.vista !== 1 && C.vista !== 5 && cam.getWorldDirection(v3); for (const c of C.todos) { const le = Math.min(...C.vs.map((v) => Math.hypot(c.x - v.cam.position.x, c.z - v.cam.position.z))), lej = le > 420 || !!C.fin?.f && c !== C.foco || dc && !c.mando && le > 34 && (c.x - cam.position.x) * dc.x + (c.z - cam.position.z) * dc.z < 0; /* a la espalda no se dibuja */ c.cerca = le < 28 && (!!c.mando || aj.imagen.calidad !== 'baja'); /* en calidad baja, el detalle de ruedas y matrícula solo en el tuyo */ c.lejos = !c.mando && le > (flojo ? 26 : 130) && (flojo ? 2 : 1); c.vista.grupo.visible = c.visto = !lej; if (!lej || c.mando) c.vista.paso(c, t, a, dt); }
+  const flojo = aj.imagen.calidad === 'baja', varias = TELE && C.vs.length > 1, dc = flojo && C.vs.length < 2 && C.vista !== 1 && C.vista !== 5 && cam.getWorldDirection(v3); for (const c of C.todos) { const le = Math.min(...C.vs.map((v) => Math.hypot(c.x - v.cam.position.x, c.z - v.cam.position.z))), lej = le > 420 || !!C.fin?.f && c !== C.foco || dc && !c.mando && le > 34 && (c.x - cam.position.x) * dc.x + (c.z - cam.position.z) * dc.z < 0; /* a la espalda no se dibuja */ c.cerca = le < 28 && (!!c.mando || aj.imagen.calidad !== 'baja') && !varias; /* en calidad baja, el detalle de ruedas y matrícula solo en el tuyo */ c.lejos = !c.mando && le > (varias ? 9 : flojo ? 26 : 130) && (flojo ? 2 : 1); c.vista.grupo.visible = c.visto = !lej; if (!lej || c.mando) c.vista.paso(c, t, a, dt); }
   cada((v) => { const { jug, ent: k } = C;
   { const u = C.fin?.f ? C.foco : jug, quieto = C.fin?.menu, e = u.entrada, atras = u.vel < -0.5, para = quieto || u.aturdido > 0 || u.destruido > 0, tipo = motores.find((m) => m.id === jug.stats.motor) || motores[0], q = C.caja ||= crearCaja(tipo, jug.stats.marchas); // al terminar se oye el coche del festejo, ganes o no, y en los resultados, al ralentí
-    q.paso({ vel: quieto ? 0 : u.vel, velMax: u.stats.velMax, acel: para ? 0 : C.cuenta > 0 ? k.acel : atras ? e.freno : e.acel, freno: atras ? 0 : e.freno, aire: u.enAire, salida: C.cuenta > 0 }, Math.min(dt, 0.1)); sonido.motor(q, tipo, quieto ? 0 : Math.abs(u.vel), t.enTunel(u.s), duo ? v.i * 2 - 1 : 0); }
+    q.paso({ vel: quieto ? 0 : u.vel, velMax: u.stats.velMax, acel: para ? 0 : C.cuenta > 0 ? k.acel : atras ? e.freno : e.acel, freno: atras ? 0 : e.freno, aire: u.enAire, salida: C.cuenta > 0 }, Math.min(dt, 0.1)); sonido.motor(q, tipo, quieto ? 0 : Math.abs(u.vel), t.enTunel(u.s), [0, v.i * 2 - 1, v.i - 0.99][C.vs.length - 1]); } // con tres, el de en medio va casi en el centro: el 0 justo es el de una sola vista y calla a los de los lados
   if (!C.fin) { C.res.velMax = Math.max(C.res.velMax, jug.vel * 3.6); C.res.lluvia = Math.max(C.res.lluvia, C.tor?.lluvia || 0); }
   });
   tiempoTormenta(C.espera ? 0 : dt); sucesos(dt); cada(() => camara(dt, a)); pasoSombra(dt); const objs = []; for (const p of C.combate.proyectiles) objs.push({ k: 'p' + p.id, o: p }); for (const p of C.combate.trampas) objs.push({ k: 't' + p.id, o: p, trampa: 1 }); for (const p of C.peligros.rocas) objs.push({ k: 'r' + p.s, o: p, roca: 1 }); for (const p of C.peligros.chorros) objs.push({ k: 'g' + p.s, o: p, chorro: 1 }); C.ef.objetos(objs, t, dt, C.T);
   C.ef.paso(dt, cam.position, t.enTunel(C.foco.s));
-  const ord = orden(); cada((v) => { const { jug, hud } = C; hud.actualizar({ cabina: !!C.cabina?.grupo.visible, vuelta: lim(jug.vuelta + 1, 1, C.cfg.vueltas), vueltas: C.cfg.vueltas, tiempo: C.tVuelta, mejor: C.mejor ?? perfil.records[C.def.id]?.vuelta, puesto: C.fin?.puesto || ord.indexOf(jug) + 1, total: C.lista.length, kmh: Math.abs(jug.vel) * 3.6, kmhMax: 330, marcha: jug.vel < -0.5 ? 'R' : C.caja.marcha, rpm: C.caja.rpm, nitro: jug.nitro / jug.stats.nitroMax, vida: jug.vida / jug.stats.vidaMax, puntos: C.puntos.puntos, multiplicador: C.puntos.multiplicador, cadena: C.puntos.cadena, puntosTotal: C.puntos.total, huecos: jug.huecos, arsenal: jug.arsenal, contramano: jug.contramano && !C.fin, orden: ord, jugador: jug, coches: [...C.lista.filter((c) => c !== jug), ...(C.jefe?.fase === 'dentro' ? [C.jefe.c] : [])] }, dt); if (C.jefe?.fase === 'dentro') hud.jefe(C.jefe.def.nombre, C.jefe.c.vida / C.jefe.c.stats.vidaMax, furioso(C.jefe.c)); });
-  cada(() => pasoMira(dt)); pintaTodo(dt); if (C.fin && (C.fin.t += dt) > (C.fin.f ? DURA : 3.4) && !C.fin.menu) { C.fin.menu = true; C.hud.mostrar(false); controles.tactil(false); menu.abrir('resultado', menuFin); }
+  const ord = orden(); nHud++; // en la tele se dibuja un marcador por fotograma, por turnos
+  cada((v) => { const { jug, hud } = C; if (varias && nHud % C.vs.length !== v.i) return; hud.actualizar({ cabina: !!C.cabina?.grupo.visible, vuelta: lim(jug.vuelta + 1, 1, C.cfg.vueltas), vueltas: C.cfg.vueltas, tiempo: C.tVuelta, mejor: C.mejor ?? perfil.records[C.def.id]?.vuelta, puesto: C.fin?.puesto || ord.indexOf(jug) + 1, total: C.lista.length, kmh: Math.abs(jug.vel) * 3.6, kmhMax: 330, marcha: jug.vel < -0.5 ? 'R' : C.caja.marcha, rpm: C.caja.rpm, nitro: jug.nitro / jug.stats.nitroMax, vida: jug.vida / jug.stats.vidaMax, puntos: C.puntos.puntos, multiplicador: C.puntos.multiplicador, cadena: C.puntos.cadena, puntosTotal: C.puntos.total, huecos: jug.huecos, arsenal: jug.arsenal, contramano: jug.contramano && !C.fin, orden: ord, jugador: jug, coches: [...C.lista.filter((c) => c !== jug), ...(C.jefe?.fase === 'dentro' ? [C.jefe.c] : [])] }, varias ? dt * C.vs.length : dt); if (C.jefe?.fase === 'dentro') hud.jefe(C.jefe.def.nombre, C.jefe.c.vida / C.jefe.c.stats.vidaMax, furioso(C.jefe.c)); });
+  if (TELE && !C.fin) tele.emite(dt, () => C.vs.map(({ jug: j }) => [ord.indexOf(j) + 1, C.lista.length, r2(Math.max(0, j.vida) / j.stats.vidaMax), r2(j.nitro / j.stats.nitroMax), GA.HUECOS.map((h) => { const a = j.huecos[h]; return a ? [a.arma, a.municion, a.municion > 0 ? 1 : r2(1 - a.espera / a.recarga)] : ['', 0, 0]; })]));
+  cada(() => pasoMira(dt)); pintaTodo(dt); if (C.fin && (C.fin.t += dt) > (C.fin.f ? DURA : 3.4) && !C.fin.menu) { C.fin.menu = true; C.hud.mostrar(false); controles.tactil(false); if (TELE) tele.fin(menuFin.tabla); else menu.abrir('resultado', menuFin); }
 }
+let nHud = 0; const r2 = (v) => Math.round(v * 100) / 100;
 function ponerPausa(b) { if (b && C?.fin) return; /* ya anotada: ni pausa ni «Reiniciar» */
   if (C.red) { C.enMenu = b; if (b) menu.abrir('pausa', { perfil, wifi: true }); else menu.cerrar(); controles.tactil(!b); return; } // los demás siguen corriendo
+  if (TELE) { pausa = b; sonido.silencio(b); ultimo = performance.now(); tele.pausada(b); return; }
   pausa = b; sonido.silencio(b); if (b) { controles.tactil(false); menu.abrir('pausa', { perfil, duo: C.vs.length > 1 }); } else { menu.cerrar(); controles.tactil(C.vs.length < 2); ultimo = performance.now(); } }
 
 let nMenu = 0, ritmoMenu = crearRitmo(), destello = 0;
@@ -594,7 +604,10 @@ const menu = crearMenu($('menu'), { datos, perfil, estrella: { nombre: veloz.nom
   alAjustes(n) { for (const k in n) Object.assign(aj[k], n[k]); perfil.ajustes = aj; C?.restos.ver(aj.efectos.destrozos); if (C && C.vs.length < 2 && C.vista !== aj.imagen.vista) { C.vista = aj.imagen.vista; C.camIni = false; } sonido.ajustar(aj); giro.pon(aj.controles.horizontal); controles.acomodar(); ritmo = crearRitmo(); talla(); if (!QA) guardado.poner(perfil); },
   alColocar: (al) => controles.editar(al),
   giro, vestido: () => vestido, portada: () => portada.lista, alVitrina, alTrailer: () => escaparate.corta(), alGirar: (d) => escaparate.empuja(d), alReanudar: () => ponerPausa(false), alReiniciar: (cambia) => { sonido.silencio(false); correr({ ...ultimaCfg, ...cambia, directo: true }).catch(fallo); }, alSalir: () => { sonido.silencio(false); const juntos = !!C?.red; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; pausa = false; menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); },
-  sala: red && { invita, invitacion, abre: () => red.abre(), cierra: () => { voz.pon(false); red.cierra(); }, habla: () => hablar(), deja: () => { voz.pon(false); red.deja(); }, ficha: (nombre, coche) => { red.ficha = { nombre, coche }; }, presenta: () => red.manda({ t: 'soy', ...red.ficha }), entra: (t, c) => red.entra(t, c), empieza: (cfg) => red.manda({ t: 'correr', cfg: { ...cfg, semilla: Math.floor(Math.random() * 1e6) } }) } });
+  sala: red && { tele: () => { location.href = aqui((q) => q.set('tele', '')); }, invita, invitacion, abre: () => red.abre(), cierra: () => { voz.pon(false); red.cierra(); }, habla: () => hablar(), deja: () => { voz.pon(false); red.deja(); }, ficha: (nombre, coche) => { red.ficha = { nombre, coche }; }, presenta: () => red.manda({ t: 'soy', ...red.ficha }), entra: (t, c) => red.entra(t, c), empieza: (cfg) => red.manda({ t: 'correr', cfg: { ...cfg, semilla: Math.floor(Math.random() * 1e6) } }) } });
+const tele = TELE ? crearTele($('tele'), { datos, servidor: SERVIDOR, paradas: PARADAS, pausa: ponerPausa,
+  correr: async (cfg) => { sonido.silencio(false); try { await correr(cfg); tele.empieza(); return true; } catch (e) { console.error(e); terminar(); estado = 'menu'; carga(1, ''); return false; } },
+  sala() { sonido.silencio(false); terminar(); estado = 'menu'; pausa = false; } }) : null; if (TELE) document.body.classList.add('en-tele');
 function fallo(e) { console.error(e); const juntos = ultimaCfg?.modo === 'wifi'; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; carga(1, ''); menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); }
 
 addEventListener('resize', talla); talla();
@@ -606,14 +619,14 @@ document.addEventListener('visibilitychange', () => {
 let ultimo = performance.now(), eraE = estado;
 function bucle(ahora) {
   requestAnimationFrame(bucle); const dt = Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora; if (api.congelado) return; if (eraE !== estado) { eraE = estado; if (ritmoMenu.escala !== ritmo.escala) talla(); } const t0 = performance.now();
-  if (estado === 'carrera') { if (!pausa) { carrera(dt); if (C && ritmo.paso(dt)) talla(); } else pintaTodo(0); } else if (estado === 'menu' && (nMenu++ < 30 || !menu.tapado)) { vitrina(dt); if (ritmoMenu.paso(dt)) talla(); } /* tras la foto del mapa no se ve: se ahorra */ api.ms.push(performance.now() - t0, dt * 1000); if (api.ms.length > 1200) api.ms.splice(0, 600);
+  if (estado === 'carrera') { if (!pausa) { carrera(dt); if (C && ritmo.paso(dt)) talla(); } else pintaTodo(0); } else if (estado === 'menu' && !TELE && (nMenu++ < 30 || !menu.tapado)) { vitrina(dt); if (ritmoMenu.paso(dt)) talla(); } /* tras la foto del mapa no se ve: se ahorra */ api.ms.push(performance.now() - t0, dt * 1000); if (api.ms.length > 1200) api.ms.splice(0, 600);
 }
-const api = { escaparate, portada, vitrina, hay, red, voz, get perfil() { return perfil; }, ponPerfil(p) { perfil = p; }, datos, copa: { empezarCopa, carreraDeCopa }, get C() { return C; }, get ritmo() { return ritmo; }, get estado() { return estado; }, D, get cam() { return cam; }, aj, menu, correr, ms: [], congelado: false, avanza(dt) { carrera(dt); }, pinta: () => pintaTodo(0), U, THREE }; if (QA) window.__umbral = api;
+const api = { tele, escaparate, portada, vitrina, hay, red, voz, get perfil() { return perfil; }, ponPerfil(p) { perfil = p; }, datos, copa: { empezarCopa, carreraDeCopa }, get C() { return C; }, get ritmo() { return ritmo; }, get estado() { return estado; }, D, get cam() { return cam; }, aj, menu, correr, ms: [], congelado: false, avanza(dt) { carrera(dt); }, pinta: () => pintaTodo(0), U, THREE }; if (QA) window.__umbral = api;
 carga(1, '');
-if (Q.get('pista')) { await correr({ pista: Q.get('pista'), vueltas: +(Q.get('vueltas') || 2), rivales: +(Q.get('rivales') || 5), dificultad: Q.get('dif') || 'normal', cruce: Q.get('cruce') !== '0', jefe: Q.has('jefe') }).catch(fallo); if (C && Q.has('auto')) C.auto = true; } else { menu.abrir(Q.has('wifi') || invita ? 'salas' : 'inicio', { perfil }); }
+if (Q.get('pista')) { await correr({ pista: Q.get('pista'), vueltas: +(Q.get('vueltas') || 2), rivales: +(Q.get('rivales') || 5), dificultad: Q.get('dif') || 'normal', cruce: Q.get('cruce') !== '0', jefe: Q.has('jefe') }).catch(fallo); if (C && Q.has('auto')) C.auto = true; } else if (TELE) tele.abre(); else { menu.abrir(Q.has('wifi') || invita ? 'salas' : 'inicio', { perfil }); }
 requestAnimationFrame(bucle);
 const cansada = (e) => console.warn('Se reintentará al correr:', e.message), quieto = async () => { while (estado !== 'menu') await new Promise((r) => setTimeout(r, 500)); };
-await portada.carga().then(() => menu.avisaPortada(), cansada); await texturas().then(() => { vestido = true; }, cansada); await quieto(); await escaparate.prepara(cam); await cargarModelos(DE_CARRERA);
+if (!TELE) await portada.carga().then(() => menu.avisaPortada(), cansada); await texturas().then(() => { vestido = true; }, cansada); await quieto(); if (!TELE) await escaparate.prepara(cam); await cargarModelos(DE_CARRERA);
 // Los demás vehículos llegan de uno en uno y solo con el menú abierto: prepararlos en plena carrera daría tirones
 for (const c of coches) { await quieto(); await cargarModelos([c.modelo]); }
 dispatchEvent(new Event('completo')); // ya se puede guardar la copia sin conexión sin quitarle red al juego

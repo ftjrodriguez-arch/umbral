@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Umbral — mando</title>
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<meta name="theme-color" content="#100b16"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body class="mando">
+<div id="mando" class="menu"><p class="ma-nota">Cargando el mando…</p></div>
+<script>
+// antes del módulo: si algo no carga, que se vea
+addEventListener('error', (e) => { if (!window.listo) document.querySelector('#mando').textContent = 'No se pudo cargar el mando. Comprueba la wifi y recarga la página.'; }, true);
+</script>
+<script type="module" src="js/mando.js"></script>
+</body>
+</html>
