@@ -63,7 +63,8 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
 
   return {
     mostrar(b) { raiz.hidden = !b; },
-    actualizar(e, dt) {
+    actualizar(e, dt) { // devuelve true cuando alguna arma acaba de recargarse, para que suene
+      let listo = false;
       texto('vuelta', e.vuelta); texto('vueltas', e.vueltas); texto('tiempo', tiempoTxt(e.tiempo)); texto('mejor', tiempoTxt(e.mejor));
       texto('puntos', Math.round(e.puntos || 0)); texto('mult', '×' + (e.multiplicador || 1)); barra('cadena', e.cadena ?? 0); texto('total', Math.round(e.puntosTotal ?? 0));
       texto('puesto', e.puesto); texto('de', e.total); raiz.classList.toggle('solo', e.total < 2);
@@ -82,7 +83,7 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
         if (!a) continue;
         const recargando = a.municion <= 0, v = recargando ? '…' : String(a.municion);
         const f = recargando && a.recarga ? Math.round((1 - a.espera / a.recarga) * 50) / 50 : 1;
-        if (v !== c.v) { c.v = v; c.b.textContent = v; c.c.classList.toggle('recarga', recargando); if (c.t) { c.t.querySelector('b').textContent = v; c.t.classList.toggle('recarga', recargando); } }
+        if (v !== c.v) { const ya = c.v === '…' && !recargando; listo ||= ya; c.v = v; c.b.textContent = v; if (c.t) c.t.querySelector('b').textContent = v; for (const q of [c.c, c.t]) { q?.classList.toggle('recarga', recargando); q?.classList.toggle('cargada', ya); } }
         if (f !== c.f) { c.f = f; c.c.style.setProperty('--f', f); c.t?.style.setProperty('--f', f); }
         if (a.municion < c.n) for (const q of [c.c, c.t]) q?.querySelector('s')?.animate([{ opacity: .8, transform: 'scale(.8)' }, { opacity: 0, transform: 'scale(1.45)' }], 240); // toque de luz al disparar
         c.n = a.municion;
@@ -109,6 +110,7 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
         const ini = Math.max(0, Math.min(o.length - FILAS, o.indexOf(e.jugador) - 1)); filas.forEach((f, i) => { f.li.classList.toggle('lejos', i < ini || i >= ini + FILAS); const c = f.c = o[i], v = `${c.nombre}${c === e.jugador ? ' yo' : ''}`; if (v !== f.v) { f.v = v; f.li.textContent = c.nombre; f.li.classList.toggle('yo', c === e.jugador); } });
       }
       if (tCuenta > 0 && (tCuenta -= dt) <= 0) $('.h-cuenta').textContent = '';
+      return listo;
     },
     // Barra del jefe. Sin nombre, se esconde
     jefe(nombre, f = 0, furia = false) {

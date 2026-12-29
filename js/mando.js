@@ -54,7 +54,7 @@ let armas = '';
 function marca() {
   if (!E || !visto || visto !== 'mando') return; const [, puesto, , vida, nitro, A] = E, H = ['frontal', 'techo', 'trasero'];
   if (A.map((a) => a[0]).join() !== armas) { armas = A.map((a) => a[0]).join(); A.forEach(([a], i) => { const q = $(`#tactil [data-b=${H[i]}]`); for (const c of [...q.classList]) if (c.startsWith('a-')) q.classList.remove(c); q.classList.toggle('vacio', !a); if (a) q.classList.add('a-' + TIPO_ARMA[a]); q.innerHTML = a ? `${dibujo(a)}<s></s><b></b><em>${CORTO[a]}</em>` : `${icono(H[i])}<b></b><em>Vacío</em>`; }); }
-  A.forEach(([a, n, f], i) => { if (!a) return; const q = $(`#tactil [data-b=${H[i]}]`), t = n > 0 ? String(n) : '…'; if (q.querySelector('b').textContent !== t) q.querySelector('b').textContent = t; q.classList.toggle('recarga', n <= 0); q.style.setProperty('--f', f); });
+  A.forEach(([a, n, f], i) => { if (!a) return; const q = $(`#tactil [data-b=${H[i]}]`), t = n > 0 ? String(n) : '…'; const b = q.querySelector('b'); if (b.textContent !== t) { q.classList.toggle('cargada', b.textContent === '…' && n > 0); b.textContent = t; } q.classList.toggle('recarga', n <= 0); q.style.setProperty('--f', f); });
   $('#tactil [data-b=nitro]').style.setProperty('--f', nitro); $('.ma-puesto span').textContent = puesto; $('.ma-vida u').style.transform = `scaleX(${vida})`; $('.ma-vida').setAttribute('aria-valuenow', Math.round(vida * 100));
 }
 raiz.addEventListener('click', (ev) => {

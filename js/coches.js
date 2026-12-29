@@ -74,6 +74,30 @@ const letra = () => matLetra ||= (() => { const c = document.createElement('canv
 function pinza(rl, w, l) { const f = new THREE.Shape(), a = 0.62, R1 = rl - 0.034, R0 = rl * 0.5, fuera = 0.84 * w - 0.056, g = (f.absarc(0, 0, R1, -a, a, false), f.absarc(0, 0, R0, a, -a, true), new THREE.ExtrudeGeometry(f, { depth: 0.066, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 1, curveSegments: 8 })); return g.rotateY(Math.PI / 2).translate(l > 0 ? fuera - 0.071 : 0.005 - fuera, 0, 0); }
 let matClaro = null; // cristal del tráfico: se ve quién conduce
 const PLACAS = { coloso: [0.76, -2.5], musculo: [0.94, -2.438], rally: [0.4, -2.045], voltio: [0.46, -2.352] }; // [altura, z] del hueco plano de la trasera; los demás no tienen. Buscarlo con rayos costaba 4 s al empezar a correr
+// Daño de la carrocería: la chapa pintada se parte una sola vez por modelo en lo que queda, lo que ha saltado (hundido y negro) y la pieza que sale volando.
+// Cuál salta en cada tramo: [hacia delante desde, hasta, costado], en fracciones de la caja de la pintura. Atrás primero: es lo que se ve desde detrás.
+const ZONAS = [[[0, 0.3, 1]], [[0, 0.3, -1], [0.66, 1, -1]]], partidas = new Map();
+function partir(mallas, caja) {
+  const inv = caja.matrixWorld.clone().invert(), B = new THREE.Box3(), c = new THREE.Vector3(), v = new THREE.Vector3();
+  const L = mallas.map((o) => { const g = o.geometry, p = g.attributes.position, ix = g.index ? g.index.array : [...Array(p.count).keys()], M = inv.clone().multiply(o.matrixWorld), tri = [];
+    for (let i = 0; i < ix.length; i += 3) { c.set(0, 0, 0); for (let j = 0; j < 3; j++) c.add(v.fromBufferAttribute(p, ix[i + j]).applyMatrix4(M)); c.divideScalar(3); B.expandByPoint(c); tri.push({ i: [ix[i], ix[i + 1], ix[i + 2]], c: c.clone() }); }
+    return { g, M, tri, cae: new Array(tri.length).fill(0) }; });
+  const W = B.max.x - B.min.x, H = B.max.z - B.min.z, mx = (B.max.x + B.min.x) / 2;
+  for (const q of L) q.tri.forEach((t, k) => { const u = (t.c.z - B.min.z) / H, x = (t.c.x - mx) / W; ZONAS.forEach((z, n) => { if (!q.cae[k] && z.some(([a, b, l]) => u >= a && u <= b && x * l > 0.08)) q.cae[k] = n + 1; }); });
+  const de = (g, ids) => { const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(ids); return q; };
+  // copia suelta de unos triángulos, movidos por su normal (hundir) o centrados (la pieza que vuela)
+  const copia = (g, ids, f) => { const q = de(g, ids).toNonIndexed(), p = q.attributes.position, n = q.attributes.normal, P = new THREE.Vector3(), N = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { f(P.fromBufferAttribute(p, i), N.fromBufferAttribute(n, i)); p.setXYZ(i, P.x, P.y, P.z); } return q; };
+  return [1, 2].map((n) => {
+    let piezas = null, mayor = 0;
+    const mallas = L.map((q) => {
+      const queda = [], fuera = [], ya = []; q.tri.forEach((t, k) => { const a = q.cae[k]; (a && a <= n ? fuera : queda).push(...t.i); if (a === n) ya.push(k); });
+      if (ya.length > mayor) { mayor = ya.length; const centro = new THREE.Vector3(); for (const k of ya) centro.add(q.tri[k].c); centro.divideScalar(ya.length); const g = copia(q.g, ya.flatMap((k) => q.tri[k].i), (P) => P.applyMatrix4(q.M).sub(centro)); g.computeVertexNormals(); piezas = { g, centro }; }
+      return { queda: de(q.g, queda), negro: fuera.length ? copia(q.g, fuera, (P, N) => P.addScaledVector(N, -0.05)) : null };
+    });
+    return { mallas, pieza: mayor > 7 ? piezas : null };
+  });
+}
+
 export function crearVista(o) { // o: { modelo, color, huecos:{frontal:armaId|null,…}, stats }
   const base = modelos[o.modelo] || modelos.cuna || new THREE.Group(), g = base.clone(true), grupo = new THREE.Group();
   const pint = material('coche', { color: o.color, roughness: o.modelo === 'coloso' ? 0.55 : 0.34, metalness: 0.45, clearcoat: o.modelo === 'coloso' ? 0.25 : 1, clearcoatRoughness: 0.05, envMapIntensity: 1.15 });
@@ -100,6 +124,18 @@ export function crearVista(o) { // o: { modelo, color, huecos:{frontal:armaId|nu
   if (man) { man.updateMatrix(); bra?.updateMatrix(); }
   const M0 = man?.matrix.clone().invert(), B0 = bra?.matrix.clone();
   const armas = {}, AR = modelos.armas;
+  // Chapa pintada (la de la carrocería; en las motos, también la del manillar): lo que puede saltar
+  const chapa = []; let trozos = null, negros = null, tramo = 0;
+  for (const n of ['carroceria', 'manillar']) de(n)?.traverse((m) => { if (m.isMesh && m.material === pint) chapa.push(m); }); const enteras = chapa.map((m) => m.geometry);
+  const HOLLIN = [1, 0.7, 0.42];
+  // n: 0 entero, 1 o 2 (nucleo/armas.js › tramoDano)
+  const danar = (n) => {
+    if (n === tramo) return; tramo = n; pint.color.set(o.color).multiplyScalar(HOLLIN[n]); if (!chapa.length) return;
+    if (!n) { chapa.forEach((m, i) => { m.geometry = enteras[i]; }); negros?.forEach((q) => q.removeFromParent()); negros = null; return; } // se quitan, no se esconden: `detalle` volvería a enseñarlos
+    if (!trozos && !(trozos = partidas.get(o.modelo))) { grupo.updateMatrixWorld(true); partidas.set(o.modelo, trozos = partir(chapa, caja)); }
+    negros ||= chapa.map((m) => { const q = new THREE.Mesh(undefined, M('negro')); m.add(q); return q; });
+    chapa.forEach((m, i) => { const z = trozos[n - 1].mallas[i]; m.geometry = z.queda; if (z.negro) negros[i].geometry = z.negro; negros[i].visible = !!z.negro && !lejos; });
+  };
   let gT = null; // lo que gira de la torreta
   const montar = (huecos) => { for (const h of ['frontal', 'techo', 'trasero']) { if (armas[h]) { armas[h].removeFromParent(); armas[h] = null; } const id = huecos?.[h], q = de('hueco_' + h), a = id && AR?.getObjectByName('arma_' + id); if (a && q) { const c = vestir(a.clone(true), { acento }); c.position.set(0, 0, 0); if (o.modelo === 'jefe') c.scale.setScalar(1.6); q.add(c); armas[h] = c; } } gT = armas.techo?.getObjectByName('torreta_gira'); menudas.length = 0; g.traverse((m) => { if (m.userData.sombra && !sombraR.includes(m) && m.parent.name !== 'carroceria') menudas.push(m); }); };
   montar(o.huecos); let aT = 0, lejos = false, simple = null; const ocultas = []; // c.lejos: ver deLejos
@@ -112,7 +148,7 @@ export function crearVista(o) { // o: { modelo, color, huecos:{frontal:armaId|nu
   // n: 0 entero, 1 o 2 como en deLejos
   const detalle = (n) => { if (roto || !!n === lejos) return; lejos = !lejos; if (lejos) alejar(n); if (simple) simple.visible = lejos; if (lejos) { ocultas.length = 0; g.traverse((m) => { if (m.isMesh && m !== simple && m.visible && !m.userData.sombra && !(n === 2 ? [piloto] : [pint, faro, piloto]).includes(m.material)) { m.visible = false; ocultas.push(m); } }); } else for (const m of ocultas) m.visible = true; };
   return {
-    grupo, caja, escudo, alejar, detalle, montar, armas, pintura: pint, piezas: () => [...ruedas.map((r) => r.q), ...Object.values(armas).filter(Boolean)], patea(h, f) { retro[h] = f; cabeceo = f; }, pintar: (c) => pint.color.set(c), punto: (n, out = v3) => { const q = de(n); if (q) q.getWorldPosition(out); else out.copy(grupo.position).setY(grupo.position.y + 0.6); return out; }, camara: de('camara_cabina'), huellas, abierto: !!jinete, primera(b) { if (jinete) jinete.visible = !b; }, boca: de('hueco_frontal')?.scale.x ?? 1,
+    grupo, caja, escudo, alejar, detalle, montar, armas, danar, pieza: (n) => trozos?.[n - 1].pieza, pintura: pint, piezas: () => [...ruedas.map((r) => r.q), ...Object.values(armas).filter(Boolean)], patea(h, f) { retro[h] = f; cabeceo = f; }, pintar: (c) => pint.color.set(c), punto: (n, out = v3) => { const q = de(n); if (q) q.getWorldPosition(out); else out.copy(grupo.position).setY(grupo.position.y + 0.6); return out; }, camara: de('camara_cabina'), huellas, abierto: !!jinete, primera(b) { if (jinete) jinete.visible = !b; }, boca: de('hueco_frontal')?.scale.x ?? 1,
     // Dónde va la cámara de capó: justo por delante del parabrisas, un palmo sobre la chapa. [altura, hacia delante]
     morro() {
       if (capo) return capo; const G = [grupo, caja].map((o) => [o, o.position.clone(), o.rotation.clone()]); for (const [o] of G) { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); } grupo.updateMatrixWorld(true);
@@ -145,7 +181,7 @@ export function crearVista(o) { // o: { modelo, color, huecos:{frontal:armaId|nu
       }
       if (gT) { const q = c.apunta || 0; aT += Math.atan2(Math.sin(q - aT), Math.cos(q - aT)) * Math.min(1, dt * 7); gT.rotation.y = aT; } // la torreta sigue a quien marca la mira
       piloto.emissiveIntensity = (e.freno > 0.1 || e.mano) ? 7 : 2.0; escudo.visible = c.escudo > 0; escudo.material.uniforms.t.value = tt;
-      if (c.destruido > 0) { if (!moto) caja.rotation.z += dt * 0.6; pint.color.lerp(new THREE.Color('#080808'), Math.min(1, dt * 6)); } else if (c.quemado) pint.color.set(o.color); c.quemado = c.destruido > 0;
+      if (c.destruido > 0) { if (!moto) caja.rotation.z += dt * 0.6; pint.color.lerp(new THREE.Color('#080808'), Math.min(1, dt * 6)); } else if (c.quemado) pint.color.set(o.color).multiplyScalar(HOLLIN[tramo]); c.quemado = c.destruido > 0;
     },
     soltar() { grupo.removeFromParent(); for (const { d, m } of giros) { d.geometry.dispose(); m.dispose(); } for (const { m } of cercanos) m.geometry.dispose(); if (placa) { placa.geometry.dispose(); mPlaca.map.dispose(); mPlaca.dispose(); } /* por su nombre: el fantasma cambia los materiales de las mallas */ bra?.traverse((q) => q.geometry?.dispose()); pint.dispose(); faro.dispose(); piloto.dispose(); acento.dispose(); escudo.geometry.dispose(); escudo.material.dispose(); },
   };

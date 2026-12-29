@@ -3,6 +3,9 @@
 import { lim } from './util.js';
 import { HUECOS } from './garaje.js';
 
+// Tramo de daño de la carrocería (0 entera, 1, 2…): cuántos cortes de blindaje ha bajado. Sale solo de la vida, así vale igual por wifi
+export const tramoDano = (vida, max, cortes) => cortes.reduce((n, k) => n + (vida <= max * k), 0);
+
 export const ATURDE_MAX = 1.2, INMUNE = 1.5, DESTRUIDO = 2, ESCUDO_REAPARECE = 2;
 const medioLargo = (c) => ((c.medidas || c.stats)?.largo || 4.44) / 2 + 0.2, medioAncho = (c) => ((c.medidas || c.stats)?.ancho || 2) / 2 + 0.1; // para el contacto
 

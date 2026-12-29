@@ -1,5 +1,6 @@
 {
  "dineroInicial":1500,
+ "danos":[0.66,0.33],
  "mejoras":[
   {"id":"motor","nombre":"Motor","descripcion":"Más velocidad punta.","precios":[800,1400,2200,3400,5000],"efecto":{"velMax":0.028,"acel":0.015}},
   {"id":"turbo","nombre":"Turbo","descripcion":"Sales antes de las curvas.","precios":[700,1200,2000,3000,4500],"efecto":{"acel":0.06}},

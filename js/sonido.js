@@ -20,8 +20,10 @@ export function crearSonido(ajustes) {
     if (!Ctx) return;
     ac = new Ctx();
     G = {};
-    const comp = nodo('createDynamicsCompressor', { threshold: -14, ratio: 6 }, gan(0.82, ac.destination)); // margen: con trueno, explosión y ráfaga a la vez el pico pasaba de 1
-    G.general = gan(0, comp); G.motor = gan(0, G.general); G.efectos = gan(0, G.general); G.musica = gan(0, G.general);
+    // tope suave: recto hasta 0,7 y de ahí se dobla; con ráfaga, explosión y choque a la vez nada pasa de 0,92
+    const tope = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1, y = Math.abs(x); tope[i] = y < 0.7 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh((y - 0.7) / 0.28)); }
+    const comp = nodo('createDynamicsCompressor', { threshold: -14, ratio: 6 }, gan(0.82, nodo('createWaveShaper', { curve: tope }, ac.destination))); // margen: con trueno, explosión y ráfaga a la vez el pico pasaba de 1
+    G.general = gan(0, comp); G.apaga = gan(1, G.general); G.motor = gan(0, G.apaga); G.efectos = gan(0, G.general); G.musica = gan(0, G.general); // apaga: el motor se agacha un instante cuando disparan cerca
     G.ruido = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
     const d = G.ruido.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -94,12 +96,13 @@ export function crearSonido(ajustes) {
     derrape: (d, t) => soplo(d, t, 0.25, 1900, 1500, 0.22, 'bandpass', 7),
     choque: (d, t) => { soplo(d, t, 0.3, 1400, 120, 0.9, 'lowpass'); nota(d, t, 0.22, 110, 40, 0.7, 'triangle'); },
     nitro: (d, t) => { soplo(d, t, 0.9, 300, 4200, 0.5); nota(d, t, 0.6, 90, 260, 0.2, 'sawtooth'); },
-    ametralladora: (d, t) => { soplo(d, t, 0.08, 4200, 600, 0.9, 'lowpass'); nota(d, t, 0.06, 240, 90, 0.5, 'square'); },
+    ametralladora: (d, t) => { soplo(d, t, 0.09, 6000, 900, 2.4, 'lowpass'); soplo(d, t, 0.025, 7000, 3000, 2, 'highpass'); nota(d, t, 0.08, 320, 80, 1.1, 'square'); }, // seca: chasquido, golpe y nada de cola
     riel: (d, t) => { nota(d, t, 0.45, 2600, 90, 0.4, 'sawtooth'); soplo(d, t, 0.3, 6000, 800, 0.5, 'highpass'); },
     lanzallamas: (d, t) => soplo(d, t, 0.22, 900, 300, 0.35, 'lowpass'),
-    misil: (d, t) => { soplo(d, t, 0.6, 600, 2800, 0.45); nota(d, t, 0.4, 180, 420, 0.15, 'sawtooth'); },
-    enjambre: (d, t) => { for (let i = 0; i < 6; i++) soplo(d, t + i * 0.05, 0.3, 900 + i * 200, 3200, 0.22); },
-    tierraaire: (d, t) => { soplo(d, t, 1.0, 380, 3600, 0.6); soplo(d, t, 0.25, 1800, 200, 0.6, 'lowpass'); nota(d, t, 0.5, 120, 520, 0.18, 'sawtooth'); },
+    misil: (d, t) => { soplo(d, t, 0.25, 3000, 300, 2.6, 'lowpass'); nota(d, t, 0.45, 220, 520, 0.9, 'sawtooth'); soplo(d, t + 0.05, 0.9, 900, 3600, 2.2, 'bandpass', 2); nota(d, t + 0.08, 0.9, 2400, 800, 0.6); }, // salida y silbido; la explosión es la del impacto
+    enjambre: (d, t) => { for (let i = 0; i < 6; i++) { soplo(d, t + i * 0.06, 0.35, 900 + i * 200, 3600, 2.2, 'bandpass', 1.5); nota(d, t + i * 0.06, 0.3, 1900 + i * 120, 800, 0.4); } },
+    listo: (d, t) => { nota(d, t, 0.12, 1047, 1047, 1.4, 'triangle'); nota(d, t + 0.09, 0.4, 1568, 1568, 1.6, 'triangle'); }, // arma recargada
+    tierraaire: (d, t) => { soplo(d, t, 1.0, 380, 3600, 2.4, 'bandpass', 1.5); soplo(d, t, 0.25, 1800, 200, 2.6, 'lowpass'); nota(d, t, 0.5, 120, 520, 0.9, 'sawtooth'); },
     fijando: (d, t) => nota(d, t, 0.05, 1500, 1500, 0.14, 'square'), fijado: (d, t) => { for (let i = 0; i < 3; i++) nota(d, t + i * 0.07, 0.055, 2300, 2300, 0.2, 'square'); }, // tierra-aire: buscando, y ya lo tiene
     pulso: (d, t) => { nota(d, t, 0.7, 500, 35, 0.7); nota(d, t, 0.5, 1000, 70, 0.2, 'square'); },
     escudo: (d, t) => { nota(d, t, 0.6, 300, 900, 0.25, 'triangle'); nota(d, t + 0.05, 0.6, 450, 1350, 0.18); },
@@ -125,11 +128,15 @@ export function crearSonido(ajustes) {
     menu: (d, t) => nota(d, t, 0.06, 700, 900, 0.15, 'triangle'),
     comprar: (d, t) => { nota(d, t, 0.1, 660, 660, 0.25, 'triangle'); nota(d, t + 0.09, 0.2, 990, 990, 0.25, 'triangle'); }
   };
+  const AGACHA = { ametralladora: [0.35, 0.18], misil: [0.3, 0.8], enjambre: [0.3, 0.8], tierraaire: [0.3, 0.8], listo: [0.55, 0.35] }; // a cuánto baja el motor y cuánto rato
+  let agachadoHasta = 0;
   function efecto(nombre, volumen = 1, pan = 0) {
     if (!ac || !EF[nombre] || !(volumen > 0.02)) return;
     const t = ac.currentTime;
     if (t - (ultimoEf[nombre] || 0) < 0.04) return; // no apilar el mismo sonido
     ultimoEf[nombre] = t;
+    const a = volumen > 0.7 && AGACHA[nombre]; // solo lo propio y lo de al lado
+    if (a && t + a[1] >= agachadoHasta) { const p = G.apaga.gain; agachadoHasta = t + a[1]; p.cancelScheduledValues(t); p.setTargetAtTime(a[0], t, 0.01); p.setTargetAtTime(1, agachadoHasta, 0.12); }
     const g = gan(Math.min(1, volumen), G.efectos);
     const p = ac.createStereoPanner ? nodo('createStereoPanner', { pan: Math.max(-1, Math.min(1, pan)) }, g) : g;
     EF[nombre](p, t);

@@ -2,6 +2,7 @@
 import { lim, acercar, mezcla } from './util.js';
 
 export const DT = 1 / 120;
+export const RECARGA = 0.12; // segundos de nitro que entran por segundo a la velocidad punta
 // Volante del jugador: a fondo en una décima; volver al centro o cambiar de lado, aún más rápido. A mucha velocidad entra más suave: un toque corrige, no da un volantazo
 export const volante = (antes, quiere, dt, v = 0) => acercar(antes, quiere, dt * (Math.abs(quiere) < Math.abs(antes) || quiere * antes < 0 ? 22 : 13 - 7 * lim((v - 25) / 40, 0, 1)));
 const BATALLA = 2.6, AGARRE_LAT = 24, AIRE_LAT = 14, AYUDA_CURVA = 0.4; // m/s² laterales con agarre 1 y durante un salto
@@ -73,7 +74,7 @@ export function pasoCoche(c, t, clima, dt, tiempo) {
   let vf = c.vx * fx + c.vz * fz, vl = -c.vx * fz + c.vz * fx; // vl > 0: se va a la derecha
 
   if (!c.enAire) {
-    if (c.nitro <= 0) c.seco = true; else if (c.nitro > (e.nitro ? 0.5 : 0.15)) c.seco = false; // vacío, se apaga hasta soltar el botón o recargar medio segundo: la recarga no lo mantiene encendido, ni da fogonazos a cada toque
+    if (c.nitro <= 0) c.seco = true; else if (c.nitro > (e.nitro ? 1.5 : 0.15)) c.seco = false; // vacío, se apaga hasta soltar el botón o recargar segundo y medio: la recarga no lo mantiene encendido, ni da fogonazos a cada toque
     const sopla = e.nitro && !c.seco && !parado, tope = st.velMax * (sopla ? 1.2 : 1);
     if (sopla && acel > 0) { c.nitro = Math.max(0, c.nitro - dt); if (!c.nitro) c.seco = true; if (vf < tope) vf += st.nitroEmpuje * dt; c.usaNitro = true; } else c.usaNitro = false;
     // El motor empuja menos al acercarse al tope y según el agarre de la superficie
@@ -100,7 +101,7 @@ export function pasoCoche(c, t, clima, dt, tiempo) {
     vl += vientoEn(c.s, tiempo, clima) * dt;
     c.derrape = lim((Math.abs(vl) - 1.6) / 9, 0, 1) * lim(av / 12, 0, 1);
     if (c.derrape > 0.25) c.nitro = Math.min(st.nitroMax, c.nitro + dt * 0.32 * c.derrape);
-    c.nitro = Math.min(st.nitroMax, c.nitro + dt * 0.035);
+    if (!c.usaNitro) c.nitro = Math.min(st.nitroMax, c.nitro + dt * RECARGA * lim(av / st.velMax, 0, 1)); // se carga conduciendo: parado, nada
   } else {
     c.velGiro *= 1 - 1.5 * dt; c.rumbo += (c.velGiro - giro * 0.5) * dt; c.derrape = 0; c.usaNitro = false;
     fx = Math.sin(c.rumbo); fz = Math.cos(c.rumbo); vf = c.vx * fx + c.vz * fz; vl = acercar(-c.vx * fz + c.vz * fx, 0, AIRE_LAT * dt); // en el aire también se corrige, a medias: hay saltos que caen en curva

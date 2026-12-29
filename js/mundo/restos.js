@@ -70,6 +70,12 @@ export function crearRestos(esc, t, az, densidad = 1) {
     if (c.p.y < y) { c.p.y = y; if (c.v.y < 0) c.v.y *= -0.38; const f = Math.exp(-dt * 5); c.v.x *= f; c.v.z *= f; c.w.multiplyScalar(Math.exp(-dt * 4)); if (c.v.lengthSq() < 0.3) c.quieto = true; }
     const w = c.w.length(); if (w > 0.01) c.q.premultiply(q.setFromAxisAngle(v.copy(c.w).divideScalar(w), w * dt)).normalize();
   }
+  // Chapas de la carrocería que saltan: fondo fijo de mallas, y la geometría la pone el coche
+  const fondo = Array.from({ length: 8 }, () => new THREE.Mesh()); let sigF = 0;
+  // Trozos de chapa del color del coche (uno de cada tres, oscuro), desde un punto
+  function astillas(x, y, z, vx, vz, color, n, tam = 1, g = 1, s = 0) {
+    if (!activo) return; for (let i = 0; i < n * densidad; i++) { const j = sigC++ % NC, a = R() * 6.28, f = (3 + R() * 7) * tam; cuerpos[j] = cuerpo(v.set(x + Math.cos(a) * 0.7 * tam, y + R() * 0.6, z + Math.sin(a) * 0.7 * tam), new THREE.Vector3(vx + Math.cos(a) * f, (4 + R() * 7) * tam, vz + Math.sin(a) * f), 0.12, g, s); cuerpos[j].e = (0.5 + R() * 0.9) * tam; trozos.setColorAt(j, tinte.set(i % 3 ? color : '#141416')); } trozos.instanceColor.needsUpdate = true;
+  }
   const cuerpo = (p, vel, r, g, s) => ({ p: p.clone(), v: vel, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(R() * 6, R() * 6, R() * 6)), w: new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).multiplyScalar(26), r, g, s, vida: 6, quieto: false });
 
   return {
@@ -88,9 +94,21 @@ export function crearRestos(esc, t, az, densidad = 1) {
       n.set(a * c.nx, c.ny, b * c.nx).normalize(); v.set(P.x, y, P.z).addScaledVector(n, 0.05); suelo.pon(v, n, tam, tipo); return { x: P.x, y, z: P.z };
     },
     limpia(c) { enCoche.get(c)?.capa.limpia(); },
+    astillas, ves: () => activo,
+    // El coche pasa del tramo de daño `antes` a `n`: saltan sus piezas, queda la chapa negra con quemaduras, o vuelve a estar entero
+    dano(c, n, antes, g = 1) {
+      c.vista.danar(n); if (!n) { this.limpia(c); return; }
+      for (let k = antes + 1; k <= n; k++) {
+        const p = c.vista.pieza(k), sx = Math.sin(c.rumbo), cz = Math.cos(c.rumbo);
+        if (p) { const m = fondo[sigF++ % fondo.length]; m.geometry = p.g; m.material = c.vista.pintura; m.scale.setScalar(0.6); // más grande tapaba la cámara
+         c.vista.caja.localToWorld(v.copy(p.centro)); const b = cuerpo(v, new THREE.Vector3((c.vx || 0) + (v.x - c.x) * 4, 2.5 + R() * 2, (c.vz || 0) + (v.z - c.z) * 2), 0.2, g, c.s); c.vista.caja.getWorldQuaternion(b.q); b.w.multiplyScalar(0.4); b.o = m; b.vida = 4; m.position.copy(v); m.quaternion.copy(b.q); const i = sueltas.findIndex((x) => x.o === m); if (i >= 0) sueltas.splice(i, 1); grupo.add(m); sueltas.push(b); }
+        astillas(c.x - sx, c.y + 0.7, c.z - cz, c.vx || 0, c.vz || 0, c.color, 8, 0.8, g, c.s);
+        const l = chapaDe(c.vista, c.modelo); if (!l.length) continue; let q = enCoche.get(c); if (!q) { q = { capa: capaMarcas(28) }; enCoche.set(c, q); c.vista.caja.add(q.capa.malla); }
+        for (let i = 0; i < 4; i++) { const h = l[Math.floor(R() * l.length)]; q.capa.pon(h.P, h.D, 0.3 + R() * 0.2, 2); }
+      }
+    },
     revienta(c, g = 1) {
-      if (!activo) return; const vx = c.vx || 0;
-      for (let i = 0; i < 11 * densidad; i++) { const j = sigC++ % NC, a = R() * 6.28, f = 3 + R() * 7; cuerpos[j] = cuerpo(v.set(c.x + Math.cos(a) * 0.7, c.y + 0.6 + R() * 0.6, c.z + Math.sin(a) * 0.7), new THREE.Vector3(vx + Math.cos(a) * f, 4 + R() * 7, (c.vz || 0) + Math.sin(a) * f), 0.12, g, c.s); cuerpos[j].e = 0.5 + R() * 0.9; trozos.setColorAt(j, tinte.set(i % 3 ? c.color : '#141416')); } trozos.instanceColor.needsUpdate = true;
+      if (!activo) return; const vx = c.vx || 0; astillas(c.x, c.y + 0.6, c.z, vx, c.vz || 0, c.color, 11, 1, g, c.s);
       for (const o of c.vista.piezas()) { const k = o.clone(true); o.getWorldPosition(v); const b = cuerpo(v, new THREE.Vector3(vx + (v.x - c.x) * (4 + R() * 3), 5 + R() * 5, (c.vz || 0) + (v.z - c.z) * (4 + R() * 3)), 0.3, g, c.s); o.getWorldQuaternion(b.q); k.position.copy(v); k.visible = true; b.o = k; grupo.add(k); sueltas.push(b); }
     },
     // Al tocar una pila se viene abajo entera: lo de arriba cae con menos empuje
