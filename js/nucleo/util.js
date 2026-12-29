@@ -39,3 +39,7 @@ export function caraMuro(perfiles, h) {
 }
 // La bala sigue la vía, pero en una curva o pegada al borde acaba en el muro. Devuelve el lado (−1 o 1), o 0 si acaba en el suelo
 export const ladoMuro = (curva, d, borde) => Math.abs(curva) > 0.003 ? -Math.sign(curva) : Math.abs(d) > borde * 0.5 ? Math.sign(d) : 0;
+
+// Los mismos estilos con ancho y alto cambiados, para verlos con la página girada (ui/giro.js)
+export const acuesta = (t) => t.replace(/([\d.])([dsl]?v)([wh])\b/g, (_, n, v, e) => n + v + (e === 'w' ? 'h' : 'w')).replace(/safe-area-inset-(top|right|bottom|left)/g, (_, l) => 'safe-area-inset-' + { left: 'top', top: 'right', right: 'bottom', bottom: 'left' }[l]).replace(/\bpan-([xy])\b/g, (_, e) => 'pan-' + (e === 'x' ? 'y' : 'x'));
+export const acuestaMedia = (t) => t.replace(/\b(portrait|landscape)\b/g, (o) => o === 'portrait' ? 'landscape' : 'portrait').replace(/\b(width|height)\b/g, (e) => e === 'width' ? 'height' : 'width');

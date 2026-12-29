@@ -20,16 +20,18 @@ export function crearPortada(D) {
       vec3 rayo(vec2 u){ return del+der*(u.x*2.-1.)*h.x+arr*(1.-u.y*2.)*h.y; } // u: de arriba abajo
       float lejos(vec2 u){ return texelFetch(tZ,ivec2(clamp(u,0.,.9999)*vec2(textureSize(tZ,0))),0).r; }
       bool agua(vec2 u,float z,out vec3 p){ p=ojo+rayo(u)*z; return z<2600.&&abs(p.y)<.9&&texture2D(tN,u).g>.55; }
-      vec3 ola(vec2 w){ vec3 o=vec3(0.); float des=texture2D(rui,w*.004).r*7.; for(int i=0;i<4;i++){ float k=float(i), a=2.2+k*.75, f=.075*(1.+k*.7); vec2 d=vec2(cos(a),sin(a)); float s=dot(w,d)*f+tp*(1.15+.35*k)+des; o+=vec3(d*cos(s),.5+.5*sin(s))/(1.+k*.55); } vec2 g=texture2D(rui,w*.03+tp*vec2(.012,.008)).ra+texture2D(rui,w*.071-tp*vec2(.016,.011)).ar-1.; return vec3(o.xy*.5+g*1.3,o.z/2.4); }
+      // olas medianas que van hacia la costa: cresta afilada y valle ancho. xy: pendiente · z: altura, de 0 a 1
+      vec3 ola(vec2 w){ vec3 o=vec3(0.); float des=texture2D(rui,w*.0042).r*6., t=0.; vec2 m=normalize(-del.xz); for(int i=0;i<4;i++){ float k=float(i), a=(k-1.)*.34+.12, f=.19*(1.+k*.55), g=1./(1.+k*k*.55); vec2 d=mat2(cos(a),sin(a),-sin(a),cos(a))*m; float s=dot(w,d)*f-tp*(1.15+.32*k)+des*(1.+k*.35), b=.5+.5*sin(s); o+=vec3(d*cos(s)*b*1.9,b*b*b)*g; t+=g; } vec2 g=texture2D(rui,w*.03+tp*vec2(.012,.008)).ra+texture2D(rui,w*.071-tp*vec2(.016,.011)).ar-1.; return vec3(o.xy*.62+g*.5,o.z/t); }
       float haz(vec3 p){ vec3 d=p-lam; float l=length(d.xz); return smoothstep(.978,.9995,abs(dot(d.xz/max(l,1.),vec2(sin(an),cos(an)))))*exp(-l*.0022)*smoothstep(6.,45.,l); }
       vec3 aire(vec3 d,float D){ vec3 r=lam-ojo, s=vec3(0.); for(int i=0;i<2;i++){ vec3 b=vec3(sin(an),-.035,cos(an))*(i==0?1.:-1.); b=normalize(b); float c=dot(d,b), n=max(1.-c*c,.0015), l=max((dot(r,d)*c-dot(r,b))/n,0.), t=max(dot(lam+b*l-ojo,d),0.); vec3 q=ojo+d*t-lam-b*l; float w=1.5+l*.055, e=length(q)/w; // punto del haz más cercano a la mirada
           float ni=.55+.9*texture2D(rui,(lam+b*min(l,300.)).xz*.0022+vec2(tp*.014,tp*.009)).a; s+=exp(-e*e*2.2)*(1.8*exp(-l*.035)+.62*exp(-l*.0045))/(sqrt(n)+.16)*smoothstep(-9.,9.,D-t)*ni; } return s*CAL; }
       void main(){ vec2 u=vec2(v.x,1.-v.y)*rec.xy+rec.zw; float z=lejos(u); vec3 r=rayo(u), d=normalize(r), P=ojo+r*z, p, c, n=texture2D(tN,u).rgb*2.-1.; n=normalize(der*n.x+arr*n.y-del*n.z); float D=length(r)*z, L=length(P-ojo); vec3 luz=vec3(0.);
-        if(agua(u,z,p)){ float at=1./(1.+D*.0045); vec3 o=ola(p.xz); vec3 q=p+vec3(o.x,0.,o.y)*3.2-ojo; float k=dot(q,del); vec2 w=vec2(dot(q,der)/k/h.x*.5+.5,.5-dot(q,arr)/k/h.y*.5); vec3 p2; if(agua(w,lejos(w),p2)) c=texture2D(tC,w).rgb; else c=texture2D(tC,u).rgb;
-          c*=mix(1.,.62+.95*o.z,at); c+=vec3(.55,.62,.72)*smoothstep(.74,1.,o.z+.55*texture2D(rui,p.xz*.05+tp*.012).a-.2)*.16*at; n=normalize(vec3(-o.x*.30*at,1.,-o.y*.30*at));
-          vec3 a=normalize(normalize(lam-p)-d); float es=pow(max(dot(n,a),0.),150.); luz+=CAL*es*(.05+1.1*haz(p))*fz; // el agua solo devuelve un poco: la luz fuerte es la de arriba
-        } else c=texture2D(tC,u).rgb;
-        if(z<2600.) luz+=CAL*haz(P)*(c*9.+.018)*(.22+.78*max(dot(n,normalize(lam-P)),0.))*fz;
+        if(agua(u,z,p)){ float at=1./(1.+D*.0045)*mix(.35,1.,smoothstep(1100.,260.,D)); vec3 o=ola(p.xz); vec3 q=p+vec3(o.x,0.,o.y)*3.6-ojo; float k=dot(q,del); vec2 w=vec2(dot(q,der)/k/h.x*.5+.5,.5-dot(q,arr)/k/h.y*.5); vec3 p2; if(agua(w,lejos(w),p2)) c=texture2D(tC,w).rgb; else c=texture2D(tC,u).rgb;
+          c=min(c,vec3(.17,.14,.23)+c*.25); // sin manchas claras: abajo no alumbra nada
+          float cara=dot(o.xy,normalize(d.xz)); c*=mix(1.,(.50+1.9*o.z)*(1.-.60*clamp(cara,-1.,1.)),min(at*1.5,1.)); c+=vec3(.40,.34,.46)*smoothstep(.46,.80,o.z)*smoothstep(.40,.70,texture2D(rui,p.xz*.045+tp*.01).a+.18*texture2D(rui,p.xz*.21-tp*.02).r)*.38*at; n=normalize(vec3(-o.x*.30*at,1.,-o.y*.30*at));
+          vec3 a=normalize(normalize(lam-p)-d); float es=pow(max(dot(n,a),0.),150.); luz+=CAL*es*.03*fz; // el agua no devuelve el haz: la única luz es la de arriba
+        } else { c=texture2D(tC,u).rgb;
+        if(z<2600.) luz+=CAL*haz(P)*(c*9.+.018)*(.22+.78*max(dot(n,normalize(lam-P)),0.))*fz; }
         luz+=aire(d,D)*.46*fz; vec3 e=normalize(lam-ojo); float q=length(d-e*dot(d,e)), k=pow(abs(dot(normalize((ojo-lam).xz),vec2(sin(an),cos(an)))),140.); luz+=CAL*(exp(-q*70.)*.7+k*(exp(-q*13.)*.95+exp(-abs(dot(d-e,arr))*260.)*exp(-q*5.)*1.2))*fz*step(-40.,D-distance(lam,ojo)); // la linterna, y el destello cuando mira hacia aquí
         c=1.-(1.-min(c,1.))*exp(-luz); c*=1.-.35*dot(v-.5,v-.5); c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c)); gl_FragColor=vec4(c+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5)-.5)*.012,1.); }` }));
     await D.r.compileAsync(new THREE.Mesh(q._mesh.geometry, q.material), new THREE.PerspectiveCamera());

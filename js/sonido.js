@@ -52,7 +52,7 @@ export function crearSonido(ajustes) {
     A = a;
     if (!ac) return;
     const v = vol();
-    lleva(G.general.gain, mudo ? 0 : v.general); lleva(G.motor.gain, v.motor * 0.55); lleva(G.efectos.gain, v.efectos); lleva(G.musica.gain, v.musica * 0.5);
+    lleva(G.general.gain, mudo ? 0 : v.general * (bajo ? 0.4 : 1)); lleva(G.motor.gain, v.motor * 0.55); lleva(G.efectos.gain, v.efectos); lleva(G.musica.gain, v.musica * 0.5);
   }
 
   // rpm 0..1, carga 0..1 (acelerador), velocidad m/s. Con rpm < 0 se apaga (menús).
@@ -110,6 +110,8 @@ export function crearSonido(ajustes) {
     casi: (d, t) => soplo(d, t, 0.35, 3500, 350, 0.45, 'bandpass', 2.5),
     cruce: (d, t) => { soplo(d, t, 1.8, 120, 7000, 0.45, 'bandpass', 2); for (const [i, h] of [220, 330, 440, 660].entries()) nota(d, t + i * 0.09, 1.6, h, h * 1.5, 0.14, 'triangle'); },
     marca: (d, t) => { nota(d, t, 0.06, 1320, 1320, 0.22, 'square'); nota(d, t + 0.08, 0.09, 1760, 1760, 0.22, 'square'); }, // la mira ya tiene a alguien
+    moneda: (d, t) => { nota(d, t, 0.05, 1480, 1480, 0.2, 'square'); nota(d, t + 0.05, 0.16, 1980, 1980, 0.2, 'square'); },
+    caja: (d, t) => { for (const [i, h] of [523, 784, 1047, 1568].entries()) nota(d, t + i * 0.055, 0.2, h, h, 0.24, 'triangle'); soplo(d, t, 0.4, 900, 5200, 0.3, 'bandpass', 1.4); },
     cuenta: (d, t) => nota(d, t, 0.18, 440, 440, 0.35, 'square'),
     salida: (d, t) => nota(d, t, 0.6, 880, 880, 0.4, 'square'),
     victoria: (d, t) => { for (const [i, h, l] of [[0, 392, 0.22], [1, 523, 0.22], [2, 659, 0.22], [3, 784, 0.5], [5, 659, 0.22], [6, 1047, 1.6]]) for (const k of [1, 1.26, 0.5]) nota(d, t + i * 0.13, l * 1.6, h * k, h * k, k === 1 ? 0.3 : 0.13, 'sawtooth'); soplo(d, t + 0.5, 2.6, 900, 1700, 0.3, 'bandpass', 0.6); },
@@ -183,6 +185,7 @@ export function crearSonido(ajustes) {
     if (b) { siguiente = ac.currentTime + 0.05; reloj = setInterval(compas, 60); }
   }
   function silencio(b) { mudo = b; if (ac) ajustar(A); }
+  let bajo = false; function agacha(b) { if (b === bajo) return; bajo = b; if (ac) ajustar(A); } // mientras alguien habla, el juego suena menos
 
-  return { despertar, motor, efecto, lluvia, ambiente: poneAmbiente, musica, silencio, ajustar };
+  return { despertar, motor, efecto, lluvia, ambiente: poneAmbiente, musica, silencio, agacha, ajustar };
 }

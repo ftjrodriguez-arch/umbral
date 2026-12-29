@@ -25,10 +25,12 @@ export function crearHuecos(montadas, niveles, armas) {
   return o;
 }
 
-// Todas las armas que tienes, listas para disparar. Las que van montadas son las mismas fichas que `huecos`: munición y recarga no se cuentan dos veces
+// Todas las armas que tienes, listas para disparar. Las que van montadas son las mismas fichas que `huecos`: munición y recarga no se cuentan dos veces.
+// Las sueltas tardan más en recargar: por eso importa cuáles montas
+export const SUELTA = 2;
 export function crearArsenal(huecos, niveles, armas) {
   const o = {};
-  for (const h of HUECOS) for (const a of armas) if (a.hueco === h && niveles?.[a.id]) o[a.id] = huecos[h]?.arma === a.id ? huecos[h] : crearHuecos({ [h]: a.id }, niveles, armas)[h];
+  for (const h of HUECOS) for (const a of armas) if (a.hueco === h && niveles?.[a.id]) { if (huecos[h]?.arma === a.id) { o[a.id] = huecos[h]; continue; } const f = o[a.id] = crearHuecos({ [h]: a.id }, niveles, armas)[h]; f.recarga *= SUELTA; f.suelta = SUELTA; }
   return o;
 }
 
@@ -159,7 +161,7 @@ export function crearCombate({ armas, trazado, azar }) {
     if (!def) return false;
     const a = armaEnNivel(def, h.nivel);
     h.municion--;
-    h.espera = h.municion > 0 ? a.cadencia : a.recarga;
+    h.espera = h.municion > 0 ? a.cadencia : a.recarga * (h.suelta || 1);
     ev('disparo', a.id, coche.id, null, coche);
     DISPARO[a.tipo](coche, a, coches, blanco && vivo(blanco) ? blanco : null);
     return true;

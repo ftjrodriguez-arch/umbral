@@ -47,8 +47,8 @@ export function crearControles(ajustes) {
     capa.id = 'tactil';
     const N = { ...CORTO, frontal: 'Frontal', techo: 'Techo', trasero: 'Trasera' }, b = (id, nombre) => `<button type="button" data-b="${id}" aria-label="${nombre}">${icono(id)}${N[id] ? `<em>${N[id]}</em>` : ''}</button>`, puntas = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M42 17l8-8 8 8M42 83l8 8 8-8M17 42l-8 8 8 8M83 42l8 8-8 8"/></svg>';
     capa.innerHTML = `<div class="t-zona" aria-label="Joystick: gira a los lados, arriba acelera, abajo frena"><i class="t-guia" data-b="palanca"><i></i>${puntas}</i><i class="t-joy" hidden><i></i>${puntas}</i></div>
-      <div class="t-der">${b('frontal', 'Arma frontal')}${b('techo', 'Arma de techo')}${b('trasero', 'Arma trasera')}${b('mano', 'Freno de mano')}${b('nitro', 'Nitro')}</div>
-      <div class="t-mas"></div>
+      <div class="t-der"><section class="t-armas"><h3>Armas</h3><div class="t-mas"></div><div class="t-fuego">${b('frontal', 'Arma frontal')}${b('techo', 'Arma de techo')}${b('trasero', 'Arma trasera')}</div></section>
+        <section class="t-sis"><h3>Sistemas</h3><div class="t-ex"></div>${b('mano', 'Freno de mano')}${b('nitro', 'Nitro')}</section></div>
       <div class="t-arriba">${b('volver', 'Volver a la pista')}${b('camara', 'Cambiar cámara')}${b('pausa', 'Pausa')}</div>`;
     document.body.append(capa);
     document.body.classList.add('tactil');

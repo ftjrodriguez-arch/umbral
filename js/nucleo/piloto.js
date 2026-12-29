@@ -4,7 +4,7 @@ import { agarreEn } from './fisica.js';
 
 // mejoras: nivel de las piezas de los rivales; ritmo: parte del límite que se atreven a usar; goma: cuánto aflojan delante y aprietan detrás
 // ayuda: cuánto sigue la vía el coche del jugador con las manos quietas; muro: cuánto frena rozarlo. En Fácil se gana casi solo; en las demás hay que girar
-export const DIFICULTAD = { facil: { ayuda: 1, muro: 1, mejoras: 0, ritmo: 0.80, punteria: 0.35, goma: 0.10 }, normal: { ayuda: 0.6, muro: 1.5, mejoras: 2, ritmo: 0.845, punteria: 0.5, goma: 0.10 }, dificil: { ayuda: 0.6, muro: 2, mejoras: 3, ritmo: 0.94, punteria: 0.75, goma: 0.16 } };
+export const DIFICULTAD = { facil: { ayuda: 1, muro: 1, mejoras: 0, ritmo: 0.80, punteria: 0.35, goma: 0.10 }, normal: { ayuda: 0.6, muro: 1.5, mejoras: 2, ritmo: 0.86, punteria: 0.5, goma: 0.10 }, dificil: { ayuda: 0.6, muro: 2, mejoras: 3, ritmo: 0.98, punteria: 0.75, goma: 0.21 } };
 
 export function crearPiloto(nivel, azar, i) {
   return { ...DIFICULTAD[nivel], ritmoPropio: 1 - i * 0.012 + (azar() - 0.5) * 0.02, carril: (azar() - 0.5) * 6, cambio: 2 + azar() * 4, espera: 4 + azar() * 6, atasco: 0, azar };

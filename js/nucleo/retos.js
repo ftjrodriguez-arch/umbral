@@ -8,7 +8,7 @@ const OPERA = {
 };
 const CUENTAS = {
   coches: (p) => Object.keys(p.coches).length,
-  armas: (p) => Object.keys(p.armas).length,
+  armas: (p) => Object.values(p.armas).filter((n) => n > 1).length,
   pistas: (p) => Object.values(p.records).filter((r) => r.vuelta > 0).length,
   copas: (p) => Object.values(p.copas ?? {}).filter((n) => n === 1).length
 };

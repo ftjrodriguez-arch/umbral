@@ -125,6 +125,7 @@ export function crearMenu(raiz, op) {
     if (!im) { im = new Image(); im.alt = ''; im.dataset.v = v; im.src = `fotos/${v}.jpg`; fondo.append(im); }
     im.decode().catch(() => {}).then(() => { for (const x of fondo.children) x.classList.toggle('on', x.dataset.v === v && !viva); });
   }
+  const enHorizontal = (solo) => op.giro?.sirve ? boton('control', (solo ? '' : icono('girar')) + (perfil.ajustes.controles.horizontal ? 'Ver en vertical' : 'Jugar en horizontal'), { v: 'horizontal', clase: 'juntos' }) : '';
   const conmutador = (acc, v, titulo, detalle, on) => `<button type="button" role="switch" class="conm" aria-checked="${!!on}" data-a="${acc}" data-v="${v}"><i></i><span><b>${titulo}</b><small>${detalle}</small></span></button>`;
   const opciones = (etiqueta, acc, lista, actual) => `<div class="opc"><span>${etiqueta}</span><div>${lista.map(([v, n]) => boton(acc, n, { v, pulsado: String(v) === String(actual) })).join('')}</div></div>`;
 
@@ -138,7 +139,7 @@ export function crearMenu(raiz, op) {
     inicio() {
       const p = D.pistas.find((q) => q.id === E.pista), r = perfil.records[p.id];
       return `<div class="inicio"><h1 class="logo"><span>UMBRAL</span></h1><p class="lema">Cruza el túnel. La carretera sigue; el mundo, no.</p>
-      <nav class="principal">${boton('ir', `Correr<small>${p.nombre}</small>`, { v: 'pistas', clase: 'grande' })}<div class="modos">${op.sala ? boton('ir', icono('juntos') + 'Jugar juntos', { v: 'salas', clase: 'juntos' }) : ''}${[['copas', 'copa', 'Campeonato'], ['crono', 'crono', 'Contrarreloj'], ['garaje', 'garaje', 'Garaje'], ['retos', 'retos', 'Retos'], ['controles', 'controles', 'Controles'], ['ajustes', 'ajustes', 'Ajustes']].map(([v, i, n]) => boton('ir', icono(i) + n, { v })).join('')}${op.instalable?.() ? boton('instalar', icono('instalar') + 'Instalar la app') : ''}</div></nav>
+      <nav class="principal">${boton('ir', `Correr<small>${p.nombre}</small>`, { v: 'pistas', clase: 'grande' })}<div class="modos">${enHorizontal()}${op.sala ? boton('ir', icono('juntos') + 'Jugar juntos', { v: 'salas', clase: 'juntos' }) : ''}${[['copas', 'copa', 'Campeonato'], ['crono', 'crono', 'Contrarreloj'], ['garaje', 'garaje', 'Garaje'], ['retos', 'retos', 'Retos'], ['controles', 'controles', 'Controles'], ['ajustes', 'ajustes', 'Ajustes']].map(([v, i, n]) => boton('ir', icono(i) + n, { v })).join('')}${op.instalable?.() ? boton('instalar', icono('instalar') + 'Instalar la app') : ''}</div></nav>
       ${almacen ? '' : '<p class="nota">Este navegador no deja guardar: la partida se perderá al cerrar.</p>'}${saldo()}</div>
       <section class="mapas t-${p.tema}" aria-label="Mapas"><div class="elegido">${trazo(p)}<div><h2>${p.nombre}</h2><b>${p.condicion}</b><p>${p.resumen}</p><small>${r?.vuelta ? 'Mejor vuelta ' + tiempoTxt(r.vuelta) : 'Sin marca'}</small></div></div>
         <div class="tira">${D.pistas.map((q) => `<button type="button" class="t-${q.tema}" data-a="pista" data-v="${q.id}" aria-pressed="${q.id === E.pista}"><img src="fotos/${q.id}_mini.jpg" alt="" width="320" height="180"><span>${q.nombre}</span></button>`).join('')}</div></section>`;
@@ -160,6 +161,7 @@ export function crearMenu(raiz, op) {
       return `${cab}<div class="panel lista"><h2>${S.gente.length === 1 ? '1 jugador' : S.gente.length + ' jugadores'} · código <b class="cod">${esc(S.codigo)}</b></h2>${manda ? invita : ''}
         <div class="pilotos">${S.gente.map((g, i) => { const c = D.coches.find((x) => x.id === g.coche) || D.coches[0]; return `<div class="fila piloto${g.id === S.yo ? ' sel' : ''}" style="--c:${c.colores[i % c.colores.length]}"><em>${i + 1}</em><div class="nombre"><b>${esc(g.nombre)}${g.id === S.yo ? ' <i>tú</i>' : ''}</b><small>${c.nombre}</small></div></div>`; }).join('')}${S.gente.length < 8 ? `<div class="fila piloto libre"><em>${S.gente.length + 1}</em><div class="nombre"><b>Esperando<i>.</i><i>.</i><i>.</i></b><small>Sitio libre</small></div></div>` : ''}</div>
         <div class="opc"><span>Tu vehículo</span>${pasa('miCoche', nombreDe(D.coches, S.coche), 'Vehículo')}</div>${opciones('Cámara', 'vista', CAMARAS, perfil.ajustes.imagen.vista)}
+        ${conmutador('voz', '', 'Hablar con la sala', S.voz ? 'Tu micrófono está abierto: todos te oyen' : 'Tu micrófono está cerrado. Mejor con auriculares', S.voz)}${S.vozMal ? `<p class="nota" role="alert">${esc(S.vozMal)}</p>` : ''}
         ${manda ? `<div class="opc"><span>Pista</span>${pasa('otraPista', nombreDe(D.pistas, E.pista), 'Pista')}</div>${opciones('Vueltas', 'vueltas', [1, 2, 3, 5].map((v) => [v, v]), E.vueltas)}${opciones('Rivales', 'rivales', [0, 3, 5, 7].map((v) => [v, v]), E.rivales)}${opciones('Dificultad', 'dificultad', [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], E.dificultad)}${conmutador('cruce', '', 'Cruzar de mundo', 'El túnel cambia el escenario', E.cruce)}
           ${boton('empezarSala', S.gente.length > 1 ? 'Empezar' : 'Empezar (estás solo)', { clase: 'grande' })}` : `<p class="nota">Cuando estéis todos, ${esc(jefe.nombre)} empieza la carrera.</p>${invita}`}
         <p class="nota">Todos corren con las mismas mejoras y armas. Sin premio, récord ni retos.</p></div>`;
@@ -310,6 +312,7 @@ export function crearMenu(raiz, op) {
         conmutador('imagen', 'sacudida', 'Sacudida de cámara', 'Los golpes y el nitro mueven la vista', a.imagen.sacudida);
       else if (E.ajustes === 'sonido') cuerpo = ['general', 'motor', 'efectos', 'musica'].map((k) => desliza('sonido.' + k, { general: 'General', motor: 'Motor', efectos: 'Efectos', musica: 'Música' }[k], 0, 1, 0.05, pct)).join('');
       else if (E.ajustes === 'controles') cuerpo = opciones('Juego con', 'enQue', [['movil', 'Teléfono'], ['pc', 'Teclado'], ['mando', 'Mando']], E.enQue) + (E.enQue === 'movil' ? tactilHtml(a.controles.tactil) : '') +
+        (E.enQue === 'movil' ? conmutador('control', 'horizontal', 'Siempre en horizontal', 'El juego se ve acostado aunque el teléfono tenga el giro bloqueado', a.controles.horizontal) : '') +
         conmutador('control', 'autoAcelerar', 'Acelerar solo', 'Solo frenas y giras', a.controles.autoAcelerar) +
         conmutador('control', 'ayudaGiro', 'Ayuda en las curvas', 'Sigue la vía, evita volantazos y frena si entras pasado. Ayuda más en Fácil', a.controles.ayudaGiro) +
         (E.enQue === 'mando' ? '<p class="nota">Gatillos para acelerar y frenar, A nitro, B freno de mano, X / Y / RB armas, LB mirar atrás. Con dos jugadores y un solo mando, el mando es del jugador 2.</p>' : E.enQue === 'movil' ? '' : `<p>Toca una acción y pulsa la tecla que quieras.</p><div class="teclas">${Object.entries({ ...ACCIONES, frontal: 'Disparo frontal', techo: 'Misiles y cohetes', trasero: 'Minas y aceite' }).map(([k, n]) => `<div><span>${n}</span>${boton('tecla', E.escuchando === k ? 'Pulsa una tecla…' : a.controles.teclas[k].map(nombreTecla).join(' · '), { v: k, etiqueta: `${n}: cambiar tecla` })}</div>`).join('')}</div>${boton('teclasDeSerie', 'Teclas de serie')}<p class="nota">Dos jugadores. Jugador 1: WASD, Mayús nitro, Espacio freno de mano, F G H armas, C cámara, R volver. Jugador 2: flechas, L nitro, M freno de mano, K O P armas, U cámara, Retroceso volver. Con un mando, es del jugador 2; con dos, uno para cada uno.</p>`);
@@ -323,7 +326,7 @@ export function crearMenu(raiz, op) {
       return `${cabecera('Ajustes')}${pestanas('ajustes', [['camara', 'Cámara'], ['imagen', 'Imagen'], ['sonido', 'Sonido'], ['controles', 'Controles'], ['efectos', 'Efectos'], ['partida', 'Partida']], E.ajustes)}<div class="panel lista">${cuerpo}</div>`;
     },
 
-    pausa: () => `<div class="centro">${cabecera('Pausa', false)}<nav class="principal">${boton('reanudar', 'Reanudar', { clase: 'grande' })}${info.duo ? '' : opciones('Cámara', 'vista', CAMARAS, perfil.ajustes.imagen.vista)}${info.wifi ? '' : boton('reiniciar', 'Reiniciar')}${boton('ir', 'Controles', { v: 'controles' })}${boton('ir', 'Ajustes', { v: 'ajustes' })}${boton('salir', info.wifi ? 'Salir de la carrera' : 'Salir al menú')}</nav></div>`,
+    pausa: () => `<div class="centro">${cabecera('Pausa', false)}<nav class="principal">${boton('reanudar', 'Reanudar', { clase: 'grande' })}${info.duo ? '' : opciones('Cámara', 'vista', CAMARAS, perfil.ajustes.imagen.vista)}${info.wifi ? boton('voz', S.voz ? 'Cerrar micrófono' : 'Hablar con la sala') : ''}${enHorizontal(true)}${info.wifi ? '' : boton('reiniciar', 'Reiniciar')}${boton('ir', 'Controles', { v: 'controles' })}${boton('ir', 'Ajustes', { v: 'ajustes' })}${boton('salir', info.wifi ? 'Salir de la carrera' : 'Salir al menú')}</nav></div>`,
 
     resultado() {
       const t = info.tabla || [], d = info.desglose || { lineas: [], total: 0 }, modo = info.modo || 'carrera';
@@ -396,7 +399,7 @@ export function crearMenu(raiz, op) {
   function preguntarJefe(o, sigue) { pide = { def: jefePara(D, { copa: o.copa?.id, dificultad: E.dificultad, pista: E.pista }), copa: o.copa, duo: o.duo, trasCarrera: pantalla === 'resultado', sala: o.sala, volver: o.sala ? 'sala' : o.copa ? 'copas' : 'pistas', sigue }; abrir('jefe', { ...info, perfil: undefined }); }
   const ACC = {
     conJefe: (v) => pide.sigue(!!v),
-    nombre: () => {}, codigo: () => {}, crearSala: () => unirse('crea'), unirse: (v) => unirse('entra', v), conCodigo: () => unirse('entra', raiz.querySelector('[data-a=codigo]').value.trim().toUpperCase()),
+    voz: () => op.sala.habla(), nombre: () => {}, codigo: () => {}, crearSala: () => unirse('crea'), unirse: (v) => unirse('entra', v), conCodigo: () => unirse('entra', raiz.querySelector('[data-a=codigo]').value.trim().toUpperCase()),
     instalar: () => { op.instalar().then((hecho) => { if (!hecho) abrir('instalar'); else pintar(); }); },
     miCoche: (v) => { S.coche = otro(D.coches, S.coche, v); presentar(); vitrina(); pintar(); }, otraPista: (v) => { E.pista = otro(D.pistas, E.pista, v); pintar(); },
     empezarSala: () => preguntarJefe({ sala: true }, (jefe) => { abrir('sala'); op.sala.empieza({ pista: E.pista, vueltas: E.vueltas, rivales: E.rivales, dificultad: E.dificultad, cruce: E.cruce, jefe }); }),
@@ -564,7 +567,7 @@ export function crearMenu(raiz, op) {
   avisarAjustes();
   function sala(o) {
     Object.assign(S, o); if (o.codigo || o.aviso) S.invita = ''; if (o.yo && S.invita && S.nombre.trim()) unirse('entra', S.invita); if (o.gente) S.jefe = o.gente[0]?.nombre;
-    if (pantalla === 'salas' && S.codigo) abrir('sala'); else if (pantalla === 'sala' && !S.codigo) abrir('salas'); else if (pantalla === 'sala' || pantalla === 'salas') { pintar(); vitrina(); }
+    if (pantalla === 'salas' && S.codigo) abrir('sala'); else if (pantalla === 'sala' && !S.codigo) abrir('salas'); else if (pantalla === 'sala' || pantalla === 'salas' || pantalla === 'pausa' && 'voz' in o) { pintar(); vitrina(); }
   }
   return { abrir, cerrar, sala, plano, avisaPortada: () => { if (pantalla === 'inicio' && asoma) ponerFondo(); }, get viva() { return viva && pantalla === 'inicio'; }, get abierta() { return !!pantalla; }, get pantalla() { return pantalla; }, get pista() { return E.pista; }, get tapado() { return !fondo.hidden && !!fondo.querySelector('.on'); } };
 }

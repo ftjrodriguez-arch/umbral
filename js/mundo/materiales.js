@@ -183,11 +183,12 @@ const TIPOS = {
     float par=texture2D(uParches,vec2(S/uLargo,D/(2.*uMitad)+.5)).r; par=smoothstep(.25,.7,par+(r2-.5)*.5*fRuido);
     vec3 col=aBase*mix(1.,.66+.4*r1+.3*r2,fRuido)*mix(1.,.72+.56*r3,fRuido);
     col*=mix(1.,.7,(1.-smoothstep(.0,.35,gri))*fRuido*smoothstep(.45,.6,r1));
-    float carril=abs(fract((D+uMitad)/(uMitad*.5)-.5)*2.-1.); // rodadas oscuras
+    float ca=uMitad>10.?(uMitad-.35)/3.:uMitad*.5, carril=abs(fract((D+uMitad)/ca-.5)*2.-1.); // rodadas oscuras
     col*=1.-.22*aPar.w*fRuido*smoothstep(.5,.15,abs(carril-.5));
     float aa=max(fwidth(D),.008);
     float lin=1.-smoothstep(.07,.07+aa,abs(abs(D)-(uMitad-.35)));
-    lin=max(lin,(1.-smoothstep(.065,.065+aa,abs(D)))*step(fract(S/9.),.45));
+    if(uMitad>10.){ float q=abs(D), k=min(abs(q-ca),abs(q-2.*ca)); lin=max(lin,max((1.-smoothstep(.075,.075+aa,k))*step(fract(S/9.),.45),1.-smoothstep(.07,.07+aa,abs(q-.17)))); } // seis carriles, con doble línea en medio
+    else lin=max(lin,(1.-smoothstep(.065,.065+aa,abs(D)))*step(fract(S/9.),.45));
     if(aCebra>0.){ float q=mod(S,aCebra); lin=mix(lin,smoothstep(.5+aa,.5-aa,abs(fract(D/1.3)-.5)*2.)*step(abs(D),uMitad-.7),step(q,3.8)); lin=max(lin,step(abs(q-aCebra+1.2),.22)*step(abs(D),uMitad-.7)); } // paso de cebra y línea de parada
     lin*=mix(1.,smoothstep(.28,.5,r2*.6+r3*.5+aPar.z),fRuido);
     col=mix(col,aLinea,lin*.9);

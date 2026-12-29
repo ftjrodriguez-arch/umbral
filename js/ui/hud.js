@@ -1,6 +1,7 @@
 // hud.js — Información en carrera. Solo toca el DOM cuando un valor cambia.
 import { icono, TIPO_ARMA, CORTO, mapaSvg } from './iconos.js';
 import { HUECOS } from '../nucleo/garaje.js';
+const esSistema = (a) => ['pulso', 'escudo'].includes(a.arma); // no apuntan a nadie: van con el nitro y el freno
 
 const tiempoTxt = (t) => { if (!(t >= 0)) return '—'; const c = Math.floor(t * 100); return `${Math.floor(c / 6000)}:${String(Math.floor(c / 100) % 60).padStart(2, '0')}.${String(c % 100).padStart(2, '0')}`; };
 export { tiempoTxt };
@@ -47,9 +48,9 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
   function montarArmas(huecos, arsenal) {
     document.body.classList.toggle('sin-armas', !HUECOS.some((h) => huecos?.[h])); // contrarreloj: nada que enseñar
     if (arsenal) { // todas las que tienes, cada una con su botón: se toca y dispara
-      const L = Object.values(arsenal), mas = document.querySelector('#tactil .t-mas'), sueltas = L.filter((a) => !HUECOS.some((h) => huecos[h] === a)); armas.innerHTML = L.map((a) => `<button type="button" tabindex="-1" class="h-arma a-${TIPO_ARMA[a.arma]}">${icono(TIPO_ARMA[a.arma])}<span>${a.nombre}</span><b></b><u></u></button>`).join('');
-      if (mas) mas.innerHTML = sueltas.map((a) => `<button type="button" class="a-${TIPO_ARMA[a.arma]}" aria-label="${a.nombre}">${icono(TIPO_ARMA[a.arma])}<b></b><em>${CORTO[a.arma]}</em></button>`).join('');
-      casillas = L.map((a, i) => { const c = armas.children[i], h = HUECOS.find((k) => huecos[k] === a); let t = h ? document.querySelector(`#tactil [data-b=${h}]`) : mas?.children[sueltas.indexOf(a)]; if (t && h) { t.innerHTML = icono(TIPO_ARMA[a.arma]) + `<b></b><em>${CORTO[a.arma]}</em>`; t.classList.remove('vacio'); for (const k of [...t.classList]) if (k.startsWith('a-')) t.classList.remove(k); t.classList.add('a-' + TIPO_ARMA[a.arma]); } deArma?.(c, a.arma); if (t && !h) deArma?.(t, a.arma); return { a, c, t, b: c.querySelector('b'), u: c.querySelector('u'), v: '', f: -1 }; });
+      const L = Object.values(arsenal).sort((a, b) => esSistema(a) - esSistema(b)), mas = document.querySelector('#tactil .t-mas'), sis = document.querySelector('#tactil .t-ex'), boton = (a) => `<button type="button" data-arma="${a.arma}" class="a-${TIPO_ARMA[a.arma]}" aria-label="${a.nombre}">${icono(TIPO_ARMA[a.arma])}<b></b><em>${CORTO[a.arma]}</em></button>`, sueltas = L.filter((a) => !HUECOS.some((h) => huecos[h] === a)); armas.innerHTML = L.map((a) => `<button type="button" tabindex="-1" class="h-arma a-${TIPO_ARMA[a.arma]}${esSistema(a) ? ' sis' : ''}">${icono(TIPO_ARMA[a.arma])}<span>${a.nombre}</span><b></b><u></u></button>`).join('');
+      if (mas) { mas.innerHTML = sueltas.filter((a) => !esSistema(a)).map(boton).join(''); sis.innerHTML = sueltas.filter(esSistema).map(boton).join(''); }
+      casillas = L.map((a, i) => { const c = armas.children[i], h = HUECOS.find((k) => huecos[k] === a); let t = h ? document.querySelector(`#tactil [data-b=${h}]`) : document.querySelector(`#tactil [data-arma=${a.arma}]`); if (t && h) { t.innerHTML = icono(TIPO_ARMA[a.arma]) + `<b></b><em>${CORTO[a.arma]}</em>`; t.classList.remove('vacio'); for (const k of [...t.classList]) if (k.startsWith('a-')) t.classList.remove(k); t.classList.add('a-' + TIPO_ARMA[a.arma]); } deArma?.(c, a.arma); if (t && !h) deArma?.(t, a.arma); return { a, c, t, b: c.querySelector('b'), u: c.querySelector('u'), v: '', f: -1 }; });
       for (const h of HUECOS) if (!huecos[h]) { const t = document.querySelector(`#tactil [data-b=${h}]`); if (t) { t.innerHTML = icono(h) + '<b></b><em>Vacío</em>'; t.classList.add('vacio'); } }
       return;
     }
@@ -105,7 +106,7 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
       if ((tOrden -= dt) <= 0 || e.puesto !== tPuesto) {
         tOrden = 0.25; tPuesto = e.puesto; const o = e.orden || [];
         while (filas.length < o.length) { const li = document.createElement('li'); li.dataset.n = filas.length + 1; tabla.append(li); filas.push({ li, v: '' }); }
-        filas.forEach((f, i) => { const c = o[i], v = `${c.nombre}${c === e.jugador ? ' yo' : ''}`; if (v !== f.v) { f.v = v; f.li.textContent = c.nombre; f.li.classList.toggle('yo', c === e.jugador); } });
+        filas.forEach((f, i) => { const c = f.c = o[i], v = `${c.nombre}${c === e.jugador ? ' yo' : ''}`; if (v !== f.v) { f.v = v; f.li.textContent = c.nombre; f.li.classList.toggle('yo', c === e.jugador); } });
       }
       if (tCuenta > 0 && (tCuenta -= dt) <= 0) $('.h-cuenta').textContent = '';
     },
@@ -114,11 +115,12 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
       const j = $('.h-jefe'), v = nombre ? Math.round(Math.max(0, f) * 100) : -1; if (ultimo.jefe === v && ultimo.furia === furia) return; ultimo.jefe = v; ultimo.furia = furia;
       j.hidden = !nombre; if (!nombre) return; j.firstChild.textContent = nombre; j.querySelector('u').style.transform = `scaleX(${v / 100})`; j.setAttribute('aria-valuenow', v); j.classList.toggle('furia', furia);
     },
+    habla(ids) { for (const f of filas) f.li.classList.toggle('habla', ids.includes(f.c?.humano)); }, // quién está hablando
     // Uno cada vez, y los de puntos («leve») no quitan de en medio a los importantes
     // Mira sobre el coche marcado. x, y y lado en píxeles; f: de 0 (apuntando) a 1 (marcado). Sin nombre, se esconde
     mira(nombre, x, y, lado, f, m) {
-      const q = $('.h-mira'); if (q.hidden === !!nombre) q.hidden = !nombre; if (!nombre) return; q.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; const l = Math.round(lado * (1.5 - 0.5 * f)); if (ultimo.miraL !== l) { ultimo.miraL = l; q.style.setProperty('--l', l + 'px'); }
-      q.classList.toggle('fija', f >= 1); if (ultimo.miraN !== nombre) { ultimo.miraN = nombre; q.querySelector('b').textContent = nombre; } const t = (f >= 1 ? 'MARCADO · ' : '') + m + ' m'; if (ultimo.miraT !== t) { ultimo.miraT = t; q.querySelector('i').textContent = t; }
+      const q = $('.h-mira'); if (q.hidden === !!nombre) { q.hidden = !nombre; if (!nombre) document.body.classList.remove('marcado'); } if (!nombre) return; q.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; const l = Math.round(lado * (1.5 - 0.5 * f)); if (ultimo.miraL !== l) { ultimo.miraL = l; q.style.setProperty('--l', l + 'px'); }
+      q.classList.toggle('fija', f >= 1); document.body.classList.toggle('marcado', f >= 1); if (ultimo.miraN !== nombre) { ultimo.miraN = nombre; q.querySelector('b').textContent = nombre; } const t = (f >= 1 ? 'MARCADO · ' : '') + m + ' m'; if (ultimo.miraT !== t) { ultimo.miraT = t; q.querySelector('i').textContent = t; }
     },
     aviso(titulo, detalle = '', clase = '') {
       const hay = avisos.firstChild; if (clase === 'leve' && hay && !hay.classList.contains('leve')) return;

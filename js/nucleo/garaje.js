@@ -15,7 +15,7 @@ export const TECLAS = {
 export const ajustesNuevos = () => ({
   imagen: { calidad: 'alta', escala: 1, desenfoque: true, sacudida: true, suavizar: false, fov: 68, vista: 0 },
   sonido: { general: 0.8, motor: 0.7, efectos: 0.8, musica: 0.35 },
-  controles: { autoAcelerar: false, ayudaGiro: true, teclas: structuredClone(TECLAS), tactil: { palanca: 'semi', zurdo: false, nombres: true, sitios: {} } },
+  controles: { autoAcelerar: false, horizontal: false, ayudaGiro: true, teclas: structuredClone(TECLAS), tactil: { palanca: 'semi', zurdo: false, nombres: true, sitios: {} } },
   efectos: Object.fromEntries(EFECTOS.map((e) => [e, true]))
 });
 
@@ -27,13 +27,13 @@ export function sitiosLegibles(s) {
 // Cambiar la palanca de lado lleva los botones al otro
 export const espejo = (s) => Object.fromEntries(Object.entries(s).map(([o, q]) => [o, Object.fromEntries(Object.entries(q).map(([id, [x, y, k]]) => [id, [['volver', 'camara', 'pausa'].includes(id) ? x : 1 - x, y, k]]))]));
 
-// Con esto sale todo el mundo: un arma por hueco, para que siempre haya algo que disparar
+// Con esto sale todo el mundo: un arma montada por hueco, y las demás sueltas pero a mano. En el garaje se elige cuáles van montadas (recargan antes) y se mejoran
 const DE_SERIE = { frontal: 'ametralladora', techo: 'misil', trasero: 'mina' };
 const cocheNuevo = () => ({ color: null, neumatico: 'calle', neumaticos: ['calle'], mejoras: {}, huecos: { ...DE_SERIE } });
 
 export const perfilNuevo = (datos) => ({
   v: 1, dinero: datos?.mejoras?.dineroInicial ?? 1500, coche: 'cuna', coches: { cuna: cocheNuevo() },
-  armas: { ametralladora: 1, misil: 1, mina: 1 }, records: {}, ajustes: ajustesNuevos(),
+  armas: Object.fromEntries((datos?.armas?.map((a) => a.id) || Object.values(DE_SERIE)).map((id) => [id, 1])), records: {}, ajustes: ajustesNuevos(),
   copa: null, copas: {}, retos: {}, jefes: {}
 });
 
@@ -177,6 +177,7 @@ export function desglosePremio(resultado, datos) {
   else pon('Contrarreloj', R.solo);
   pon('Vueltas', (r.vueltas || 0) * R.porVuelta);
   pon('Puntos de estilo', Math.min((r.puntos || 0) * R.porPuntos, R.topePuntos)); // con tope: una cadena larga no vale más que ganar
+  pon('Monedas', Math.min(r.monedas || 0, R.topePuntos));
   if (r.record) pon('Récord de vuelta', R.porRecord);
   return { lineas, total: lineas.reduce((a, l) => a + l[1], 0) };
 }

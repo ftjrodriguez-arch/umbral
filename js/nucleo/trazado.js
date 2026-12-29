@@ -75,7 +75,7 @@ export function crearTrazado(def) {
   const islas = (def.islas || []).map((q) => ({ s: q.f * largo, largo: q.largo, d: q.d, medio: q.ancho / 2 }));
   const isla = (s) => { for (const q of islas) { const u = dif(s, q.s); if (u > 0 && u < q.largo) return { d: q.d, w: q.medio * Math.sqrt(Math.min(1, u / 22, (q.largo - u) / 22)), q }; } return null; };
   // Aparta un carril de la isleta que viene (hasta `ve` metros), por el lado en que ya está
-  const esquiva = (s, d, hueco, ve = 0) => { for (const q of islas) { const u = dif(s, q.s); if (u > -ve && u < q.largo + 4 && Math.abs(d - q.d) < q.medio + hueco) return q.d + (d < q.d ? -1 : 1) * (q.medio + hueco); } return d; };
+  const esquiva = (s, d, hueco, ve = 0) => { for (const q of R.estorbos.length ? [...islas, ...R.estorbos] : islas) { if (q.falta > 0) continue; const u = dif(s, q.s); if (u > -ve && u < q.largo + 4 && Math.abs(d - q.d) < q.medio + hueco) return q.d + (d < q.d ? -1 : 1) * (q.medio + hueco); } return d; };
   const enS = (v, s) => { const q = vuelta(s) / paso, i = Math.floor(q) % n, f = q - Math.floor(q); return v[i] + (v[(i + 1) % n] - v[i]) * f; };
   const metros = (s, d) => { const a = Math.abs(d); return a <= borde ? d * enS(anc, s) : Math.sign(d) * (borde * enS(anc, s) + a - borde); }, altura = (s, d) => enS(y, s) + metros(s, d) * enS(per, s) + altRampa(s, d);
   const punto = (s, d = 0, o = {}) => {
@@ -93,6 +93,7 @@ export function crearTrazado(def) {
   };
   // Donde la vía pasa por encima de sí misma: sitio y altura de la de arriba. Nada del decorado puede atravesarla
   const cruces = []; for (let i = 0; i < n; i += 3) for (let j = i + 60; j < n; j += 3) if (Math.abs(dif(i * paso, j * paso)) > 120 && Math.hypot(x[i] - x[j], z[i] - z[j]) < 5 && !cruces.some((c) => Math.hypot(c.x - x[i], c.z - z[i]) < 40)) cruces.push({ x: x[i], z: z[i], alto: Math.max(y[i], y[j]), s: (y[i] < y[j] ? i : j) * paso });
-  return { def, n, paso, largo, x, y, z, tx, tz, cur, per, pend, ancho, medio, borde, tunel, enTunel, rampas, parches, parche, vuelta, dif, enS, altura, altRampa, punto, cercano, islas, isla, esquiva, cruces, ancha: (s) => enS(anc, s),
+  const R = { estorbos: [], def, n, paso, largo, x, y, z, tx, tz, cur, per, pend, ancho, medio, borde, tunel, enTunel, rampas, parches, parche, vuelta, dif, enS, altura, altRampa, punto, cercano, islas, isla, esquiva, cruces, ancha: (s) => enS(anc, s),
     curvatura: (s) => enS(cur, s) };
+  return R; // estorbos: rocas sueltas que también se esquivan; las pone nucleo/cajas.js
 }

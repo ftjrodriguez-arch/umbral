@@ -27,9 +27,10 @@ export function aplicaTrafico(c, a) {
 
 // El servidor presenta a los aparatos y guarda la sala. Las posiciones y los tiros van directos de uno a otro (WebRTC, dentro de la propia wifi);
 // con quien no se logre el enlace directo, pasan por el servidor. al: una función por tipo de mensaje; al.corte() si se pierde el enlace
-const DIRECTO = { e: 'v', tr: 'v', tiro: 'r' }; // v: rápido, lo perdido no se repite · r: seguro
-export function crearRed(al, servidor) {
-  let ws = null, quiere = false, tP = 0; const pares = new Map(), envia = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
+const DIRECTO = { e: 'v', tr: 'v', tiro: 'r', caja: 'r' }; // v: rápido, lo perdido no se repite · r: seguro
+// paradas: servidores que dicen a cada aparato su dirección en internet (STUN); hacen falta cuando cada uno está en su casa. No ven la partida ni la voz
+export function crearRed(al, servidor, paradas = []) {
+  let ws = null, quiere = false, tP = 0, micro = null; const pares = new Map(), envia = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
   const R = {
     yo: 0, codigo: '', ficha: {}, viaje: 0.04,
     get directos() { return [...pares.values()].filter((p) => p.v.readyState === 'open').length; },
@@ -37,24 +38,28 @@ export function crearRed(al, servidor) {
     cierra() { quiere = false; R.codigo = ''; ws?.close(); },
     entra(t, codigo) { envia({ t, c: codigo, ...R.ficha }); },
     deja() { R.codigo = ''; envia({ t: 'deja' }); suelta(); },
+    // La voz: cada enlace lleva un canal de audio desde el principio; abrir el micrófono solo le pone la señal
+    micro(pista) { micro = pista; for (const p of pares.values()) p.voz?.sender.replaceTrack(pista).catch(() => {}); },
+    niveles() { return [...pares].map(([id, p]) => [id, p.voz?.receiver.getSynchronizationSources?.()[0]?.audioLevel || 0]); },
     manda(m) {
       const via = DIRECTO[m.t]; if (!via) { envia(m); return; }
       const a = [], txt = JSON.stringify(m); for (const [id, p] of pares) if (p[via].readyState !== 'open') a.push(id); else if (via === 'r' || p.v.bufferedAmount < 20000) p[via].send(txt); // con la wifi atascada, las posiciones viejas sobran
       if (a.length && (via === 'r' || ws?.bufferedAmount < 20000)) envia({ ...m, a });
     },
   };
-  const suelta = (quedan = []) => { for (const [id, p] of pares) if (!quedan.includes(id)) { pares.delete(id); p.pc?.close(); } };
+  const suelta = (quedan = []) => { al.calla?.(quedan); for (const [id, p] of pares) if (!quedan.includes(id)) { pares.delete(id); p.pc?.close(); } };
   function par(id) {
     const cerrado = { readyState: 'closed' }, p = { v: cerrado, r: cerrado }; pares.set(id, p); if (!window.RTCPeerConnection) return p;
-    const pc = p.pc = new RTCPeerConnection(); p.v = pc.createDataChannel('v', { negotiated: true, id: 0, maxRetransmits: 0 }); p.r = pc.createDataChannel('r', { negotiated: true, id: 1 });
+    const pc = p.pc = new RTCPeerConnection({ iceServers: paradas.map((urls) => ({ urls })) }); pc.ontrack = (ev) => al.voz?.(id, ev.track); if (R.yo < id) canta(p, pc.addTransceiver('audio', { direction: 'sendrecv' })); p.v = pc.createDataChannel('v', { negotiated: true, id: 0, maxRetransmits: 0 }); p.r = pc.createDataChannel('r', { negotiated: true, id: 1 });
     p.v.onmessage = p.r.onmessage = (ev) => { const m = JSON.parse(ev.data); if (Object.hasOwn(DIRECTO, m.t)) al[m.t]({ ...m, de: id }, 0.03); };
     pc.onicecandidate = (ev) => { if (ev.candidate) envia({ t: 'rtc', a: [id], c: ev.candidate }); };
     if (R.yo < id) pc.setLocalDescription().then(() => envia({ t: 'rtc', a: [id], d: pc.localDescription })).catch(() => {});
     return p;
   }
+  const canta = (p, tr) => { if (!tr) return; p.voz = tr; tr.direction = 'sendrecv'; if (micro) tr.sender.replaceTrack(micro).catch(() => {}); };
   async function presenta(m) {
     const { pc } = pares.get(m.de) || par(m.de); if (!pc) return;
-    try { if (m.d) { await pc.setRemoteDescription(m.d); if (m.d.type === 'offer') { await pc.setLocalDescription(); envia({ t: 'rtc', a: [m.de], d: pc.localDescription }); } } else await pc.addIceCandidate(m.c); } catch { /* sin enlace directo: seguirá por el servidor */ }
+    try { if (m.d) { await pc.setRemoteDescription(m.d); if (m.d.type === 'offer') { canta(pares.get(m.de), pc.getTransceivers()[0]); await pc.setLocalDescription(); envia({ t: 'rtc', a: [m.de], d: pc.localDescription }); } } else await pc.addIceCandidate(m.c); } catch { /* sin enlace directo: seguirá por el servidor */ }
   }
   function conecta() {
     const w = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${servidor}/sala`);
