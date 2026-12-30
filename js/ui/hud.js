@@ -24,19 +24,20 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
   <div class="h-mira" hidden><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 30V6h24M70 6h24v24M94 70v24H70M30 94H6V70"/><circle class="m-fija" cx="50" cy="50" r="62" pathLength="1"/></svg><b></b><i></i></div>
   <div class="h-avisos" aria-live="polite"></div>
   <div class="h-contra">SENTIDO CONTRARIO</div>
+  <div class="h-viendo" hidden></div>
   <svg class="h-mapa" viewBox="0 0 100 100" role="img" aria-label="Mapa de la pista">
     <path class="m-fondo" d="${m.todo}Z"/><path class="m-base" d="${m.todo}Z"/><path class="m-va" d="${m.todo}Z" pathLength="1" stroke-dasharray="${VA / trazado.largo} ${1 - VA / trazado.largo}"/><path class="m-tunel" d="${m.tunel}"/>
     <path class="m-meta" d="M${m.meta.x - 2.5} ${m.meta.y}h5M${m.meta.x} ${m.meta.y - 2.5}v5"/><g class="m-coches"></g></svg>
   <div class="h-armas"></div>
   <div class="h-velo"><svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><g class="v-rayas">${rayas()}</g></svg>
-    <div class="h-vida" role="meter" aria-label="Vida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>BLINDAJE</span><div><u data-k="vida"></u></div></div>
+    <div class="h-vida" role="meter" aria-label="Vida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span><em class="h-vidas" hidden><i></i><i></i><i></i></em>BLINDAJE</span><div><u data-k="vida"></u></div></div>
     <div class="v-num"><b data-k="kmh">0</b><span><i data-k="marcha">1</i><small>km/h</small></span></div>
     <div class="h-nitro"><span>NITRO</span><div><u data-k="nitro"></u></div></div></div>
   <div class="h-cuenta" aria-live="assertive"></div><div class="h-destello"></div><div class="h-win" role="status"></div>`;
 
   const $ = (s) => raiz.querySelector(s), k = {}, ultimo = {};
   for (const n of raiz.querySelectorAll('[data-k]')) k[n.dataset.k] = n;
-  const rayitas = [...raiz.querySelectorAll('.v-rayas line')], avisos = $('.h-avisos'), capaCoches = $('.m-coches'), armas = $('.h-armas');
+  const marcas = $('.h-vidas'), viendo = $('.h-viendo'), rayitas = [...raiz.querySelectorAll('.v-rayas line')], avisos = $('.h-avisos'), capaCoches = $('.m-coches'), armas = $('.h-armas');
   const puntosMapa = [], filas = [], tabla = $('.h-orden'); let tOrden = 0, tPuesto = 0, tMapa = 0;
   let firmaArmas = '', casillas = [], rayasOn = -1, tCuenta = 0;
   const texto = (n, v) => { if (ultimo[n] !== v) { ultimo[n] = v; k[n].textContent = v; } };
@@ -70,6 +71,8 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
       texto('puesto', e.puesto); texto('de', e.total); raiz.classList.toggle('solo', e.total < 2);
       texto('kmh', Math.round(e.kmh)); texto('marcha', e.marcha); barra('nitro', e.nitro); barra('vida', e.vida); if (!segundo && ultimo.nitro !== ultimo.ani) { ultimo.ani = ultimo.nitro; document.querySelector('#tactil [data-b=nitro]')?.style.setProperty('--f', ultimo.nitro); } raiz.classList.toggle('sin-puntos', !(e.puntos > 0));
       const pv = Math.round(Math.max(0, e.vida) * 100); if (pv !== ultimo.pv) { ultimo.pv = pv; k.vida.closest('[role=meter]').setAttribute('aria-valuenow', pv); }
+      if (e.vidas !== ultimo.vidas) { ultimo.vidas = e.vidas; marcas.hidden = e.vidas === undefined; [...marcas.children].forEach((n, i) => n.classList.toggle('off', i >= e.vidas)); k.vida.closest('[role=meter]').setAttribute('aria-label', e.vidas === undefined ? 'Vida' : `Vida. Quedan ${e.vidas} vidas`); raiz.classList.toggle('eliminado', e.vidas === 0); }
+      if (e.viendo !== ultimo.viendo) { ultimo.viendo = e.viendo; viendo.hidden = !e.viendo; viendo.textContent = 'Eliminado · viendo a ' + e.viendo; }
       raiz.classList.toggle('herido', e.vida < 0.3); raiz.classList.toggle('turbo', !!e.jugador?.usaNitro);
       raiz.classList.toggle('contramano', !!e.contramano); raiz.classList.toggle('en-cabina', !!e.cabina);
       const on = Math.round(Math.max(0, Math.min(1, e.kmh / (e.kmhMax || 300))) * rayitas.length);
@@ -107,7 +110,7 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
       if ((tOrden -= dt) <= 0 || e.puesto !== tPuesto) {
         tOrden = 0.25; tPuesto = e.puesto; const o = e.orden || [];
         while (filas.length < o.length) { const li = document.createElement('li'); li.dataset.n = filas.length + 1; tabla.append(li); filas.push({ li, v: '' }); }
-        const ini = Math.max(0, Math.min(o.length - FILAS, o.indexOf(e.jugador) - 1)); filas.forEach((f, i) => { f.li.classList.toggle('lejos', i < ini || i >= ini + FILAS); const c = f.c = o[i], v = `${c.nombre}${c === e.jugador ? ' yo' : ''}`; if (v !== f.v) { f.v = v; f.li.textContent = c.nombre; f.li.classList.toggle('yo', c === e.jugador); } });
+        const ini = Math.max(0, Math.min(o.length - FILAS, o.indexOf(e.jugador) - 1)); filas.forEach((f, i) => { f.li.classList.toggle('lejos', i < ini || i >= ini + FILAS); const c = f.c = o[i], ko = c.vidas === 0, v = `${c.nombre}${c === e.jugador ? ' yo' : ''}${ko ? ' ko' : ''}`; if (v !== f.v) { f.v = v; f.li.textContent = c.nombre; f.li.classList.toggle('yo', c === e.jugador); f.li.classList.toggle('ko', ko); } });
       }
       if (tCuenta > 0 && (tCuenta -= dt) <= 0) $('.h-cuenta').textContent = '';
       return listo;
@@ -142,7 +145,7 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
     },
     cine(b = true) { raiz.classList.toggle('cine', b); if (!b) $('.h-win').classList.remove('on', 'pista'); },
     pista(nombre, detalle) { this.win(nombre, detalle, false); $('.h-win').classList.add('pista'); },
-    win(titulo, detalle, gana) { const w = $('.h-win'); w.innerHTML = '<b></b><i></i>'; w.firstChild.textContent = titulo; w.lastChild.textContent = detalle; w.classList.toggle('gana', gana); w.classList.add('on'); },
+    win(titulo, detalle, gana) { const w = $('.h-win'); w.innerHTML = '<b></b><i></i>'; w.firstChild.textContent = titulo; w.lastChild.textContent = detalle; w.classList.toggle('gana', gana); w.classList.toggle('elim', titulo === 'ELIMINADO'); w.classList.add('on'); },
     destello(ver = true) { const d = $('.h-destello'); d.classList.remove('on'); if (!ver) return; void d.offsetWidth; d.classList.add('on'); }
   };
 }

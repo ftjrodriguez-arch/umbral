@@ -291,6 +291,7 @@ i, em { font-style: italic; }
 .resultado th { text-align: left; color: var(--tenue); font-size: .8em; padding: 2px 8px; }
 .resultado td { padding: .25em 8px; background: var(--fila); border-bottom: 3px solid transparent; background-clip: padding-box; }
 .resultado tr.yo td { background: var(--ambar); color: var(--tinta); font-weight: 700; }
+.resultado tr.yo { scroll-margin-bottom: 76px; } /* la barra de botones va pegada abajo y no debe taparla */
 .ganado p { display: flex; justify-content: space-between; gap: 12px; padding: .15em 0; }
 .ganado .suma { border-top: 2px solid var(--ambar); margin-top: 6px; font-size: 1.5em; font-weight: 700; }
 .ganado .record { color: var(--menta); }
@@ -619,3 +620,17 @@ i, em { font-style: italic; }
 .ma-vida { height: 10px; margin-top: 8px; background: rgba(255,255,255,.16); transform: skewX(-24deg); } .ma-vida u { display: block; height: 100%; background: var(--texto); transform-origin: left; }
 .mando #tactil .t-der { --g: clamp(60px, 27vh, 104px); --p: clamp(50px, 19vh, 74px); gap: 14px; bottom: max(16px, env(safe-area-inset-bottom)); } .mando #tactil :is(.t-fuego, .t-sis) { gap: 14px; } .mando .t-guia { opacity: .7; left: calc(max(12px, env(safe-area-inset-left)) + 30px); bottom: 14vh; }
 .mando:not(.manda) .t-arriba [data-b=pausa] { display: none; } .mando #tactil .t-der button > b { font-size: 16px; line-height: 22px; min-width: 26px; border-radius: 12px; }
+
+/* ── Tres vidas ── */
+.h-vidas { display: inline-flex; gap: 3px; margin-right: .6em; vertical-align: -1px; font-style: normal; } .h-vidas[hidden] { display: none; }
+.h-vidas i { width: .62em; height: .85em; background: var(--ambar); transform: skewX(-20deg); box-shadow: 0 0 0 1px rgba(16,11,22,.7); } .h-vidas i.off { background: rgba(16,11,22,.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); }
+.h-orden li.ko { opacity: .5; text-decoration: line-through; }
+.h-win.elim b { font-size: clamp(34px, calc(84 * var(--e)), 13vh); color: var(--rojo); }
+.eliminado :is(.h-velo, .h-armas, .h-puntos, .h-mira, .h-contra) { display: none; }
+.h-viendo { left: 50%; bottom: calc(72px + env(safe-area-inset-bottom)); transform: translateX(-50%); white-space: nowrap; font-weight: 700; font-size: max(15px, calc(24 * var(--e))); text-shadow: 0 1px 4px #000; }
+#fuera { position: fixed; z-index: 6; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 52px; padding: 0 28px; border: 0; background: var(--ambar); color: var(--tinta); font: inherit; font-size: 20px; font-weight: 800; white-space: nowrap; box-shadow: 0 3px 14px rgba(0,0,0,.6); }
+#fuera[hidden] { display: none; }
+.ma-estado .h-vidas { margin: 0; font-size: 18px; }
+.ma-fuera { display: none; } body.sin-vidas .ma-fuera { display: block; position: fixed; left: 0; right: 0; bottom: 22%; text-align: center; font-size: 24px; font-weight: 800; }
+@media (max-height: 420px) and (orientation: landscape) { .h-viendo { left: calc(12px + env(safe-area-inset-left)); transform: none; bottom: calc(14px + env(safe-area-inset-bottom)); } } /* en apaisado bajo, a un lado: no pisa el coche que se sigue */
+body.sin-vidas :is(#tactil [data-b], #tactil .t-guia, #tactil .t-joy) { display: none; }

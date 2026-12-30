@@ -1,10 +1,11 @@
 // piloto.js — Rivales y tráfico. El rival usa la misma física que el jugador: solo decide volante, pedales y armas.
+import { perdonado } from './vidas.js';
 import { lim, acercar, suave } from './util.js';
 import { agarreEn } from './fisica.js';
 
 // mejoras: nivel de las piezas de los rivales; ritmo: parte del límite que se atreven a usar; goma: cuánto aflojan delante y aprietan detrás
 // ayuda: cuánto sigue la vía el coche del jugador con las manos quietas; muro: cuánto frena rozarlo. En Fácil se gana casi solo; en las demás hay que girar
-export const DIFICULTAD = { facil: { ayuda: 1, muro: 1, mejoras: 0, ritmo: 0.80, punteria: 0.35, goma: 0.10 }, normal: { ayuda: 0.6, muro: 1.5, mejoras: 2, ritmo: 0.86, punteria: 0.5, goma: 0.10 }, dificil: { ayuda: 0.6, muro: 2, mejoras: 3, ritmo: 1.015, punteria: 0.75, goma: 0.21 } };
+export const DIFICULTAD = { facil: { ayuda: 1, muro: 1, mejoras: 0, ritmo: 0.80, punteria: 0.35, goma: 0.10 }, normal: { ayuda: 0.6, muro: 1.5, mejoras: 2, ritmo: 0.86, punteria: 0.5, goma: 0.10 }, dificil: { ayuda: 0.6, muro: 2, mejoras: 3, ritmo: 1.115, punteria: 0.75, goma: 0.21 } };
 
 export function crearPiloto(nivel, azar, i) {
   return { ...DIFICULTAD[nivel], ritmoPropio: 1 - i * 0.012 + (azar() - 0.5) * 0.02, carril: (azar() - 0.5) * 6, cambio: 2 + azar() * 4, espera: 4 + azar() * 6, atasco: 0, azar };
@@ -47,7 +48,7 @@ export function pensar(c, p, t, clima, coches, jugador, dt) {
   if ((p.rafaga = (p.rafaga || 0) - dt) > 0) return 'frontal'; // las armas de ráfaga necesitan el gatillo apretado
   if (p.espera <= 0 && c.destruido <= 0) {
     for (const o of coches) {
-      if (o === c || o.trafico || o.destruido > 0) continue;
+      if (o === c || o.trafico || o.destruido > 0 || perdonado(o)) continue;
       const ds = t.dif(o.s, c.s), dd = Math.abs(o.d - c.d);
       if (c.huecos.frontal && ds > 4 && ds < 45 && dd < 2.2) usa = 'frontal';
       else if (c.huecos.techo && Math.abs(ds) < 90 && ds > -12 && dd < 7) usa = 'techo';

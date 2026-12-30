@@ -332,11 +332,11 @@ export function crearMenu(raiz, op) {
     resultado() {
       const t = info.tabla || [], d = info.desglose || { lineas: [], total: 0 }, modo = info.modo || 'carrera';
       const yo = t.find((f) => f.jugador), c = info.copa, k = info.crono;
-      const titulo = c?.fin ? (c.fin.puesto === 1 ? 'Campeón' : 'Fin de copa') : modo === 'crono' ? 'Contrarreloj' : modo === 'prueba' ? 'Prueba' : modo === 'duelo' ? 'Gana ' + t[0].nombre : modo === 'wifi' ? 'Gana ' + (t.find((f) => f.humano) || t[0]).nombre : yo?.puesto === 1 ? 'Victoria' : 'Resultado';
+      const titulo = c?.fin ? (c.fin.puesto === 1 ? 'Campeón' : 'Fin de copa') : modo === 'crono' ? 'Contrarreloj' : modo === 'prueba' ? 'Prueba' : modo === 'duelo' ? 'Gana ' + t[0].nombre : modo === 'wifi' ? 'Gana ' + (t.find((f) => f.humano && !f.eliminado) || t[0]).nombre : yo?.puesto === 1 ? 'Victoria' : 'Resultado';
       const fila = (celdas, mia) => `<tr class="${mia ? 'yo' : ''}">${celdas.map((x) => `<td>${x}</td>`).join('')}</tr>`;
       const tabla = (nombre, cabeza, filas) => `<table><caption class="sr">${nombre}</caption><thead><tr>${cabeza.map((x) => `<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table>`;
       const carrera = modo === 'crono' ? `<div class="crono"><p>Mejor vuelta</p><b>${tiempoTxt(k?.mejor)}</b><p>${k?.nuevo ? 'Nueva marca. ' : ''}${k?.anterior > 0 ? 'Marca anterior ' + tiempoTxt(k.anterior) : 'Primera marca en esta pista'}</p></div>`
-        : tabla('Clasificación de la carrera', ['Puesto', 'Piloto', 'Tiempo'], t.map((f) => fila([f.puesto, esc(f.nombre), f.tiempo > 0 ? tiempoTxt(f.tiempo) : '—'], f.jugador)).join(''));
+        : tabla('Clasificación de la carrera', ['Puesto', 'Piloto', 'Tiempo'], t.map((f) => fila([f.puesto, esc(f.nombre), f.eliminado ? 'Eliminado' : f.tiempo > 0 ? tiempoTxt(f.tiempo) : '—'], f.jugador)).join(''));
       const general = !c?.tabla ? '' : `<div><h2>${c.fin ? 'Clasificación final' : `General · carrera ${c.ronda} de ${c.rondas}`}</h2>${tabla('Clasificación general de la copa', ['Puesto', 'Piloto', 'Hoy', 'Total'], c.tabla.map((f, i) => fila([i + 1, esc(f.nombre), '+' + f.puntos, f.suma], f.jugador)).join(''))}</div>`;
       const sinPremio = modo === 'prueba' ? '<p>Prueba libre: sin premio, récord ni retos.</p>' : modo === 'duelo' ? '<p>Dos jugadores: sin premio, récord ni retos.</p>' : modo === 'wifi' ? '<p>Por wifi: sin premio, récord ni retos.</p>' : '';
       const ganado = sinPremio || (modo === 'crono' && !d.total ? '<p>La contrarreloj no da dinero: cuenta la vuelta.</p>' : `<h2>Dinero ganado</h2>${d.lineas.map(([n, v]) => `<p><span>${esc(n)}</span>${din(v)}</p>`).join('')}<p class="suma"><span>Total</span>${din(d.total)}</p>${c?.fin ? `<p class="record"><span>Premio de copa (${c.fin.puesto}.º)</span>${din(c.fin.premio)}</p>` : ''}${info.record ? '<p class="record">Nuevo récord de vuelta</p>' : ''}`);
@@ -364,7 +364,7 @@ export function crearMenu(raiz, op) {
     raiz.setAttribute('aria-label', titulo);
     if (!misma) { voz.textContent = titulo; raiz.querySelector('.fichas [aria-pressed=true], .tira [aria-pressed=true], .cartas .sel')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
     const panel = raiz.querySelector('.panel');
-    if (panel && misma) panel.scrollTop = rollo;
+    if (panel && misma) panel.scrollTop = rollo; else if (pantalla === 'resultado') panel?.querySelector('tr.yo')?.scrollIntoView({ block: 'nearest' });
     if (misma && tira) raiz.querySelector('.fichas, .tira, .cartas').scrollLeft = tira;
     let n = clave && [...raiz.querySelectorAll('[data-a],[data-r]')].find((x) => (x.dataset.a || x.dataset.r) === clave[0] && x.dataset.v === clave[1] && !x.disabled);
     for (const q of ['.grande:not([disabled])', '.pest [aria-pressed=true]', '.panel button:not([disabled])', 'button']) n ||= raiz.querySelector(q); // en este orden: «Volver» solo si no hay otra cosa

@@ -18,6 +18,7 @@ import { oscuridad, enciende } from './nucleo/camino.js';
 import { crearPremios } from './mundo/premios.js';
 import { crearTormenta } from './nucleo/tormenta.js';
 import { crearCombate, crearHuecos, crearArsenal, buscarBlanco, fijar, tramoDano, MARCA } from './nucleo/armas.js';
+import { VIDAS, PAUSA_FINAL, ESPECTA, ELIMINADO, desde, golpeChoque, eliminado, enPie, anotaVidas, clasifica, sinCarrera, ultimoEnPie } from './nucleo/vidas.js';
 import { crearPuntos } from './nucleo/puntos.js';
 import { crearRitmo } from './nucleo/ritmo.js';
 import { crearCaja } from './nucleo/motor.js';
@@ -46,7 +47,7 @@ const lee = async (n) => { const r = await fetch(`datos/${n}.json`); if (!r.ok) 
 const guardado = { leer() { try { return localStorage.getItem('umbral.perfil'); } catch { return null; } }, poner(p) { try { localStorage.setItem('umbral.perfil', JSON.stringify(p)); } catch { /* sin almacenamiento: se juega igual */ } } };
 
 carga(0.02, 'Leyendo datos');
-const [coches, armas, mejoras, pistas, temas, copas, retos, jefes, motores] = await Promise.all(['coches', 'armas', 'mejoras', 'pistas', 'temas', 'copas', 'retos', 'jefes', 'motores'].map(lee));
+const [coches, armas, mejoras, pistas, temas, copas, retos, jefes, motores] = await Promise.all(['coches', 'armas', 'mejoras', 'pistas', 'temas', 'copas', 'retos', 'jefes', 'motores'].map(lee)), PROTEGE = await lee('vidas');
 const datos = { coches, armas, mejoras, pistas, copas, retos, jefes }, previo = QA ? null : guardado.leer();
 let perfil = GA.cargarPerfil(previo, datos); if (QA && Q.get('coche')) { perfil.coche = Q.get('coche'); perfil.coches[perfil.coche] ||= structuredClone(perfil.coches.cuna); }
 const movil = matchMedia('(pointer: coarse)').matches;
@@ -80,7 +81,7 @@ let C = null, estado = 'menu', pausa = false, ultimaCfg = null, menuFin = null;
 const NOMBRES = ['Nadia', 'Bruno', 'Ivo', 'Lena', 'Marco', 'Tariq', 'Sol', 'Greta'];
 
 // Pantalla partida: C.vs tiene una vista por jugador. Lo que es de cada uno vive en C mientras se le atiende y se guarda en su vista al pasar al otro.
-const PROPIO = 'jug foco vista camIni camIniS camA camY camD camS eraAtras sacude tunel moja limpia flash desenf prim hud ent caja puntos mejor tVuelta vMax res fija quieto tGolpe tDer eraNitro eraVia blanco marca elegido'.split(' ');
+const PROPIO = 'jug foco vista camIni camIniS camA camY camD camS eraAtras sacude tunel moja limpia flash desenf prim hud ent caja puntos mejor tVuelta vMax res fija quieto tGolpe tDer eraNitro eraVia blanco marca elegido avisado'.split(' ');
 function usar(v) { const a = C.v; if (v === a) return; for (const k of PROPIO) { a[k] = C[k]; C[k] = v[k]; } C.v = v; cam = v.cam; }
 function cada(f) { for (const v of C.vs) { usar(v); f(v); } usar(C.vs[0]); }
 function con(id, f) { const v = C.vs.find((q) => q.jug.id === id), a = C.v; if (v) { usar(v); f(); usar(a); } }
@@ -128,7 +129,7 @@ async function correr(cfg) {
     const de = (h) => { const L = GA.encajan(armas, c, h); return L[Math.floor(az() * L.length)].id; }, hu = { frontal: de('frontal'), techo: az() < 0.4 + nivel * 0.12 || c.torreta ? de('techo') : null, trasero: az() < 0.4 + nivel * 0.12 ? de('trasero') : null };
     const r = crearCoche({ id: 'r' + i, nombre: NOMBRES[cfg.modo === 'copa' ? i : (i + def.semilla) % 8], stats: GA.statsDe(pf, c.id, datos), modelo: c.modelo, color: pf.coches[c.id].color, huecos: crearHuecos(hu, {}, armas) }); r.piloto = crearPiloto(cfg.dificultad, az, i); lista.push(r);
   }
-  if (dos) lista.push(dos.j); if (gente.length) lista.push(...gente); else lista.push(jug); lista.forEach((c, i) => { colocar(c, t, t.largo - 9 - i * 6.5, i % 2 ? 3 : -3); c.vuelta = -1; c.avance = c.s - t.largo; });
+  if (dos) lista.push(dos.j); if (gente.length) lista.push(...gente); else lista.push(jug); lista.forEach((c, i) => { colocar(c, t, t.largo - 9 - i * 6.5, i % 2 ? 3 : -3); c.vuelta = -1; c.avance = c.s - t.largo; if (!crono) c.vidas = VIDAS; if (c.jugador) c.protege = PROTEGE[cfg.dificultad]; });
   const trafico = []; for (let i = 0; i < (crono ? 0 : def.trafico); i++) { const m = modeloTrafico(az), se = az() < 0.6 ? 1 : -1, q = { id: 't' + i, trafico: true, ...m, sentido: se, carril: se * (t.medio * (az() < 0.5 ? 0.3 : 0.68)), crucero: 17 + az() * 9, vel: 18, golpe: 0, d: 0, s: t.vuelta(170 + i * (t.largo - 330) / def.trafico), stats: { masa: m.modelo === 'camion' ? 3 : 1 }, vida: 1, vy: 0, vx: 0, vz: 0, escudo: 0, aturdido: 0, destruido: 0, velGiro: 0 }; q.d = q.carril; pasoTrafico(q, t, 0); trafico.push(q); }
   const jefe = cfg.jefe ? await cocheJefe(cfg, def) : null; // se monta y se dibuja en la carga, y espera fuera de la pista hasta la última vuelta
   const todos = [...lista, ...trafico, ...(jefe ? [jefe] : [])]; for (const c of todos) { c.vista = crearVista({ modelo: c.modelo, color: c.color, stats: c.stats, huecos: c.trafico ? {} : Object.fromEntries(GA.HUECOS.map((h) => [h, c.huecos[h]?.arma])) }); esc.add(c.vista.grupo); }
@@ -158,7 +159,7 @@ async function correr(cfg) {
   controles.tactil(!varios && !C.intro); sonido.musica(true, claves[0]); estado = 'carrera'; pausa = false; ultimo = performance.now(); carga(1, ''); if (wifi) red.manda({ t: 'listo' });
 }
 
-function terminar() { if (!C) return; for (const c of C.lista) if (c.rotulo) { c.rotulo.removeFromParent(); c.rotulo.material.map.dispose(); c.rotulo.material.dispose(); } cam = cams[0]; $('hud').hidden = $('hud2').hidden = $('hud3').hidden = true; if (D.partes > 1) partir(1); controles.tactil(false); sonido.motor(null); sonido.musica(false); sonido.lluvia(0); sonido.ambiente(null); for (const c of C.todos) c.vista.soltar(); if (C.jefe && !C.todos.includes(C.jefe.c)) C.jefe.c.vista.soltar(); C.crono?.vista?.soltar(); C.crono?.mat?.dispose(); C.premios?.soltar(); C.restos.soltar(); C.ef.soltar(); C.mundos.forEach((m) => m.soltar()); C.luces.sol.shadow.map?.dispose(); U.uReflej.value.set(0, 1); U.uOsc.value.w = 0; C = null; D.post.cortar(); }
+function terminar() { if (!C) return; for (const c of C.lista) if (c.rotulo) { c.rotulo.removeFromParent(); c.rotulo.material.map.dispose(); c.rotulo.material.dispose(); } cam = cams[0]; $('hud').hidden = $('hud2').hidden = $('hud3').hidden = true; if (D.partes > 1) partir(1); controles.tactil(false); sonido.motor(null); sonido.musica(false); sonido.lluvia(0); sonido.ambiente(null); for (const c of C.todos) c.vista.soltar(); if (C.jefe && !C.todos.includes(C.jefe.c)) C.jefe.c.vista.soltar(); C.crono?.vista?.soltar(); C.crono?.mat?.dispose(); C.premios?.soltar(); C.restos.soltar(); C.ef.soltar(); C.mundos.forEach((m) => m.soltar()); C.luces.sol.shadow.map?.dispose(); U.uReflej.value.set(0, 1); U.uOsc.value.w = 0; C = null; $('fuera').hidden = true; D.post.cortar(); }
 
 function ponerMundo(i, callado) {
   if (C.iM === i) return; C.mundos.forEach((m, k) => k !== i && m.desactivar()); C.iM = i; const m = C.mundos[i], p = m.p; m.activar(C.esc, C.luces); C.clima = { ...temas[m.clave].fisica, tema: m.clave, muro: C.dif.muro };
@@ -178,10 +179,10 @@ function oscurece() {
 
 const fuego = { frontal: 0, techo: 0, trasero: 0 };
 // Un golpe quita blindaje y, si lo agota, destruye. Al jefe solo lo tumban las armas, y al coche de otro teléfono lo decide el suyo
-const abolla = (c, dano, de) => { c.vida -= dano; if (c.vida > 0) return; if (c.ajeno || c.jefe) c.vida = 1; else C.combate.destruir(c, 'choque', de); };
+const abolla = (c, dano, de) => { c.vida -= golpeChoque(c, dano); if (c.vida > 0) return; if (c.ajeno || c.jefe) c.vida = 1; else C.combate.destruir(c, 'choque', de); };
 function paso(dt) { // un paso fijo de física y reglas
   const { t, jug, lista, trafico, todos, clima } = C, corre = C.cuenta <= 0; if (corre) { C.T += dt; if (!C.fin) cada(() => { C.tVuelta += dt; }); }
-  const primero = (l) => l.reduce((a, c) => c.avance > a.avance ? c : a, l[0]), lider = primero(C.red ? lista.filter((c) => c.humano) : C.vs.map((v) => v.jug)); // los rivales miden su ritmo con el que va delante
+  const primero = (l) => l.reduce((a, c) => c.avance > a.avance ? c : a, l[0]), lider = primero(enPie(C.red ? lista.filter((c) => c.humano) : C.vs.map((v) => v.jug))) || lista[0]; // los rivales miden su ritmo con el que va delante
   for (const c of todos) { c.px = c.x; c.py = c.y; c.pz = c.z; c.pr = c.rumbo; }
   if (C.fin?.f) { pasoFestejo(C.foco, t, C.fin.f, dt); return; } // en la escena final solo se mueve el ganador
   for (const c of lista) {
@@ -198,8 +199,9 @@ function paso(dt) { // un paso fijo de física y reglas
     if (c.mando && !c.llego) con(c.id, () => { if (c.vuelta > C.vMax) vueltaHecha(); C.crono?.graba?.paso(C.tVuelta, c); });
     if (c.vuelta >= C.cfg.vueltas && !c.llego) { c.llego = C.red ? (performance.now() - C.red.t0) / 1000 : C.T; C.llegados.push(c); if (C.red) { di({ t: 'meta', c: c.id, T: c.llego }); if (c.mando) llegaWifi(c); } else if (c.mando) { if (C.varios) llegaDuelo(c); else meta(); if (C.fin?.f) return; } }
   }
+  pasoEliminados(dt); if (C.fin?.f) return;
   for (const c of trafico) pasoTrafico(c, t, dt, trafico);
-  if (C.jefe && !C.fin) pasoJefe(dt, primero(lista.filter((c) => (C.red ? C.red.dentro.has(c.humano) : c.mando) && !c.llego)) || lider); // quien ya cruzó la meta deja de ser su presa
+  if (C.jefe && !C.fin) pasoJefe(dt, primero(lista.filter((c) => (C.red ? C.red.dentro.has(c.humano) : c.mando) && !c.llego && !eliminado(c))) || lider); // quien ya cruzó la meta deja de ser su presa
   for (let i = 0; i < todos.length; i++) for (let j = i + 1; j < todos.length; j++) {
     const a = todos[i], b = todos[j]; if (a.trafico && b.trafico || a.destruido > 0 || b.destruido > 0 || Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > 11) continue; const f = chocar(a, b); if (f < 1) continue;
     for (const [q, w] of [[a, b], [b, a]]) { if (q.trafico) { q.golpe = 1.6; q.velGiro = (C.az() - 0.5) * f * 0.35; } else if (f > 7 && q.escudo <= 0) abolla(q, (f - 6) * 0.5, w.trafico ? q.id : w.id); }
@@ -207,6 +209,35 @@ function paso(dt) { // un paso fijo de física y reglas
   }
   C.combate.paso(dt, todos); if (corre) C.cajas?.paso(dt, todos); C.peligros.paso(dt, corre && C.mundos[C.iM].p.rocas, todos, C.red ? jug : lider); if (corre && !C.fin) cada(() => { if (!C.jug.llego) C.puntos.paso(dt, C.jug, todos, t); });
 }
+// Tres vidas (nucleo/vidas.js). Con solo uno en pie se acaba ya. Sin ninguna persona corriendo: por wifi y en la tele, tras mirar un rato; si no, cuando alguien llegue o se pida el resultado
+function pasoEliminados(dt) {
+  const k = C.red; if (C.fin) return; const uno = C.lista.length > 1 && enPie(C.lista).length < 2;
+  if (!uno && !sinCarrera(C.lista, k ? (c) => k.dentro.has(c.humano) : (c) => c.mando)) return;
+  if ((C.tFin = (C.tFin || 0) + dt) >= (uno ? PAUSA_FINAL : k || TELE ? ESPECTA : C.llegados.length ? PAUSA_FINAL : Infinity)) acaba();
+}
+function acaba() {
+  const k = C.red, g = ultimoEnPie(C.lista, k ? (performance.now() - k.t0) / 1000 : C.T); if (g) C.llegados.push(g);
+  C.tFin ||= PAUSA_FINAL; if (k) k.acaba = true; /* la cierra `emite`, en el teléfono que manda */ else if (C.varios) finDuelo(); else meta();
+}
+// Eliminado: un momento sobre tus restos y después su pantalla sigue a quien queda (antes a otra persona, que va por el mismo mundo)
+function pasoEspectador() {
+  const { jug, hud } = C; if (C.fin || !eliminado(jug)) return;
+  if (desde(jug) < PAUSA_FINAL) { if (!C.avisado) { C.avisado = 1; hud.cine(); hud.win('ELIMINADO', 'Sin vidas', false); if (C.vs.length < 2) controles.tactil(false); } return; }
+  if (C.avisado === 1) { C.avisado = 2; hud.cine(false); }
+  if (C.foco !== jug && !eliminado(C.foco)) return;
+  const pie = enPie(C.lista), gente = C.vs.length > 1 ? pie.filter((c) => c.mando) : [], l = gente.length ? gente : pie; if (!l.length) return;
+  C.foco = l.reduce((a, c) => c.avance > a.avance ? c : a); C.camIni = false; D.post.cortar();
+}
+// El botón de quien ya no corre. Por wifi el resultado aún no existe mientras otra persona corre: solo se puede salir a la sala
+const bFuera = $('fuera');
+function pintaFuera() {
+  const ver = !!C && !TELE && !C.fin && C.vs.every((v) => eliminado(v.jug) && desde(v.jug) >= PAUSA_FINAL) && (!C.red || C.lista.some((c) => C.red.dentro.has(c.humano) && !c.llego && !eliminado(c)));
+  if (bFuera.hidden === ver) { bFuera.hidden = !ver; if (ver) bFuera.textContent = C.red ? 'Salir a la sala' : 'Ver resultado'; }
+}
+const padA = () => [...(navigator.getGamepads?.() || [])].some((p) => p?.buttons[0]?.pressed); let padAntes = false; // con mando de juego, A pulsa el botón de salida
+function padFuera() { const a = !bFuera.hidden && padA(); if (a && !padAntes) bFuera.click(); padAntes = a || bFuera.hidden; }
+bFuera.addEventListener('click', () => { if (!C || C.fin) return; if (C.red) salirCarrera(); else { acaba(); if (C.fin?.f) C.fin.t = DURA; } bFuera.hidden = true; });
+function salirCarrera() { sonido.silencio(false); const juntos = !!C?.red; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; pausa = false; menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); }
 // ───────── Jefe final ─────────
 // Va aparte de la clasificación: no quita puesto ni puntos. Persigue al jugador que va delante y cambia de sitio: por delante deja trampas, por detrás dispara
 async function cocheJefe(cfg, def) {
@@ -223,7 +254,7 @@ function asomaJefe(c) {
 }
 function meteJefe() {
   const k = C.jefe, c = k.c; k.fase = 'dentro'; c.ajeno = !!C.red && !C.red.mando; c.oido = 0; C.todos.push(c);
-  cada(() => { C.hud.cuenta('JEFE'); C.hud.aviso(k.def.nombre.toUpperCase(), 'Destrúyelo antes de la meta', 'malo'); }); sonido.efecto('sirena', 1); sonido.musica(true, 'jefe');
+  cada(() => { C.hud.cuenta('JEFE'); C.hud.aviso(k.def.nombre.toUpperCase(), eliminado(C.jug) ? 'Ya no corres: míralo' : 'Destrúyelo antes de la meta', 'malo'); }); sonido.efecto('sirena', 1); sonido.musica(true, 'jefe');
 }
 // Por wifi lo mueve un solo aparato, el que lleva a los rivales; los demás lo siguen y, si ese se va, otro lo continúa donde estaba
 function pasoJefe(dt, lider) {
@@ -280,11 +311,11 @@ function emite(dt) {
   const k = C.red; if (C.espera || C.fin || (k.tE -= dt) > 0) return; k.tE = 0.05;
   di({ t: 'e', l: [...C.lista, ...(C.jefe?.fase === 'dentro' ? [C.jefe.c] : [])].filter((c) => !c.ajeno).map(foto) }); if (k.mando && k.n++ % 5 === 0) di({ t: 'tr', l: C.trafico.map(fotoTrafico) });
   if (!k.mando) return; const g = C.lista.filter((c) => c.humano), primero = Math.min(...g.map((c) => c.llego || Infinity)), va = (performance.now() - k.t0) / 1000 - primero;
-  if (primero < Infinity && g.every((c) => c.llego || !k.dentro.has(c.humano)) || va > ESPERA * 2) { const o = orden(), tabla = tablaDe(o).map((f, i) => ({ ...f, id: o[i].id })); di({ t: 'fin', tabla }); finWifi(tabla); } // se espera a todos, pero no para siempre
+  if (k.acaba || primero < Infinity && g.every((c) => c.llego || eliminado(c) || !k.dentro.has(c.humano)) || va > ESPERA * 2) { const o = orden(), tabla = tablaDe(o).map((f, i) => ({ ...f, id: o[i].id })); di({ t: 'fin', tabla }); finWifi(tabla); } // se espera a todos, pero no para siempre
 }
 function llegaWifi(c) { C.puntos.guardar(); C.hud.cuenta(orden().indexOf(c) + 1 + '.º'); C.hud.aviso('HAS LLEGADO', 'Esperando a los demás'); sonido.efecto('salida', 1); }
 function finWifi(tabla) {
-  const gana = tabla.find((f) => C.lista.find((c) => c.id === f.id).humano) || tabla[0], g = C.lista.find((c) => c.id === gana.id); /* la escena es para la mejor persona, no para un rival inventado */ if (C.enMenu) { C.enMenu = false; menu.cerrar(); }
+  const gana = tabla.find((f) => !f.eliminado && C.lista.find((c) => c.id === f.id).humano) || tabla[0], g = C.lista.find((c) => c.id === gana.id); /* la escena es para la mejor persona, no para un rival inventado */ if (C.enMenu) { C.enMenu = false; menu.cerrar(); }
   g.llego = gana.tiempo; C.llegados = [g]; C.fin = { t: 0, puesto: tabla.find((f) => f.id === C.jug.id).puesto }; menuFin = { modo: 'wifi', cfg: (({ pista, vueltas, rivales, dificultad, cruce, jefe }) => ({ pista, vueltas, rivales, dificultad, cruce, jefe }))(C.cfg), tabla: tabla.map((f) => ({ ...f, jugador: f.id === C.jug.id, humano: !!C.lista.find((c) => c.id === f.id).humano })), perfil, jefe: C.jefe && { nombre: C.jefe.def.nombre, vencido: !!C.jefe.vencido, por: C.jefe.por } }; festejo();
 }
 const enPista = () => C?.red && !C.red.solo && !C.fin, porId = (id) => id === 'jefe' ? C.jefe?.fase === 'dentro' && C.jefe.c : C.lista.find((c) => c.id === id);
@@ -304,7 +335,7 @@ const PARADAS = Q.has('wifi') ? [] : ['stun:stun.l.google.com:19302', 'stun:stun
   dano(m) { if (enPista()) C.combate.recibe(m, porId(m.c), porId(m.k)); }, // quien dispara ha acertado a un coche que llevo yo
   pisa(m) { if (enPista()) C.combate.pisada(m, C.todos.find((c) => c.id === m.c)); },
   caja(m) { if (enPista()) C.cajas?.quita(m.i); },
-  roto(m) { if (!enPista()) return; if (m.e.a === 'jefe' && C.jefe?.fase === 'espera') meteJefe(); C.combate.eventos.push({ ...m.e, red: 1 }); },
+  roto(m) { if (!enPista()) return; anotaVidas(porId(m.e.a), m.e.vidas); if (m.e.a === 'jefe' && C.jefe?.fase === 'espera') meteJefe(); C.combate.eventos.push({ ...m.e, red: 1 }); },
   meta(m) { const c = enPista() && porId(m.c); if (c && !c.llego) { c.llego = m.T; C.llegados.push(c); if (c.humano) C.hud.aviso(c.nombre.toUpperCase(), 'ha llegado'); } },
   fin(m) { if (enPista()) finWifi(m.tabla); },
   voz(id, pista) { voz.llega(id, pista); }, calla(quedan) { voz.sale(quedan); },
@@ -322,7 +353,7 @@ if (voz) {
 }
 function colocar2(c, v = 8) { const vu = c.vuelta; colocar(c, C.t, c.s, C.t.esquiva(c.s, lim(c.d, -2.5, 2.5), 2, 25)); c.vuelta = vu; const p = C.t.punto(c.s); c.vx = p.tx * v; c.vz = p.tz * v; c.px = c.x; c.py = c.y; c.pz = c.z; c.pr = c.rumbo; }
 
-const orden = () => [...C.lista].sort((a, b) => (a.llego && b.llego ? a.llego - b.llego : a.llego ? -1 : b.llego ? 1 : b.avance - a.avance));
+const orden = () => clasifica(C.lista);
 // Una vuelta más del jugador, contada dentro de la física: la última también entra en la mejor marca
 function vueltaHecha() {
   const { jug: j, crono: k } = C, de = C.vMax; C.vMax = j.vuelta; const tv = C.tVuelta; C.tVuelta = 0;
@@ -345,12 +376,12 @@ function pasoSombra(dt) {
   Object.assign(c, { vel: Math.min(110, Math.hypot(q.x - (c.x ?? q.x), q.z - (c.z ?? q.z)) / h), velGiro: lim(giro / h, -2, 2), x: q.x, y: q.y, z: q.z, px: q.x, py: q.y, pz: q.z, rumbo: q.rumbo, pr: q.rumbo, s: n.s, d: n.d }); k.vista.paso(c, C.t, 1, dt);
   k.vista.grupo.visible = C.vMax >= 0 && !C.fin && C.tVuelta < k.viaje.dura && Math.hypot(c.x - cam.position.x, c.z - cam.position.z) > 5;
 }
-const tablaDe = (ord) => { let t = 0; return ord.map((c, i) => ({ puesto: i + 1, nombre: c.nombre, jugador: !!c.mando, tiempo: t = Math.max(t, c.llego || C.T + (C.cfg.vueltas * C.t.largo - c.avance) / Math.max(30, C.t.largo * C.cfg.vueltas / C.T)) })); }; // el tiempo calculado de quien no llegó nunca mejora el del puesto anterior
+const tablaDe = (ord) => { let t = 0; return ord.map((c, i) => ({ puesto: i + 1, nombre: c.nombre, jugador: !!c.mando, eliminado: eliminado(c), tiempo: t = Math.max(t, c.llego || C.T + (C.cfg.vueltas * C.t.largo - c.avance) / Math.max(30, C.t.largo * C.cfg.vueltas / C.T)) })); }; // el tiempo calculado de quien no llegó nunca mejora el del puesto anterior
 // Dos jugadores: el que llega espera al otro, y la escena final ya ocupa la pantalla entera
 const ESPERA = 30;
 function llegaDuelo(c) {
   con(c.id, () => { C.puntos.guardar(); C.hud.cuenta(orden().indexOf(c) + 1 + '.º'); }); sonido.efecto('salida', 1);
-  if (C.vs.every((v) => v.jug.llego)) finDuelo();
+  if (C.vs.every((v) => v.jug.llego || eliminado(v.jug))) finDuelo();
 }
 function finDuelo() {
   if (TELE) C.llegados.sort((a, b) => !!b.mando - !!a.mando); // la escena es para la mejor persona
@@ -358,21 +389,21 @@ function finDuelo() {
   menuFin = { modo: 'duelo', tabla: tablaDe(ord).map((f, i) => ({ ...f, id: ord[i].id })), perfil }; C.vs = [C.v]; $('hud2').hidden = $('hud3').hidden = true; partir(1); festejo();
 }
 function meta() {
-  C.puntos.guardar(); const j = C.jug, pu = C.llegados.length, modo = C.cfg.modo || 'carrera', solo = C.lista.length < 2; C.fin = { t: 0, puesto: pu }; if (solo) C.hud.cuenta('META'); sonido.efecto('salida', 1);
+  C.puntos.guardar(); const j = C.jug, pu = orden().indexOf(j) + 1, tT = eliminado(j) ? null : C.T /* sin acabar no hay marca de tiempo */, modo = C.cfg.modo || 'carrera', solo = C.lista.length < 2; C.fin = { t: 0, puesto: pu }; if (solo) C.hud.cuenta('META'); sonido.efecto('salida', 1);
   const ord = orden(), tabla = tablaDe(ord);
-  const anterior = perfil.records[C.def.id]?.vuelta, r = GA.aplicarResultado(perfil, { modo, pista: C.def.id, puesto: pu, total: C.lista.length, vueltas: C.cfg.vueltas, dificultad: C.cfg.dificultad, puntos: C.puntos.total, monedas: (j.monedas || 0) * VALE, tiempo: C.T, mejorVuelta: C.mejor }, datos);
+  const anterior = perfil.records[C.def.id]?.vuelta, r = GA.aplicarResultado(perfil, { modo, pista: C.def.id, puesto: pu, total: C.lista.length, vueltas: eliminado(j) ? Math.max(0, j.vuelta) /* solo las que dio */ : C.cfg.vueltas, dificultad: C.cfg.dificultad, puntos: C.puntos.total, monedas: (j.monedas || 0) * VALE, tiempo: tT, mejorVuelta: C.mejor }, datos);
   menuFin = { modo, desglose: r.desglose, record: r.record, tabla }; perfil = r.perfil;
   if (C.jefe) { const { def, vencido } = C.jefe, q = cobrarJefe(perfil, def, vencido); perfil = q.perfil; menuFin.jefe = { nombre: def.nombre, vencido: !!vencido, premio: q.premio }; }
   if (modo === 'crono') menuFin.crono = { mejor: C.mejor, anterior, nuevo: r.record };
   if (modo === 'copa') { const a = carreraDeCopa(perfil, datos), q = anotarCopa(perfil, ord, datos); perfil = q.perfil; menuFin.copa = { tabla: q.tabla, ronda: a?.ronda, rondas: a?.rondas, fin: q.fin }; }
-  const q = comprobarRetos(perfil, { ...C.res, modo, pista: C.def.id, coche: C.coche.id, tipo: C.coche.tipo, dificultad: C.cfg.dificultad, puesto: pu, total: C.lista.length, tiempo: C.T, mejorVuelta: C.mejor, vueltas: C.cfg.vueltas }, datos);
+  const q = comprobarRetos(perfil, { ...C.res, modo, pista: C.def.id, coche: C.coche.id, tipo: C.coche.tipo, dificultad: C.cfg.dificultad, puesto: pu, total: C.lista.length, tiempo: tT, mejorVuelta: C.mejor, vueltas: C.cfg.vueltas, ...(eliminado(j) && { choques: NaN /* no acabó: «acaba con pocos choques» no vale */ }) }, datos);
   perfil = menuFin.perfil = q.perfil; menuFin.retos = q.nuevos; if (!QA) guardado.poner(perfil);
   if (!solo) festejo();
 }
 // La escena del ganador, sea quien sea: corte de cámara, derrape con humo y el WIN. El que mira pasa a ser C.foco.
 function festejo() {
-  const g = C.foco = C.llegados[0], { t } = C;
-  if (C.red || C.T > g.llego) { /* ya había llegado: vuelve a la meta */ const y = t.punto(6); colocar(g, t, 6, 0); g.vuelta = C.cfg.vueltas; g.vx = y.tx * 45; g.vz = y.tz * 45; g.vel = 45; }
+  const g = C.foco = C.llegados[0] || (C.llegados = [orden()[0]])[0], { t } = C; // puede que nadie haya cruzado la meta
+  if (C.red || C.tFin || !(C.T <= g.llego)) { /* ya había llegado: vuelve a la meta */ const y = t.punto(6); colocar(g, t, 6, 0); g.vuelta = C.cfg.vueltas; g.vx = y.tx * 45; g.vz = y.tz * 45; g.vel = 45; }
   Object.assign(g, { px: g.x, py: g.y, pz: g.z, pr: g.rumbo, destruido: 0, aturdido: 0, escudo: 0, enAire: false });
   for (const l of [C.combate.proyectiles, C.combate.trampas, C.peligros.rocas, C.peligros.chorros]) l.length = 0;
   for (const c of C.lista) if (c.rotulo) c.rotulo.visible = false;
@@ -427,7 +458,7 @@ function sucesos(dt) { if (C.cajas) recoge(dt); // sonido y chispas de lo que ha
     else if (e.tipo === 'rayo') { ef.rayo(e); if (!e.a) { const q = t.cercano(e.x2, e.z2); if (Math.abs(q.d) > t.medio) { restos.muro(q.s, Math.sign(q.d), C.mundos[C.iM].pared, 0.55); ef.chispas(e.x2, e.y2, e.z2, 0, 3, 0, 16, [2, 4, 6]); } } } else if (e.tipo === 'pulso') ef.pulso(e); else if (e.tipo === 'llama') ef.llama(e, c?.vx || 0, c?.vz || 0);
     else if (e.tipo === 'bloqueado') { ef.chispas(e.x, e.y + 0.8, e.z, 0, 0, 0, 10, [0.6, 3, 5]); sonido.efecto('bloqueado', v, pa); }
     else if (e.tipo === 'impacto') { const o = C.todos.find((x) => x.id === e.a); if (o && c && ['ametralladora', 'riel', 'enjambre'].includes(e.arma)) { const h = Math.hypot(o.x - c.x, o.z - c.z) || 1; for (let i = e.arma === 'riel' ? 4 : 1; i > 0; i--) restos.bala(o, (o.x - c.x) / h, (o.z - c.z) / h); } if (o?.trafico) { o.golpe = 1.4; o.velGiro = (C.az() - 0.5) * 3; } ef.impacto(e.arma, e.x, e.y + 0.8, e.z, o?.vx || 0, o?.vz || 0); if (o?.color && ['ametralladora', 'riel'].includes(e.arma) && (e.arma === 'riel' || Math.random() < 0.5)) restos.astillas(e.x, e.y + 0.8, e.z, o.vx, o.vz, o.color, e.arma === 'riel' ? 4 : 1, 0.45, 1, o.s); sonido.efecto('impacto', v * 0.8, pa); con(e.a, () => { C.sacude = Math.max(C.sacude, 0.4); }); }
-    else if (e.tipo === 'destruido') { if (C.red && !e.red) di({ t: 'roto', e }); ef.explosion(e.x, e.y, e.z, 1.1); const roto = C.todos.find((x) => x.id === e.a); if (roto?.vista) { restos.revienta(roto, C.clima.gravedad); restos.calzada(roto.x, roto.y, roto.z, 6, 2); } sonido.efecto('destruido', v, pa); if (roto?.jefe) { caeJefe(e.de); continue; } if (e.a !== e.de) con(e.de, () => { C.res.destruidos++; C.hud.aviso('DESTRUIDO', C.todos.find((x) => x.id === e.a)?.nombre || '', 'arma'); }); con(e.a, () => C.hud.aviso('COCHE DESTRUIDO', 'Reapareces en 2 s', 'malo')); }
+    else if (e.tipo === 'destruido') { if (C.red && !e.red) di({ t: 'roto', e }); ef.explosion(e.x, e.y, e.z, 1.1); const roto = C.todos.find((x) => x.id === e.a); if (roto?.vista) { restos.revienta(roto, C.clima.gravedad); restos.calzada(roto.x, roto.y, roto.z, 6, 2); } sonido.efecto('destruido', v, pa); if (roto?.jefe) { caeJefe(e.de); continue; } if (e.a !== e.de) con(e.de, () => { C.res.destruidos++; C.hud.aviso('DESTRUIDO', C.todos.find((x) => x.id === e.a)?.nombre || '', 'arma'); }); con(e.a, () => eliminado(roto) ? C.hud.aviso('ELIMINADO', 'Sin vidas', 'malo') : C.hud.aviso('COCHE DESTRUIDO', 'Reapareces en 2 s', 'malo')); }
   }
   for (const c of C.todos) if (!(c.destruido > 0)) restos.choca(c, (o) => { ef.chispas(o.x, o.y + 0.4, o.z, c.vx * 0.6, 2, c.vz * 0.6, 5, [2, 1.4, 0.8]); sonido.efecto('choque', vol(o) * (o.tipo === 'cono' ? 0.18 : 0.4), pan(o)); con(c.id, () => { C.sacude = Math.max(C.sacude, o.tipo === 'cono' ? 0.2 : 0.4); }); });
   // Carrocería según el blindaje que queda: sale de la vida, así que por wifi no hace falta mandar nada. El destruido se queda como está hasta reaparecer
@@ -439,7 +470,7 @@ function sucesos(dt) { if (C.cajas) recoge(dt); // sonido y chispas de lo que ha
   if (jug.choque > 3 || jug.topa > 3) { const f = Math.max(jug.choque, jug.topa || 0); if (!C.tGolpe || C.tGolpe < 0) { sonido.efecto('choque', lim(f / 16, 0.2, 1)); C.tGolpe = 0.22; C.res.choques++; C.sacude = Math.max(C.sacude, lim(f / 18, 0, 1)); if (f > 8) puntos.golpe(); } } jug.topa = 0; C.tGolpe -= dt; });
   if (C.fin?.f && C.fin.f.t < 5) for (let n = lim(C.foco.derrape * 1.4, 0, 1) * 55 * dt; n > Math.random(); n--) for (const [l, b] of C.foco.vista.huellas.length ? C.foco.vista.huellas : FLOTA) { const c = C.foco, sx = Math.sin(c.rumbo), cz = Math.cos(c.rumbo), wx = c.x - cam.position.x, wz = c.z - cam.position.z, w = Math.hypot(wx, wz) || 1; ef.quemado(c.x - sx * b - cz * l, c.y, c.z - cz * b + sx * l, c.vx, c.vz, p.polvo, wx / w, wz / w, (sx * wx + cz * wz) / w > 0 ? 0.16 : 0.62); } // delante del coche, un velo: que se le vea
   for (const c of C.fin?.f ? [C.foco] : C.jefe?.fase === 'dentro' ? [...C.lista, C.jefe.c] : C.lista) {
-    if (c.destruido > 0) { if (Math.random() < 0.5) ef.polvo(c.x, c.y + 0.8, c.z, 0, 0, 1.3, '#3a3634', 1.8); continue; }
+    if (c.destruido > 0) { if (c.visto !== false && Math.random() < 0.5) ef.polvo(c.x, c.y + 0.8, c.z, 0, 0, 1.3, '#3a3634', 1.8); continue; }
     const ve = Math.abs(c.vel), sx = Math.sin(c.rumbo), cz = Math.cos(c.rumbo), rx = -cz, rz = sx, lejos = dist(c) > 130; if (lejos) continue;
     if (c.roce > 0.2 && c.choque > 0.3) { const l = Math.sign(c.d); C.t.punto(c.s, l * (t.borde - 0.1), P); ef.chispas(P.x, P.y + 0.5, P.z, c.vx * 0.7, 1, c.vz * 0.7, 4); }
     const suelto = p.nieve || ['desierto', 'volcan', 'galaxia', 'luna', 'abismo'].includes(C.mundos[C.iM].clave), agua = C.tor ? C.tor.agua * (t.enTunel(c.s) ? 0.15 : 1) : 0, mojado = agua > 0.3; let f = c.derrape * 1.1 + (c.entrada.mano && ve > 8 ? 0.4 : 0) + (suelto && ve > 14 ? 0.3 : 0) ; if (c.enAire) f = 0;
@@ -483,7 +514,7 @@ function camaraIntro(c, x, y, z, r) {
 
 function camara(dt, a) {
   const { t, foco: c } = C, v = c.vista.grupo, x = v.position.x, y = v.position.y, z = v.position.z, r = v.rotation.y, ve = Math.max(0, c.vel), atras = C.ent?.atras && !C.auto, k = lim(ve / 75, 0, 1.2), fov = aj.imagen.fov;
-  const prim = C.prim = (C.intro ? C.intro.n === 2 : C.vista === 1) && (C.cabina || c.vista.abierto) && !C.fin && !atras, enCab = prim && !!C.cabina; if (C.cabina) C.cabina.grupo.visible = enCab; v.visible = !enCab; c.vista.primera(prim); cam.near = prim ? 0.06 : 0.3;
+  const prim = C.prim = (C.intro ? C.intro.n === 2 : C.vista === 1) && (C.cabina || c.vista.abierto) && !C.fin && !atras && !eliminado(C.jug), enCab = prim && !!C.cabina; if (C.cabina) C.cabina.grupo.visible = enCab; v.visible = !enCab; c.vista.primera(prim); cam.near = prim ? 0.06 : 0.3;
   C.patada = (C.patada || 0) * Math.exp(-dt * 11); const pat = aj.imagen.sacudida ? C.patada : 0;
   C.sacude = Math.max(0, C.sacude - dt * 2.2); const sa = aj.imagen.sacudida ? C.sacude * C.sacude * 0.35 + k * k * 0.006 : 0, sh = (f) => (Math.sin(C.T * 61 * f + f * 9) + Math.sin(C.T * 37 * f)) * sa * 0.5;
   if (C.fin?.f) camaraFestejo(c, x, y, z);
@@ -496,7 +527,7 @@ function camara(dt, a) {
     v.updateMatrixWorld(true); const [cy, cz] = c.vista.morro(); v.children[0].localToWorld(cam.position.set(0, cy + (c.vista.armas.frontal ? 0.16 : 0), cz)); v.children[0].getWorldQuaternion(cam.quaternion); cam.quaternion.slerp(v.quaternion, 0.5); cam.rotateY(Math.PI - lim(c.velGiro * 0.1, -0.1, 0.1)); cam.rotateX(-0.075 + pat * 0.016); cam.position.y += sh(1) * 0.12; cam.near = 0.08; cam.fov = mezcla(cam.fov, fov - 2 + k * 9 + (c.usaNitro ? 6 : 0), Math.min(1, dt * 5));
   } else {
     const alta = esAlta(), lejos = (alta ? 6.6 : C.vs.length > 1 ? 6.1 : 5.4) - (4.44 - Math.min(4.44, c.stats.largo)) * 0.5, alto = alta ? 2.15 : C.vs.length > 1 ? 1.95 : 1.82, /* por encima del techo propio se ve al de delante, que es a quien se dispara */ sagital = C.vista === 2 && !atras && !C.fin, sat = C.vista === 5 && !atras && !C.fin, aerea = sat || C.vista === 3 && !atras && !C.fin; let rv = Math.atan2(c.vx, c.vz); let q = rv - r; q = Math.atan2(Math.sin(q), Math.cos(q)); if (ve < 6) q = 0;
-    let ang = r + q * 0.45 + (atras ? Math.PI : 0); if (C.fin) ang += C.fin.t * 0.35 + 0.4;
+    let ang = r + q * 0.45 + (atras ? Math.PI : 0); if (C.fin) ang += C.fin.t * 0.35 + 0.4; else if (eliminado(c)) ang += desde(c) * 0.5;
     if (!C.camIni) { C.camIniS = false; C.camA = ang; C.camY = y; C.camIni = true; } let da = ang - C.camA; da = Math.atan2(Math.sin(da), Math.cos(da)); C.camA += atras !== C.eraAtras ? da : da * Math.min(1, dt * (aerea ? 4 : 7.5)); C.eraAtras = atras; C.camY += (y - C.camY) * Math.min(1, dt * (c.enAire ? 5 : 16));
     const L = lejos + k * 0.8 + (c.usaNitro ? 0.7 : 0); C.camD = mezcla(C.camD ?? L, L, Math.min(1, dt * 4));
     if (sagital) { // de perfil, desde el lado exterior y adelantada: el coche queda en el tercio de atrás y se ve lo que viene
@@ -556,7 +587,7 @@ function pinta(dt) {
 }
 
 const ajenos = (n) => { if (TELE && C.vs.length > 1) for (const v of C.vs) if (v.jug !== C.jug) v.jug.vista.detalle(n); }; // en la tele, los otros coches con mando se dibujan simples: son 17 llamadas menos por coche y vista
-function pintaTodo(dt) { cada(() => { despeja(); ajenos(2); if (TELE && !C.fin) for (const v of C.vs) v.jug.rotulo.visible = v.jug !== C.jug; /* el nombre propio taparía la vista */ if (C.vs.length > 1) C.ef.ojo(cam.position, C.t.enTunel(C.foco.s)); C.mundos[C.iM].paso(C.T, cam.position); pinta(dt); ajenos(0); }); }
+function pintaTodo(dt) { cada(() => { despeja(); ajenos(2); if (TELE && !C.fin) for (const v of C.vs) v.jug.rotulo.visible = v.jug !== C.foco; /* el nombre propio taparía la vista */ if (C.vs.length > 1) C.ef.ojo(cam.position, C.t.enTunel(C.foco.s)); C.mundos[C.iM].paso(C.T, cam.position); pinta(dt); ajenos(0); }); }
 
 const QUIETO = { acel: 0, freno: 0, giro: 0 };
 function carrera(dt) {
@@ -575,24 +606,24 @@ function carrera(dt) {
   C.acum += Math.min(dt, 0.1); while (C.acum >= DT) { paso(DT); C.acum -= DT; } if (C.red) emite(dt); const a = C.acum / DT;
   if (C.mundos.length > 1) ponerMundo(Math.abs(C.foco.vuelta + (C.foco.s > t.tunel.medio ? 1 : 0)) % 2);
   oscurece(); farosSolos();
-  const flojo = aj.imagen.calidad === 'baja', varias = TELE && C.vs.length > 1, dc = flojo && C.vs.length < 2 && C.vista !== 1 && C.vista !== 5 && cam.getWorldDirection(v3); for (const c of C.todos) { const le = Math.min(...C.vs.map((v) => Math.hypot(c.x - v.cam.position.x, c.z - v.cam.position.z))), lej = le > 420 || !!C.fin?.f && c !== C.foco || dc && !c.mando && le > 34 && (c.x - cam.position.x) * dc.x + (c.z - cam.position.z) * dc.z < 0; /* a la espalda no se dibuja */ c.cerca = le < 28 && (!!c.mando || aj.imagen.calidad !== 'baja') && !varias; /* en calidad baja, el detalle de ruedas y matrícula solo en el tuyo */ c.lejos = !c.mando && le > (varias ? 9 : flojo ? 26 : 130) && (flojo ? 2 : 1); c.vista.grupo.visible = c.visto = !lej; if (!lej || c.mando) c.vista.paso(c, t, a, dt); }
+  const flojo = aj.imagen.calidad === 'baja', varias = TELE && C.vs.length > 1, dc = flojo && C.vs.length < 2 && C.vista !== 1 && C.vista !== 5 && cam.getWorldDirection(v3); for (const c of C.todos) { const le = Math.min(...C.vs.map((v) => Math.hypot(c.x - v.cam.position.x, c.z - v.cam.position.z))), lej = le > 420 || !!C.fin?.f && c !== C.foco || desde(c) >= PAUSA_FINAL && eliminado(c) /* los restos se retiran: no chocan con nadie */ || dc && !c.mando && le > 34 && (c.x - cam.position.x) * dc.x + (c.z - cam.position.z) * dc.z < 0; /* a la espalda no se dibuja */ c.cerca = le < 28 && (!!c.mando || aj.imagen.calidad !== 'baja') && !varias; /* en calidad baja, el detalle de ruedas y matrícula solo en el tuyo */ c.lejos = !c.mando && le > (varias ? 9 : flojo ? 26 : 130) && (flojo ? 2 : 1); c.vista.grupo.visible = c.visto = !lej; if (!lej || c.mando) c.vista.paso(c, t, a, dt); }
   cada((v) => { const { jug, ent: k } = C;
-  { const u = C.fin?.f ? C.foco : jug, quieto = C.fin?.menu, e = u.entrada, atras = u.vel < -0.5, para = quieto || u.aturdido > 0 || u.destruido > 0, tipo = motores.find((m) => m.id === jug.stats.motor) || motores[0], q = C.caja ||= crearCaja(tipo, jug.stats.marchas); // al terminar se oye el coche del festejo, ganes o no, y en los resultados, al ralentí
+  { const u = C.fin?.f || desde(jug) >= PAUSA_FINAL ? C.foco : jug, quieto = C.fin?.menu, e = u.entrada, atras = u.vel < -0.5, para = quieto || u.aturdido > 0 || u.destruido > 0, tipo = motores.find((m) => m.id === jug.stats.motor) || motores[0], q = C.caja ||= crearCaja(tipo, jug.stats.marchas); // al terminar se oye el coche del festejo, ganes o no, y en los resultados, al ralentí
     q.paso({ vel: quieto ? 0 : u.vel, velMax: u.stats.velMax, acel: para ? 0 : C.cuenta > 0 ? k.acel : atras ? e.freno : e.acel, freno: atras ? 0 : e.freno, aire: u.enAire, salida: C.cuenta > 0 }, Math.min(dt, 0.1)); sonido.motor(q, tipo, quieto ? 0 : Math.abs(u.vel), t.enTunel(u.s), [0, v.i * 2 - 1, v.i - 0.99][C.vs.length - 1]); } // con tres, el de en medio va casi en el centro: el 0 justo es el de una sola vista y calla a los de los lados
   if (!C.fin) { C.res.velMax = Math.max(C.res.velMax, jug.vel * 3.6); C.res.lluvia = Math.max(C.res.lluvia, C.tor?.lluvia || 0); }
   });
   tiempoTormenta(C.espera ? 0 : dt); sucesos(dt); cada(() => camara(dt, a)); pasoSombra(dt); const objs = []; for (const p of C.combate.proyectiles) objs.push({ k: 'p' + p.id, o: p }); for (const p of C.combate.trampas) objs.push({ k: 't' + p.id, o: p, trampa: 1 }); for (const p of C.peligros.rocas) objs.push({ k: 'r' + p.s, o: p, roca: 1 }); for (const p of C.peligros.chorros) objs.push({ k: 'g' + p.s, o: p, chorro: 1 }); C.ef.objetos(objs, t, dt, C.T);
   C.ef.paso(dt, cam.position, t.enTunel(C.foco.s));
   const ord = orden(); nHud++; // en la tele se dibuja un marcador por fotograma, por turnos
-  cada((v) => { const { jug, hud } = C; if (varias && nHud % C.vs.length !== v.i) return; if (hud.actualizar({ cabina: !!C.cabina?.grupo.visible, vuelta: lim(jug.vuelta + 1, 1, C.cfg.vueltas), vueltas: C.cfg.vueltas, tiempo: C.tVuelta, mejor: C.mejor ?? perfil.records[C.def.id]?.vuelta, puesto: C.fin?.puesto || ord.indexOf(jug) + 1, total: C.lista.length, kmh: Math.abs(jug.vel) * 3.6, kmhMax: 330, marcha: jug.vel < -0.5 ? 'R' : C.caja.marcha, rpm: C.caja.rpm, nitro: jug.nitro / jug.stats.nitroMax, vida: jug.vida / jug.stats.vidaMax, puntos: C.puntos.puntos, multiplicador: C.puntos.multiplicador, cadena: C.puntos.cadena, puntosTotal: C.puntos.total, huecos: jug.huecos, arsenal: jug.arsenal, contramano: jug.contramano && !C.fin, orden: ord, jugador: jug, coches: [...C.lista.filter((c) => c !== jug), ...(C.jefe?.fase === 'dentro' ? [C.jefe.c] : [])] }, varias ? dt * C.vs.length : dt)) sonido.efecto('listo'); if (C.jefe?.fase === 'dentro') hud.jefe(C.jefe.def.nombre, C.jefe.c.vida / C.jefe.c.stats.vidaMax, furioso(C.jefe.c)); });
-  if (TELE && !C.fin) tele.emite(dt, () => C.vs.map(({ jug: j }) => [ord.indexOf(j) + 1, C.lista.length, r2(Math.max(0, j.vida) / j.stats.vidaMax), r2(j.nitro / j.stats.nitroMax), GA.HUECOS.map((h) => { const a = j.huecos[h]; return a ? [a.arma, a.municion, a.municion > 0 ? 1 : r2(1 - a.espera / a.recarga)] : ['', 0, 0]; })]));
-  cada(() => pasoMira(dt)); pintaTodo(dt); if (C.fin && (C.fin.t += dt) > (C.fin.f ? DURA : 3.4) && !C.fin.menu) { C.fin.menu = true; C.hud.mostrar(false); controles.tactil(false); if (TELE) tele.fin(menuFin.tabla); else menu.abrir('resultado', menuFin); }
+  cada((v) => { const { jug, hud } = C; if (varias && nHud % C.vs.length !== v.i) return; if (hud.actualizar({ cabina: !!C.cabina?.grupo.visible, vuelta: lim(jug.vuelta + 1, 1, C.cfg.vueltas), vueltas: C.cfg.vueltas, tiempo: C.tVuelta, mejor: C.mejor ?? perfil.records[C.def.id]?.vuelta, puesto: C.fin?.puesto || ord.indexOf(jug) + 1, total: C.lista.length, kmh: Math.abs(jug.vel) * 3.6, kmhMax: 330, marcha: jug.vel < -0.5 ? 'R' : C.caja.marcha, rpm: C.caja.rpm, nitro: jug.nitro / jug.stats.nitroMax, vida: jug.vida / jug.stats.vidaMax, puntos: C.puntos.puntos, multiplicador: C.puntos.multiplicador, cadena: C.puntos.cadena, puntosTotal: C.puntos.total, huecos: jug.huecos, arsenal: jug.arsenal, vidas: jug.vidas, viendo: eliminado(jug) && C.foco !== jug ? C.foco.nombre : '', contramano: jug.contramano && !C.fin, orden: ord, jugador: jug, coches: [...C.lista.filter((c) => c !== jug && !eliminado(c)), ...(C.jefe?.fase === 'dentro' ? [C.jefe.c] : [])] }, varias ? dt * C.vs.length : dt) && !eliminado(jug)) sonido.efecto('listo'); if (C.jefe?.fase === 'dentro') hud.jefe(C.jefe.def.nombre, C.jefe.c.vida / C.jefe.c.stats.vidaMax, furioso(C.jefe.c)); });
+  if (TELE && !C.fin) tele.emite(dt, () => C.vs.map(({ jug: j }) => [ord.indexOf(j) + 1, C.lista.length, r2(Math.max(0, j.vida) / j.stats.vidaMax), r2(j.nitro / j.stats.nitroMax), GA.HUECOS.map((h) => { const a = j.huecos[h]; return a ? [a.arma, a.municion, a.municion > 0 ? 1 : r2(1 - a.espera / a.recarga)] : ['', 0, 0]; }), j.vidas]));
+  cada(() => { pasoMira(dt); pasoEspectador(); }); pintaFuera(); padFuera(); pintaTodo(dt); if (C.fin && (C.fin.t += dt) > (C.fin.f ? DURA : 3.4) && !C.fin.menu) { C.fin.menu = true; C.hud.mostrar(false); controles.tactil(false); if (TELE) tele.fin(menuFin.tabla); else menu.abrir('resultado', menuFin); }
 }
 let nHud = 0; const r2 = (v) => Math.round(v * 100) / 100;
 function ponerPausa(b) { if (b && C?.fin) return; /* ya anotada: ni pausa ni «Reiniciar» */
   if (C.red) { C.enMenu = b; if (b) menu.abrir('pausa', { perfil, wifi: true }); else menu.cerrar(); controles.tactil(!b); return; } // los demás siguen corriendo
   if (TELE) { pausa = b; sonido.silencio(b); ultimo = performance.now(); tele.pausada(b); return; }
-  pausa = b; sonido.silencio(b); if (b) { controles.tactil(false); menu.abrir('pausa', { perfil, duo: C.vs.length > 1 }); } else { menu.cerrar(); controles.tactil(C.vs.length < 2); ultimo = performance.now(); } }
+  pausa = b; sonido.silencio(b); if (b) { controles.tactil(false); menu.abrir('pausa', { perfil, duo: C.vs.length > 1 }); } else { menu.cerrar(); controles.tactil(C.vs.length < 2 && !eliminado(C.jug)); ultimo = performance.now(); } }
 
 let nMenu = 0, ritmoMenu = crearRitmo(), destello = 0;
 $('lienzo').addEventListener('webglcontextlost', () => { pausa = true; sonido.silencio(true); }); // el aviso lo pone index.html
@@ -611,7 +642,7 @@ const menu = crearMenu($('menu'), { datos, perfil, estrella: { nombre: veloz.nom
   alGuardar(p) { perfil = p; Object.assign(aj, p.ajustes); if (!QA) guardado.poner({ ...p, ajustes: aj }); }, alCorrer: (c) => correr(c).catch(fallo),
   alAjustes(n) { for (const k in n) Object.assign(aj[k], n[k]); perfil.ajustes = aj; C?.restos.ver(aj.efectos.destrozos); if (C && C.vs.length < 2 && C.vista !== aj.imagen.vista) { C.vista = aj.imagen.vista; C.camIni = false; } sonido.ajustar(aj); giro.pon(aj.controles.horizontal); controles.acomodar(); ritmo = crearRitmo(); talla(); if (!QA) guardado.poner(perfil); },
   alColocar: (al) => controles.editar(al),
-  giro, vestido: () => vestido, portada: () => portada.lista, alVitrina, alTrailer: () => escaparate.corta(), alGirar: (d) => escaparate.empuja(d), alReanudar: () => ponerPausa(false), alReiniciar: (cambia) => { sonido.silencio(false); correr({ ...ultimaCfg, ...cambia, directo: true }).catch(fallo); }, alSalir: () => { sonido.silencio(false); const juntos = !!C?.red; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; pausa = false; menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); },
+  giro, vestido: () => vestido, portada: () => portada.lista, alVitrina, alTrailer: () => escaparate.corta(), alGirar: (d) => escaparate.empuja(d), alReanudar: () => ponerPausa(false), alReiniciar: (cambia) => { sonido.silencio(false); correr({ ...ultimaCfg, ...cambia, directo: true }).catch(fallo); }, alSalir: salirCarrera,
   sala: red && { tele: () => { location.href = aqui((q) => q.set('tele', '')); }, invita, invitacion, abre: () => red.abre(), cierra: () => { voz.pon(false); red.cierra(); }, habla: () => hablar(), deja: () => { voz.pon(false); red.deja(); }, ficha: (nombre, coche) => { red.ficha = { nombre, coche }; }, presenta: () => red.manda({ t: 'soy', ...red.ficha }), entra: (t, c) => red.entra(t, c), empieza: (cfg) => red.manda({ t: 'correr', cfg: { ...cfg, semilla: Math.floor(Math.random() * 1e6) } }) } });
 const tele = TELE ? crearTele($('tele'), { datos, servidor: SERVIDOR, paradas: PARADAS, pausa: ponerPausa,
   correr: async (cfg) => { sonido.silencio(false); try { await correr(cfg); tele.empieza(); return true; } catch (e) { console.error(e); terminar(); estado = 'menu'; carga(1, ''); return false; } },

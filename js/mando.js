@@ -41,18 +41,20 @@ function pantalla() {
   return `<h1>${p.r ? `${esc(p.n)}, ${p.r | 0}.º` : esc(p.n)}</h1>${j ? boton('correr', 'Revancha', '', 'grande') + boton('sala', 'Cambiar de pista') : otro}`;
 }
 function pinta() {
-  const p = yo(), mando = dentro && jugando(); document.body.classList.toggle('en-carrera', mando); document.body.classList.toggle('manda', !!G && G.j === red.yo); document.body.style.setProperty('--yo', COLORES[p?.i] || '#ffb52e');
+  const p = yo(), mando = dentro && jugando(); document.body.classList.toggle('en-carrera', mando); if (G?.f === 'sala' || G?.f === 'carga') document.body.classList.remove('sin-vidas'); /* solo otra carrera devuelve los botones */ document.body.classList.toggle('manda', !!G && G.j === red.yo); document.body.style.setProperty('--yo', COLORES[p?.i] || '#ffb52e');
   const h = mando ? 'mando' : pantalla(); if (h === visto) return; visto = h;
   if (mando) {
     if (!$('#tactil')) dispatchEvent(new Event('touchstart')); // monta la palanca y los botones sin esperar al primer toque
-    raiz.innerHTML = `<div class="ma-estado"><b>${esc(p.n)}</b><div class="ma-puesto"><span></span><i>.º</i></div><div class="ma-vida" role="meter" aria-label="Blindaje" aria-valuemin="0" aria-valuemax="100"><u></u></div></div>`; E = null; armas = '';
+    raiz.innerHTML = `<div class="ma-estado"><b>${esc(p.n)}</b><div class="ma-puesto"><span></span><i>.º</i></div><div class="ma-vida" role="meter" aria-label="Blindaje" aria-valuemin="0" aria-valuemax="100"><u></u></div><em class="h-vidas"><i></i><i></i><i></i></em></div><p class="ma-fuera" role="status">Eliminado. Mira la tele.</p>`; E = null; armas = '';
   } else raiz.innerHTML = h;
   giro.pon(mando); controles.tactil(mando); // de pie, el mando se dibuja girado; los menús no, que hay que escribir
 }
 // Munición, recarga y nitro en los propios botones, como en el juego
 let armas = '';
 function marca() {
-  if (!E || !visto || visto !== 'mando') return; const [, puesto, , vida, nitro, A] = E, H = ['frontal', 'techo', 'trasero'];
+  if (!E || !visto || visto !== 'mando') return; const [, puesto, , vida, nitro, A, vidas] = E, H = ['frontal', 'techo', 'trasero'];
+  document.querySelectorAll('#mando .h-vidas i').forEach((n, i) => n.classList.toggle('off', i >= vidas));
+  if (vidas === 0 !== document.body.classList.contains('sin-vidas')) { document.body.classList.toggle('sin-vidas', vidas === 0); if (vidas === 0) navigator.vibrate?.(400); }
   if (A.map((a) => a[0]).join() !== armas) { armas = A.map((a) => a[0]).join(); A.forEach(([a], i) => { const q = $(`#tactil [data-b=${H[i]}]`); for (const c of [...q.classList]) if (c.startsWith('a-')) q.classList.remove(c); q.classList.toggle('vacio', !a); if (a) q.classList.add('a-' + TIPO_ARMA[a]); q.innerHTML = a ? `${dibujo(a)}<s></s><b></b><em>${CORTO[a]}</em>` : `${icono(H[i])}<b></b><em>Vacío</em>`; }); }
   A.forEach(([a, n, f], i) => { if (!a) return; const q = $(`#tactil [data-b=${H[i]}]`), t = n > 0 ? String(n) : '…'; const b = q.querySelector('b'); if (b.textContent !== t) { q.classList.toggle('cargada', b.textContent === '…' && n > 0); b.textContent = t; } q.classList.toggle('recarga', n <= 0); q.style.setProperty('--f', f); });
   $('#tactil [data-b=nitro]').style.setProperty('--f', nitro); $('.ma-puesto span').textContent = puesto; $('.ma-vida u').style.transform = `scaleX(${vida})`; $('.ma-vida').setAttribute('aria-valuenow', Math.round(vida * 100));

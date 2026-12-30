@@ -2,6 +2,7 @@
 // paso() es quien descuenta coche.aturdido, resbala, escudo y destruido (la física solo los lee).
 import { lim } from './util.js';
 import { HUECOS } from './garaje.js';
+import { quitaVida } from './vidas.js';
 
 // Tramo de daño de la carrocería (0 entera, 1, 2…): cuántos cortes de blindaje ha bajado. Sale solo de la vida, así vale igual por wifi
 export const tramoDano = (vida, max, cortes) => cortes.reduce((n, k) => n + (vida <= max * k), 0);
@@ -94,7 +95,8 @@ export function crearCombate({ armas, trazado, azar }) {
   // Sin blindaje: fuera de la carrera DESTRUIDO segundos. También lo llaman los golpes (principal.js), con arma 'choque'
   function destruir(c, arma, de) {
     if (!vivo(c)) return;
-    c.vida = 0; c.destruido = DESTRUIDO; c.vx = c.vz = 0; c.aturdido = c.resbala = 0; ev('destruido', arma, de, c.id, c);
+    c.vida = 0; c.destruido = DESTRUIDO; c.vx = c.vz = 0; c.aturdido = c.resbala = 0; quitaVida(c); ev('destruido', arma, de, c.id, c);
+    if (c.vidas !== undefined) eventos.at(-1).vidas = c.vidas; // los demás teléfonos la copian (vidas.js)
   }
 
   // El tiro recto del rayo no atraviesa muros: se corta donde la línea sale de la calzada
