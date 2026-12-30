@@ -11,10 +11,18 @@ const rayas = () => Array.from({ length: 40 }, (_, i) => { const x = 3 + i * 194
 const FILAS = 4; // en el teléfono, solo los de alrededor de quien juega
 const cara = (a) => `${dibujo(a.arma)}<s></s><b></b><em>${CORTO[a.arma]}</em>`;
 
+// La primera vez que el navegador pinta un aro de recarga, el salto de cada dibujo, un nombre tachado (y su fondo solo) o un destello tarda hasta 130 ms.
+// Se pintan todos una vez, casi transparentes, antes de la primera carrera; crearHud lo borra
+export function ensayo(raiz) {
+  const arma = (a, c) => `<div class="h-arma puesta a-${TIPO_ARMA[a]} ${c}" style="--f:.4">${cara({ arma: a })}</div>`, lista = (li) => `<ol class="h-orden">${li}</ol>`;
+  raiz.classList.add('hud', 'ensayo'); raiz.hidden = false;
+  raiz.innerHTML = arma('ametralladora', 'recarga') + arma('ametralladora', 'on') + Object.keys(TIPO_ARMA).map((a) => arma(a, 'cargada')).join('') + lista('<li class="ko">Ana</li>') + lista('<li class="ko" style="width:60px;height:20px"></li>') + lista('<li class="habla">Ana</li>') + '<div class="h-cuenta salta">3</div><div class="h-destello on"></div>';
+}
+
 const VA = 320; // metros de camino que se resaltan por delante en el mapa
 export function crearHud(raiz, trazado, segundo = false, deArma = null) { // segundo: el del jugador 2, sin botones táctiles
   const m = mapaSvg(trazado);
-  raiz.classList.add('hud'); raiz.classList.remove('cine', 'con-jefe');
+  raiz.classList.add('hud'); raiz.classList.remove('cine', 'con-jefe', 'ensayo');
   raiz.innerHTML = `
   <div class="h-izq"><div class="h-cab"><div class="h-puesto"><b data-k="puesto">1</b><i>.º</i><span>/<span data-k="de">1</span></span></div>
     <div class="h-vuelta"><div>VUELTA <b data-k="vuelta">1</b><i>/<span data-k="vueltas">2</span></i></div><div class="h-tiempo" data-k="tiempo">0:00.00</div></div></div>
@@ -144,7 +152,7 @@ export function crearHud(raiz, trazado, segundo = false, deArma = null) { // seg
       c.classList.remove('salta'); void c.offsetWidth; c.classList.add('salta');
     },
     cine(b = true) { raiz.classList.toggle('cine', b); if (!b) $('.h-win').classList.remove('on', 'pista'); },
-    pista(nombre, detalle) { this.win(nombre, detalle, false); $('.h-win').classList.add('pista'); },
+    pista(nombre, detalle) { this.win(nombre, detalle, false); $('.h-win').classList.add('pista'); $('.h-win').insertAdjacentHTML('beforeend', '<small class="h-saltar">Saltar ›</small>'); },
     win(titulo, detalle, gana) { const w = $('.h-win'); w.innerHTML = '<b></b><i></i>'; w.firstChild.textContent = titulo; w.lastChild.textContent = detalle; w.classList.toggle('gana', gana); w.classList.toggle('elim', titulo === 'ELIMINADO'); w.classList.add('on'); },
     destello(ver = true) { const d = $('.h-destello'); d.classList.remove('on'); if (!ver) return; void d.offsetWidth; d.classList.add('on'); }
   };

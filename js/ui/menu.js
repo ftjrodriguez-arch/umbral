@@ -128,6 +128,7 @@ export function crearMenu(raiz, op) {
   }
   const enHorizontal = (solo) => op.giro?.sirve ? boton('control', (solo ? '' : icono('girar')) + (perfil.ajustes.controles.horizontal ? 'Ver en vertical' : 'Jugar en horizontal'), { v: 'horizontal', clase: 'juntos' }) : '';
   const conmutador = (acc, v, titulo, detalle, on) => `<button type="button" role="switch" class="conm" aria-checked="${!!on}" data-a="${acc}" data-v="${v}"><i></i><span><b>${titulo}</b><small>${detalle}</small></span></button>`;
+  const conmJefe = () => perfil.quiereJefe === null ? '' : conmutador('jefeFinal', '', 'Jefe final', 'Sale en la última vuelta', perfil.quiereJefe);
   const opciones = (etiqueta, acc, lista, actual) => `<div class="opc"><span>${etiqueta}</span><div>${lista.map(([v, n]) => boton(acc, n, { v, pulsado: String(v) === String(actual) })).join('')}</div></div>`;
 
   // Controles del teléfono: la palanca, dónde va cada botón y qué arma dispara cada uno
@@ -163,7 +164,7 @@ export function crearMenu(raiz, op) {
         <div class="pilotos">${S.gente.map((g, i) => { const c = D.coches.find((x) => x.id === g.coche) || D.coches[0]; return `<div class="fila piloto${g.id === S.yo ? ' sel' : ''}" style="--c:${c.colores[i % c.colores.length]}"><em>${i + 1}</em><div class="nombre"><b>${esc(g.nombre)}${g.id === S.yo ? ' <i>tú</i>' : ''}</b><small>${c.nombre}</small></div></div>`; }).join('')}${S.gente.length < 8 ? `<div class="fila piloto libre"><em>${S.gente.length + 1}</em><div class="nombre"><b>Esperando<i>.</i><i>.</i><i>.</i></b><small>Sitio libre</small></div></div>` : ''}</div>
         <div class="opc"><span>Tu vehículo</span>${pasa('miCoche', nombreDe(D.coches, S.coche), 'Vehículo')}</div>${opciones('Cámara', 'vista', CAMARAS, perfil.ajustes.imagen.vista)}
         ${conmutador('voz', '', 'Hablar con la sala', S.voz ? 'Tu micrófono está abierto: todos te oyen. Mejor con auriculares' : 'Tu micrófono está cerrado. A ellos sí les oyes', S.voz)}${S.vozMal ? `<p class="nota" role="alert">${esc(S.vozMal)}</p>` : ''}
-        ${manda ? `<div class="opc"><span>Pista</span>${pasa('otraPista', nombreDe(D.pistas, E.pista), 'Pista')}</div>${opciones('Vueltas', 'vueltas', [1, 2, 3, 5].map((v) => [v, v]), E.vueltas)}${opciones('Rivales', 'rivales', [0, 3, 5, 7].map((v) => [v, v]), E.rivales)}${opciones('Dificultad', 'dificultad', [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], E.dificultad)}${conmutador('cruce', '', 'Cruzar de mundo', 'El túnel cambia el escenario', E.cruce)}
+        ${manda ? `<div class="opc"><span>Pista</span>${pasa('otraPista', nombreDe(D.pistas, E.pista), 'Pista')}</div>${opciones('Vueltas', 'vueltas', [1, 2, 3, 5].map((v) => [v, v]), E.vueltas)}${opciones('Rivales', 'rivales', [0, 3, 5, 7].map((v) => [v, v]), E.rivales)}${opciones('Dificultad', 'dificultad', [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], E.dificultad)}${conmutador('cruce', '', 'Cruzar de mundo', 'El túnel cambia el escenario', E.cruce)}${conmJefe()}
           ${boton('empezarSala', S.gente.length > 1 ? 'Empezar' : 'Empezar (estás solo)', { clase: 'grande' })}` : `<p class="nota">Cuando estéis todos, ${esc(jefe.nombre)} empieza la carrera.</p>${invita}`}
         <p class="nota">Todos corren con las mismas mejoras y armas. Sin premio, récord ni retos.</p></div>`;
     },
@@ -190,14 +191,14 @@ export function crearMenu(raiz, op) {
       return `${cab}<div class="panel tablero">${aviso ? `<p class="nota" role="alert">${esc(aviso)}</p>` : ''}${actual}${lista}</div>`;
     },
 
-    // Antes de cada partida: ¿con jefe o sin él?
+    // ¿Con jefe o sin él? La primera vez y al empezar cada copa; después se cambia en Pistas
     jefe() {
       const { def, copa: c } = pide, h = perfil.coches[perfil.coche].huecos, hechas = perfil.jefes?.[def.id];
       return `${cabecera('¿Quieres jefe final?')}<div class="panel lista jefe"><h2>${def.nombre}</h2><p>${def.descripcion}</p>
         <p>${c ? `Aparece en la última vuelta de la última carrera de la ${c.nombre} y viene de frente a por ti.` : `Aparece en la última vuelta y viene de frente a por ${pide.sala ? 'quien vaya primero' : 'ti'}.`} ${pide.sala ? 'Entre todos, destruidlo antes de la meta. Si se escapa, el puesto de cada uno vale igual.' : 'Destrúyelo antes de la meta y cobras. Si llegas sin vencerlo, tu puesto vale igual.'}</p>
         <p class="sups">${G.HUECOS.map((k) => `<i>${NOMBRE_HUECO[k]} <b>${nombreDe(D.armas, def.huecos[k])}</b></i>`).join('')}<i>Blindaje <b>${vidaJefe(def, pide.sala ? S.gente.length : 1)}</b></i></p>
         <p class="record"><span>Premio${hechas ? ' por repetirlo' : ''}</span>${pide.sala ? 'Sin premio al jugar juntos' : pide.duo ? 'Sin premio con dos jugadores' : din(Math.round(def.premio * (hechas ? 0.3 : 1)))}</p>
-        ${pide.sala || G.HUECOS.some((k) => h[k]) ? '' : '<p class="nota">Tu vehículo no lleva armas. Móntalas en el garaje o no podrás pararlo.</p>'}
+        ${pide.sala || G.HUECOS.some((k) => h[k]) ? '' : '<p class="nota">Tu vehículo no lleva armas. Móntalas en el garaje o no podrás pararlo.</p>'}${c ? '' : `<p class="nota">Se recuerda para las siguientes. Se cambia en ${pide.sala ? 'la sala' : 'Pistas'}.</p>`}
         <div class="todos">${boton('conJefe', 'Sí, con jefe', { v: 1, clase: 'grande' })}${boton('conJefe', 'No, sin jefe', { v: '', clase: 'grande sin' })}</div></div>`;
     },
 
@@ -238,12 +239,13 @@ export function crearMenu(raiz, op) {
       const prueba = E.probar && D.coches.find((x) => x.id === E.probar), duo = conTeclado && !prueba && E.jugadores === 2;
       const mejor = G.mejorNeumatico(sup, D), mal = !prueba && n.superficie[sup] < 0.9 && mejor.id !== mio, tengo = perfil.coches[perfil.coche].neumaticos.includes(mejor.id), falta = tengo ? 0 : mejor.precio - perfil.dinero, pc = Math.round(n.superficie[sup] * 100);
       const goma = prueba ? '' : mal ? `<b>Mal agarre: ${pc} %</b>${boton('goma', falta > 0 ? `Te faltan ${din(falta)} para los de ${mejor.nombre.toLowerCase()}` : `Montar los de ${mejor.nombre.toLowerCase()}${tengo ? '' : ' ' + din(mejor.precio)}`, { v: mejor.id, off: falta > 0 })}` : `Neumáticos de ${n.nombre.toLowerCase()}: agarre ${pc} %`; // en el teléfono acostado va en la cabecera: abajo no cabe
+      const cruce = conmutador('cruce', '', 'Cruzar de mundo', 'El túnel cambia el escenario', E.cruce), jefe = prueba ? '' : conmJefe();
       return `${cabecera(prueba ? 'Probar' : 'Pistas', true, (goma && `<div class="goma${mal ? ' floja' : ''}">${goma}</div>`) + saldo())}<div class="panel pistas">${prueba ? `<p class="nota">Prueba libre con ${prueba.nombre}: de serie, sin premio, récord ni retos.</p>` : duo ? '<p class="nota">Dos jugadores en pantalla partida, con las mismas mejoras y armas. Sin premio, récord ni retos. Los mandos de cada uno están en Ajustes › Controles.</p>' : ''}<div class="fichas">${fichas}</div>
         <div class="resumen"><p>${p.resumen}</p>${goma && `<div class="goma${mal ? ' floja' : ''}">${goma}</div>`}</div>
         <div class="previa">${conTeclado && !prueba ? opciones('Jugadores', 'jugadores', [[1, 1], [2, 2]], E.jugadores) : ''}${opciones('Vueltas', 'vueltas', [1, 2, 3, 5].map((v) => [v, v]), E.vueltas)}
           ${opciones('Rivales', 'rivales', [0, 3, 5, 7].map((v) => [v, v]), E.rivales)}
           ${opciones('Dificultad', 'dificultad', [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], E.dificultad)}
-          ${duo ? `<div class="opc"><span>Jugador 2</span><div>${boton('coche2', nombreDe(D.coches, E.coche2), { etiqueta: `Vehículo del jugador 2: ${nombreDe(D.coches, E.coche2)}. Cambiar` })}</div></div>` : conmutador('cruce', '', 'Cruzar de mundo', 'El túnel cambia el escenario', E.cruce)}
+          ${duo ? `${jefe && '<div class="conms">'}<div class="opc"><span>Jugador 2</span><div>${boton('coche2', nombreDe(D.coches, E.coche2), { etiqueta: `Vehículo del jugador 2: ${nombreDe(D.coches, E.coche2)}. Cambiar` })}</div></div>${jefe}${jefe && '</div>'}` : jefe ? `<div class="conms">${cruce}${jefe}</div>` : cruce}
           ${duo ? '' : opciones('Cámara', 'vista', CAMARAS, perfil.ajustes.imagen.vista)}</div>${boton('correr', 'A la pista', { clase: 'grande' })}</div>`;
     },
 
@@ -396,10 +398,10 @@ export function crearMenu(raiz, op) {
   }
 
   const presentar = () => { op.sala.ficha(S.nombre, S.coche); op.sala.presenta(); }, otro = (l, id, v) => l[(l.findIndex((x) => x.id === id) + +v + l.length) % l.length].id;
-  // sigue(si): lo que viene después de contestar
-  function preguntarJefe(o, sigue) { pide = { def: jefePara(D, { copa: o.copa?.id, dificultad: E.dificultad, pista: E.pista }), copa: o.copa, duo: o.duo, trasCarrera: pantalla === 'resultado', sala: o.sala, volver: o.sala ? 'sala' : o.copa ? 'copas' : 'pistas', sigue }; abrir('jefe', { ...info, perfil: undefined }); }
+  // sigue(si): lo que viene después de contestar. Contestado una vez, no se vuelve a preguntar; la copa sí, porque vale para todas sus carreras
+  function preguntarJefe(o, sigue) { if (!o.copa && perfil.quiereJefe !== null) { sigue(perfil.quiereJefe); return; } pide = { def: jefePara(D, { copa: o.copa?.id, dificultad: E.dificultad, pista: E.pista }), copa: o.copa, duo: o.duo, trasCarrera: pantalla === 'resultado', sala: o.sala, volver: o.sala ? 'sala' : o.copa ? 'copas' : 'pistas', sigue }; abrir('jefe', { ...info, perfil: undefined }); }
   const ACC = {
-    conJefe: (v) => pide.sigue(!!v),
+    conJefe: (v) => { if (!pide.copa) { perfil.quiereJefe = !!v; guardar(); } pide.sigue(!!v); }, jefeFinal: () => { perfil.quiereJefe = !perfil.quiereJefe; guardar(); pintar(); },
     voz: () => op.sala.habla(), nombre: () => {}, codigo: () => {}, crearSala: () => unirse('crea'), unirse: (v) => unirse('entra', v), conCodigo: () => unirse('entra', raiz.querySelector('[data-a=codigo]').value.trim().toUpperCase()),
     instalar: () => { op.instalar().then((hecho) => { if (!hecho) abrir('instalar'); else pintar(); }); },
     miCoche: (v) => { S.coche = otro(D.coches, S.coche, v); presentar(); vitrina(); pintar(); }, otraPista: (v) => { E.pista = otro(D.pistas, E.pista, v); pintar(); },

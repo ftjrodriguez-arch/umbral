@@ -15,7 +15,7 @@ export const TECLAS = {
 export const ajustesNuevos = () => ({
   imagen: { calidad: 'alta', escala: 1, desenfoque: true, sacudida: true, suavizar: false, fov: 68, vista: 0 },
   sonido: { general: 0.8, motor: 0.7, efectos: 0.8, musica: 0.35 },
-  controles: { autoAcelerar: false, horizontal: false, ayudaGiro: true, teclas: structuredClone(TECLAS), tactil: { palanca: 'semi', zurdo: false, nombres: true, mas: false, sitios: {} } },
+  controles: { autoAcelerar: false, horizontal: false, ayudaGiro: true, teclas: structuredClone(TECLAS), tactil: { palanca: 'semi', zurdo: false, nombres: true, mas: false, sabe: false, sitios: {} } },
   efectos: Object.fromEntries(EFECTOS.map((e) => [e, true]))
 });
 
@@ -37,7 +37,7 @@ export const encajan = (armas, c, hueco) => armas.filter((a) => a.hueco === huec
 export const perfilNuevo = (datos) => ({
   v: 1, dinero: datos?.mejoras?.dineroInicial ?? 1500, coche: 'cuna', coches: { cuna: cocheNuevo(), ...Object.fromEntries((datos?.coches || []).filter((c) => c.torreta).map((c) => [c.id, cocheNuevo(c)])) },
   armas: Object.fromEntries((datos?.armas?.map((a) => a.id) || Object.values(DE_SERIE)).map((id) => [id, 1])), records: {}, ajustes: ajustesNuevos(),
-  copa: null, copas: {}, retos: {}, jefes: {}
+  copa: null, copas: {}, retos: {}, jefes: {}, quiereJefe: null // la respuesta a «¿Quieres jefe final?»; null: aún no se le ha preguntado
 });
 
 const esObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -84,10 +84,11 @@ export function cargarPerfil(texto, datos) {
   if (esObj(g.armas) && !g.armas.misil && !g.armas.mina) for (const c of Object.values(p.coches)) for (const h of HUECOS) c.huecos[h] ||= DE_SERIE[h]; // partida de antes de que todos llevaran un arma por hueco
   if (p.coches[g.coche]) p.coche = g.coche;
   if (esObj(g.records)) for (const [id, r] of Object.entries(g.records)) if (esObj(r) && (r.rev || 1) === (datos.pistas?.find((x) => x.id === id)?.rev || 1)) p.records[id] = { ...r }; // si la pista cambió de trazado, aquella marca ya no vale
-  fundir(p.ajustes, g.ajustes); { const q = p.ajustes.controles.tactil; q.sitios = sitiosLegibles(g.ajustes?.controles?.tactil?.sitios); if (!['semi', 'toque', 'invisible'].includes(q.palanca)) q.palanca = 'semi'; }
+  fundir(p.ajustes, g.ajustes); { const q = p.ajustes.controles.tactil; q.sitios = sitiosLegibles(g.ajustes?.controles?.tactil?.sitios); if (!['semi', 'toque', 'invisible'].includes(q.palanca)) q.palanca = 'semi'; q.sabe ||= Object.keys(g.records || {}).length > 0; } // sabe: ya ha conducido; quien tiene marcas de antes no necesita el aviso
   if (esObj(g.copas)) for (const [id, n] of Object.entries(g.copas)) if (Number.isInteger(n) && n > 0) p.copas[id] = n;
   if (esObj(g.retos)) for (const [id, v] of Object.entries(g.retos)) if (v === true) p.retos[id] = true;
   if (esObj(g.jefes)) for (const [id, n] of Object.entries(g.jefes)) if (Number.isInteger(n) && n > 0) p.jefes[id] = n;
+  if (typeof g.quiereJefe === 'boolean') p.quiereJefe = g.quiereJefe;
   p.copa = copaLegible(g.copa);
   return p;
 }

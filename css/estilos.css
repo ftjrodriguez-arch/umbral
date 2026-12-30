@@ -122,6 +122,7 @@ i, em { font-style: italic; }
 .h-mira b, .h-mira i { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; line-height: 1; } .h-mira b { bottom: calc(var(--l) / 2 + 5px); font-size: max(13px, calc(18 * var(--e))); } .h-mira i { top: calc(var(--l) / 2 + 5px); font-size: max(12px, calc(17 * var(--e))); }
 .h-mira .m-fija { display: none; stroke: #ff5fb4; stroke-width: 9; stroke-dasharray: var(--fj, 0) 1; transform: rotate(-90deg); transform-origin: 50px 50px; } .h-mira.busca .m-fija { display: block; } .h-mira.fijado .m-fija { stroke-width: 13; }
 .h-mira.fija { color: #ff4b3a; } .h-mira.fija.fijado { color: #ff5fb4; } .h-mira.fija svg { animation: late .5s ease-in-out infinite alternate; } @keyframes late { from { stroke-width: 7; } to { stroke-width: 11; } }
+.ensayo { opacity: .004; } .ensayo > * { will-change: transform; } .ensayo * { animation-iteration-count: infinite !important; } /* cada cosa en su capa, como en carrera, y en marcha hasta que se pinte (hud.js › ensayo) */
 .h-cuenta { left: 0; right: 0; top: 24%; text-align: center; font-size: calc(130 * var(--e)); }
 .h-cuenta.salta { animation: salta .5s cubic-bezier(.2, 1.5, .4, 1); }
 @keyframes salta { from { transform: scale(1.8); opacity: 0; } }
@@ -134,6 +135,7 @@ i, em { font-style: italic; }
 .h-win b { display: block; font-size: min(15vw, 24vh); letter-spacing: .02em; animation: salta .55s cubic-bezier(.2, 1.4, .4, 1) both; }
 .h-win.gana b { font-size: min(34vw, 34vh); color: var(--ambar); }
 .h-win.pista { top: auto; bottom: 12vh; text-align: left; padding: 0 5vw; } .h-win.pista b { font-size: min(8.5vw, 11vh); }
+.h-win.pista { z-index: 1; } .h-saltar { position: absolute; right: 5vw; bottom: -12vh; line-height: 9vh; font-size: max(14px, 2.6vh); opacity: .75; } /* dentro de la franja negra de abajo */
 .h-win i { display: block; margin-top: .5em; font-size: max(17px, 3.6vh); animation: aparece .4s .35s both; }
 @keyframes aparece { from { opacity: 0; } }
 .h-destello { inset: calc(-40 * var(--e)) 0 0; background: radial-gradient(circle, #fff 0, #cfe9ff 45%, transparent 80%); opacity: 0; }
@@ -285,6 +287,7 @@ i, em { font-style: italic; }
 .previa { display: grid; grid-template-columns: repeat(auto-fit, minmax(13em, 1fr)); gap: 7px; margin-top: auto; }
 .menu .pistas > .grande { position: sticky; bottom: -6px; z-index: 1; }
 .previa .opc { flex-wrap: wrap; }
+.conms { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; } .conms small { display: none; } /* los dos interruptores en el sitio de uno: con una fila más, las cámaras quedaban debajo de «A la pista» */
 
 .resultado { left: 3vw; right: 3vw; max-width: 62em; margin: 0 auto; display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; align-content: start; }
 .resultado table { border-collapse: collapse; width: 100%; font-size: 1.15em; align-self: start; font-variant-numeric: tabular-nums; }
@@ -312,6 +315,9 @@ i, em { font-style: italic; }
 /* La palanca: en reposo se adivina; con el dedo encima se ve algo más. --kp: tamaño elegido */
 .t-guia, .t-joy { width: calc(112px * var(--kp, 1)); height: calc(112px * var(--kp, 1)); border: 2px solid rgba(255,255,255,.7); background: radial-gradient(circle, rgba(16,11,22,.5), rgba(16,11,22,.2)); }
 .t-guia { left: calc(max(12px, env(safe-area-inset-left)) + 6px); bottom: 20px; opacity: .42; }
+.t-guia.nuevo { opacity: 1; border-color: var(--ambar); } .t-guia.nuevo > i { background: var(--ambar); animation: pulgar 1.4s ease-in-out infinite; } @keyframes pulgar { 0%, 20% { transform: none; } 60%, 80% { transform: translateY(-62%); } }
+.t-aviso { position: absolute; left: 0; bottom: calc(100% + 6px); width: max-content; max-width: 205px; text-wrap: balance; font-size: 15px; line-height: 1.2; font-style: normal; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 0 4px #000; } .zurdo .t-aviso { left: auto; right: 0; text-align: right; } .editando .t-aviso { display: none; }
+@media (orientation: portrait) { .t-aviso { bottom: calc(100% + 58px); max-width: none; } } /* de pie, por encima del velocímetro */
 .t-joy { margin: calc(-56px * var(--kp, 1)) 0 0 calc(-56px * var(--kp, 1)); opacity: .8; }
 .t-zona i i { inset: 28%; background: rgba(255,255,255,.75); box-shadow: 0 2px 8px rgba(0,0,0,.5); }
 .t-joy i { background: var(--ambar); }

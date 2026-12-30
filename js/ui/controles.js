@@ -19,7 +19,7 @@ export const DUO = [
   { acelerar: ['ArrowUp'], frenar: ['ArrowDown'], izquierda: ['ArrowLeft'], derecha: ['ArrowRight'], mano: ['KeyM', 'NumpadDecimal'], nitro: ['KeyL', 'Numpad0'], frontal: ['KeyK', 'Numpad1'], techo: ['KeyO', 'Numpad2'], trasero: ['KeyP', 'Numpad3'], camara: ['KeyU'], atras: ['KeyI'], volver: ['Backspace'], pausa: [] },
 ];
 
-export function crearControles(ajustes) {
+export function crearControles(ajustes, alAprender) { // alAprender: quien juega ya sabe conducir (se guarda); sin él, no hay aviso de manejo
   const bajo = new Set(), golpes = new Set(), tac = new Set(), nueva = () => ({ acel: 0, freno: 0, giro: 0, mano: false, nitro: false, frontal: false, techo: false, trasero: false, armas: [], atras: false, camara: false, volver: false, pausa: false }), lugares = [0, 1].map(() => ({ e: nueva(), antes: {}, conMando: false }));
   let duo = false;
   const teclas = (i = 0) => duo ? DUO[i] : ajustes?.controles?.teclas || TECLAS;
@@ -29,7 +29,7 @@ export function crearControles(ajustes) {
   addEventListener('keydown', (ev) => {
     if (ev.target.closest?.('#menu:not([hidden])')) return;
     const usada = Object.values(teclas()).concat(duo ? Object.values(teclas(1)) : []).some((l) => l.includes(ev.code));
-    if (usada && ev.code !== 'Escape') ev.preventDefault();
+    if (usada && ev.code !== 'Escape') { ev.preventDefault(); aprende(); }
     if (!ev.repeat) golpes.add(ev.code);
     bajo.add(ev.code);
   });
@@ -39,6 +39,8 @@ export function crearControles(ajustes) {
   matchMedia('(orientation: portrait)').addEventListener('change', () => { soltarTactil(); if (editando) editando.gira(); else acomodar(); });
   addEventListener('touchstart', () => { if (!tocado) { tocado = true; montar(); } }, { passive: true });
 
+  // El aviso de manejo: sale hasta que se conduce por primera vez, con lo que sea
+  function aprende() { const n = capa?.querySelector('.t-aviso'); if (!n) return; n.parentNode.classList.remove('nuevo'); n.remove(); alAprender(); }
   const soltarJoy = () => { joy.id = null; joy.giro = joy.acel = joy.freno = 0; if (capa) { capa.querySelector('.t-joy').hidden = true; capa.querySelector('.t-guia').hidden = false; } };
   const soltarTactil = () => { tac.clear(); for (const b of capa?.querySelectorAll('.on') || []) b.classList.remove('on'); soltarJoy(); };
 
@@ -54,6 +56,7 @@ export function crearControles(ajustes) {
     document.body.append(capa);
     document.body.classList.add('tactil');
     const abre = capa.querySelector('.t-abre'), T = ajustes?.controles?.tactil || {}, pinta = () => { capa.classList.toggle('abierto', !!T.mas); document.body.classList.toggle('mas-armas', !!T.mas); abre.setAttribute('aria-expanded', !!T.mas); }; pinta();
+    if (alAprender && !T.sabe) { const g = capa.querySelector('.t-guia'); g.classList.add('nuevo'); g.insertAdjacentHTML('beforeend', '<b class="t-aviso" role="status">Apoya el pulgar y arrastra: arriba, acelera</b>'); }
     abre.addEventListener('pointerdown', (ev) => { ev.preventDefault(); if (editando) return; T.mas = !T.mas; pinta(); }); // las armas que no van montadas: se despliegan y así se quedan
     for (const btn of capa.querySelectorAll('button[data-b]')) {
       const id = btn.dataset.b;
@@ -67,7 +70,7 @@ export function crearControles(ajustes) {
     zona.addEventListener('pointerdown', (ev) => {
       if (joy.id !== null || editando) return;
       ev.preventDefault(); zona.setPointerCapture(ev.pointerId);
-      joy.id = ev.pointerId; joy.x = ev.clientX; joy.y = ev.clientY;
+      aprende(); joy.id = ev.pointerId; joy.x = ev.clientX; joy.y = ev.clientY;
       aro.style.left = ev.clientX + 'px'; aro.style.top = ev.clientY + 'px'; pomo.style.transform = ''; aro.hidden = false; guia.hidden = true;
     });
     zona.addEventListener('pointermove', (ev) => {
@@ -145,7 +148,7 @@ export function crearControles(ajustes) {
     e.pausa = pulsada('pausa') || pausa;
     if (!duo || i) golpes.clear();
     // si se desconecta el mando con el que se jugaba, la carrera se pausa
-    if (g && (e.acel || e.freno || e.giro || g.buttons.some((b) => b.pressed))) L.conMando = true;
+    if (g && (e.acel || e.freno || e.giro || g.buttons.some((b) => b.pressed))) { L.conMando = true; aprende(); }
     else if (!g && L.conMando) { L.conMando = false; e.pausa = true; }
     return e;
   }
