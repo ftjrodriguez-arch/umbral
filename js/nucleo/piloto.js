@@ -12,32 +12,33 @@ export function crearPiloto(nivel, azar, i) {
 }
 
 export function pensar(c, p, t, clima, coches, jugador, dt) {
-  const e = c.entrada, v = Math.max(c.vel, 5), lado = t.medio - 1.6;
+  const k = c.sentido || 1, e = c.entrada, // k: −1 si va contra la carrera
+    v = Math.max(c.vel, 5), lado = t.medio - 1.6;
   // Trazada: por dentro de la curva que viene, más un carril propio que cambia de vez en cuando
   if ((p.cambio -= dt) < 0) { p.cambio = 3 + p.azar() * 5; p.carril = (p.azar() - 0.5) * 6; }
-  const mira = 9 + v * 0.42, k1 = t.curvatura(c.s + mira * 1.4);
+  const mira = 9 + v * 0.42, k1 = t.curvatura(c.s + k * mira * 1.4);
   let d = lim(k1 * 380, -1, 1) * lado * 0.6 + p.carril * 0.5;
-  if (p.apunta !== undefined) d = p.apunta; // el jefe, detrás del jugador, se pone en su línea para dispararle
+  if (p.apunta !== undefined) d = p.apunta; // el jefe se pone en la línea de su presa y no la esquiva
   // Esquivar a quien va delante y más lento, o viene de frente
   for (const o of coches) {
-    if (o === c) continue;
-    const ds = t.dif(o.s, c.s), rel = c.vel - (o.sentido === -1 ? -Math.abs(o.vel) : o.vel);
-    if (ds > 0 && ds < 10 + rel * 1.5 && rel > -2 && Math.abs(o.d - c.d) < 2.8) { d = o.d + (o.d > 0 ? -3.6 : 3.6); if (ds < 9 && rel > 3) e.freno = 0.5; }
+    if (o === c || p.apunta !== undefined && !o.trafico) continue;
+    const ds = t.dif(o.s, c.s) * k, rel = c.vel - k * (o.sentido === -1 ? -Math.abs(o.vel) : o.vel);
+    if (ds > 0 && ds < 10 + rel * 1.5 && rel > -2 && Math.abs(o.d - (p.apunta === undefined ? c.d : d)) < 2.8) { d = o.d + (o.d > 0 ? -3.6 : 3.6); if (ds < 9 && rel > 3) e.freno = 0.5; }
   }
-  d = t.esquiva(c.s, lim(d, -lado, lado), 1.9, 12 + v); // la isleta, por el lado en que ya va
-  const q = t.punto(c.s + mira, d), a = Math.atan2(q.x - c.x, q.z - c.z); let g = a - c.rumbo; g = Math.atan2(Math.sin(g), Math.cos(g));
+  d = k > 0 ? t.esquiva(c.s, lim(d, -lado, lado), 1.9, 12 + v) : t.esquiva(c.s - 12 - v, lim(d, -lado, lado), 1.9, 12 + v); // la isleta, por el lado en que ya va
+  const q = t.punto(c.s + k * mira, d), a = Math.atan2(q.x - c.x, q.z - c.z); let g = a - c.rumbo; g = Math.atan2(Math.sin(g), Math.cos(g));
   const des = -g * 3.4; e.giro = acercar(e.giro, lim(des, -1, 1), dt * 7);
 
   // Velocidad: la que aguanta el agarre en la peor curva que alcanza a frenar
   const ag = agarreEn(c, clima); let vMax = 999;
   for (let m = 0; m < 10 + v * 2.1; m += 8) {
-    const k = Math.abs(t.curvatura(c.s + m)); if (k < 1e-4) continue;
-    const vc = Math.sqrt(24 * lim(ag, 0.3, 1.6) * 0.86 / k); vMax = Math.min(vMax, Math.sqrt(vc * vc + 2 * c.stats.freno * lim(ag, 0.35, 1.2) * 0.62 * m));
+    const q = Math.abs(t.curvatura(c.s + k * m)); if (q < 1e-4) continue;
+    const vc = Math.sqrt(24 * lim(ag, 0.3, 1.6) * 0.86 / q); vMax = Math.min(vMax, Math.sqrt(vc * vc + 2 * c.stats.freno * lim(ag, 0.35, 1.2) * 0.62 * m));
   }
-  const dif = jugador ? (jugador.avance - c.avance) / (p.tira || 160) : 0; // el que va atrás aprieta; el que va delante afloja
+  const dif = jugador ? (jugador.avance - c.avance) / 160 : 0; // el que va atrás aprieta; el que va delante afloja
   vMax *= p.ritmo * p.ritmoPropio * (1 + lim(dif, -1, 1) * p.goma);
   const tope = c.stats.velMax * p.ritmo * p.ritmoPropio * (1 + lim(dif, -1, 1) * p.goma);
-  const obj = Math.min(vMax, tope, p.tope ?? Infinity); // p.tope: el jefe no se despega del sitio que quiere ocupar
+  const obj = Math.min(vMax, tope, p.tope ?? Infinity); // p.tope: el jefe, a la velocidad que da tiempo a dispararle
   e.acel = c.vel < obj ? 1 : 0; e.freno = c.vel > obj + 2 ? lim((c.vel - obj) / 8, 0.2, 1) : 0; e.mano = false;
   e.nitro = c.nitro > 0.8 && obj > c.stats.velMax * 0.9 && dif > -0.3 && Math.abs(k1) < 0.004;
   // Si se queda clavado, pide volver a la pista

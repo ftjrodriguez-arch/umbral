@@ -194,7 +194,7 @@ export function crearMenu(raiz, op) {
     jefe() {
       const { def, copa: c } = pide, h = perfil.coches[perfil.coche].huecos, hechas = perfil.jefes?.[def.id];
       return `${cabecera('¿Quieres jefe final?')}<div class="panel lista jefe"><h2>${def.nombre}</h2><p>${def.descripcion}</p>
-        <p>${c ? `Aparece en la última vuelta de la última carrera de la ${c.nombre}.` : `Aparece en la última vuelta y va a por ${pide.sala ? 'quien vaya primero' : 'ti'}.`} ${pide.sala ? 'Entre todos, destruidlo antes de la meta. Si se escapa, el puesto de cada uno vale igual.' : 'Destrúyelo antes de la meta y cobras. Si llegas sin vencerlo, tu puesto vale igual.'}</p>
+        <p>${c ? `Aparece en la última vuelta de la última carrera de la ${c.nombre} y viene de frente a por ti.` : `Aparece en la última vuelta y viene de frente a por ${pide.sala ? 'quien vaya primero' : 'ti'}.`} ${pide.sala ? 'Entre todos, destruidlo antes de la meta. Si se escapa, el puesto de cada uno vale igual.' : 'Destrúyelo antes de la meta y cobras. Si llegas sin vencerlo, tu puesto vale igual.'}</p>
         <p class="sups">${G.HUECOS.map((k) => `<i>${NOMBRE_HUECO[k]} <b>${nombreDe(D.armas, def.huecos[k])}</b></i>`).join('')}<i>Blindaje <b>${vidaJefe(def, pide.sala ? S.gente.length : 1)}</b></i></p>
         <p class="record"><span>Premio${hechas ? ' por repetirlo' : ''}</span>${pide.sala ? 'Sin premio al jugar juntos' : pide.duo ? 'Sin premio con dos jugadores' : din(Math.round(def.premio * (hechas ? 0.3 : 1)))}</p>
         ${pide.sala || G.HUECOS.some((k) => h[k]) ? '' : '<p class="nota">Tu vehículo no lleva armas. Móntalas en el garaje o no podrás pararlo.</p>'}

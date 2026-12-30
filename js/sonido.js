@@ -169,6 +169,14 @@ export function crearSonido(ajustes) {
     lleva(lluv.g.gain, f * 0.2, 0.4); lleva(lluv.q.frequency, dentro ? 1400 : 7000, 0.2);
   }
 
+  // Misiles tierra-aire en vuelo: un solo silbido con su propulsor, por muchos que haya, desde que salen hasta que estallan. v: 0 calla; alto: metros sobre la vía (sube al trepar y cae con él)
+  let silb = null;
+  function silbido(v, pan = 0, alto = 1) {
+    if (!ac || !silb && !v) return;
+    if (!silb) { const p = ac.createStereoPanner ? nodo('createStereoPanner', {}, G.efectos) : G.efectos, g = gan(0, p), q = filtro('bandpass', 900, 3, gan(1.5, g)), o = osc('sine', 900, gan(0.1, g)); bucleRuido(q); bucleRuido(filtro('bandpass', 420, 0.8, gan(0.5, g))); silb = { p, g, q, o }; }
+    lleva(silb.g.gain, v, v ? 0.05 : 0.02); if (!v) return; if (silb.p.pan) lleva(silb.p.pan, pan); const f = 800 + 90 * alto; lleva(silb.q.frequency, f); lleva(silb.o.frequency, f);
+  }
+
   // Música: bajo, arpegio, bombo y charles sobre cuatro acordes, programados con antelación
   const LAM = [[45, 57, 60, 64], [41, 57, 60, 65], [48, 55, 60, 64], [43, 55, 59, 62]], REM = [[38, 57, 62, 65], [46, 58, 62, 65], [41, 57, 60, 65], [36, 55, 60, 64]], FRI = [[40, 55, 59, 64], [41, 57, 60, 65], [40, 55, 59, 64], [38, 57, 62, 65]], MAY = [[48, 60, 64, 67], [45, 60, 64, 69], [41, 60, 65, 69], [43, 59, 62, 67]], FLO = [[45, 59, 64, 67], [45, 60, 64, 69], [41, 59, 64, 69], [41, 57, 64, 67]];
   // Cada mundo: pulsos por minuto, tono, acordes, bajo, melodía, bombo y charles (uno por semicorchea), notas de la melodía y cuánto resuenan
@@ -201,5 +209,5 @@ export function crearSonido(ajustes) {
   function silencio(b) { mudo = b; if (ac) ajustar(A); }
   let bajo = false; function agacha(b) { if (b === bajo) return; bajo = b; if (ac) ajustar(A); } // mientras alguien habla, el juego suena menos
 
-  return { despertar, motor, efecto, lluvia, ambiente: poneAmbiente, musica, silencio, agacha, ajustar };
+  return { despertar, motor, efecto, lluvia, silbido, ambiente: poneAmbiente, musica, silencio, agacha, ajustar };
 }

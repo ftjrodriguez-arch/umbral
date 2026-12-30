@@ -17,6 +17,10 @@ export function aplica(c, a, t, ahora, viaje = 0.04) { // viaje: s que tardó en
 // Lo que falta hasta donde está de verdad se reparte en una décima: no se ve el tirón
 export function desliza(c, dt) { const k = Math.min(1, dt * 12); for (const [e, p] of [['ex', 'x'], ['ez', 'z'], ['er', 'rumbo']]) { const q = (c[e] || 0) * k; c[p] += q; c[e] = (c[e] || 0) - q; } }
 
+// El navegador repite hasta 10 s el último nivel de quien ya calló: si en VIVO ms no ha llegado audio nuevo, cuenta como silencio. p: lo que se recuerda de cada enlace
+const VIVO = 400;
+export function nivelVivo(p, fuente, ahora) { if (fuente?.timestamp !== p.sello) { p.sello = fuente?.timestamp; p.oida = ahora; } return fuente && ahora - p.oida < VIVO ? fuente.audioLevel || 0 : 0; }
+
 export const fotoTrafico = (c) => [c.s, c.d, c.vel, c.golpe, c.x, c.z, c.rumbo, c.vx, c.vz, c.velGiro].map(r3);
 export function aplicaTrafico(c, a) {
   if (a?.length !== 10 || !a.every(Number.isFinite)) return; const [s, d, vel, golpe, x, z, rumbo, vx, vz, velGiro] = a;
@@ -40,7 +44,7 @@ export function crearRed(al, servidor, paradas = []) {
     deja() { R.codigo = pide = ''; envia({ t: 'deja' }); suelta(); },
     // La voz: cada enlace lleva un canal de audio desde el principio; abrir el micrófono solo le pone la señal
     micro(pista) { micro = pista; for (const p of pares.values()) p.voz?.sender.replaceTrack(pista).catch(() => {}); },
-    niveles() { return [...pares].map(([id, p]) => [id, p.voz?.receiver.getSynchronizationSources?.()[0]?.audioLevel || 0]); },
+    niveles() { return [...pares].map(([id, p]) => [id, nivelVivo(p, p.voz?.receiver.getSynchronizationSources?.()[0], performance.now())]); },
     manda(m) {
       const via = DIRECTO[m.t]; if (!via) { envia(m); return; }
       const a = [], txt = JSON.stringify(m); for (const [id, p] of pares) if (p[via].readyState !== 'open') a.push(id); else if (via === 'r' || p.v.bufferedAmount < 20000) p[via].send(txt); // con la wifi atascada, las posiciones viejas sobran

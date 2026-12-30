@@ -29,7 +29,7 @@ export function crearPuntos() {
         // cruce: estaba delante y ahora detrás (o viene de frente)
         if (v.q > 0 && q <= 0 && v.q - q < 30) {
           if (lado > 1.9 && lado < 3.6 && coche.vel > 22 && !(coche.choque > 0)) sumar('CASI CHOQUE', 110);
-          if (!o.trafico && !v.puntuado) { v.puntuado = true; sumar('ADELANTAMIENTO', 150); }
+          if (!o.trafico && o.sentido !== -1 && !v.puntuado) { v.puntuado = true; sumar('ADELANTAMIENTO', 150); }
         }
         v.q = q;
         if (q > 3 && q < 18 && lado < 1.8 && coche.vel > 35) aRebufo = true;

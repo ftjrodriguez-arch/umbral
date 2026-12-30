@@ -33,7 +33,7 @@ import { crearEscaparate } from './mundo/escaparate.js';
 import { crearPortada } from './mundo/portada.js';
 import { crearControles } from './ui/controles.js';
 import { crearSonido } from './sonido.js';
-import { STATS_JEFE, jefePara, vidaJefe, entraJefe, sitioJefe, furioso, cobrarJefe } from './nucleo/jefe.js';
+import { STATS_JEFE, jefePara, vidaJefe, entraJefe, sitioJefe, nuevaPasada, pasoPasada, otraPasada, saltaJefe, sinRebote, furioso, cobrarJefe } from './nucleo/jefe.js';
 import { crearVoz } from './voz.js';
 import { icono } from './ui/iconos.js';
 import { crearTele } from './tele.js';
@@ -159,7 +159,7 @@ async function correr(cfg) {
   controles.tactil(!varios && !C.intro); sonido.musica(true, claves[0]); estado = 'carrera'; pausa = false; ultimo = performance.now(); carga(1, ''); if (wifi) red.manda({ t: 'listo' });
 }
 
-function terminar() { if (!C) return; for (const c of C.lista) if (c.rotulo) { c.rotulo.removeFromParent(); c.rotulo.material.map.dispose(); c.rotulo.material.dispose(); } cam = cams[0]; $('hud').hidden = $('hud2').hidden = $('hud3').hidden = true; if (D.partes > 1) partir(1); controles.tactil(false); sonido.motor(null); sonido.musica(false); sonido.lluvia(0); sonido.ambiente(null); for (const c of C.todos) c.vista.soltar(); if (C.jefe && !C.todos.includes(C.jefe.c)) C.jefe.c.vista.soltar(); C.crono?.vista?.soltar(); C.crono?.mat?.dispose(); C.premios?.soltar(); C.restos.soltar(); C.ef.soltar(); C.mundos.forEach((m) => m.soltar()); C.luces.sol.shadow.map?.dispose(); U.uReflej.value.set(0, 1); U.uOsc.value.w = 0; C = null; $('fuera').hidden = true; D.post.cortar(); }
+function terminar() { if (!C) return; for (const c of C.lista) if (c.rotulo) { c.rotulo.removeFromParent(); c.rotulo.material.map.dispose(); c.rotulo.material.dispose(); } cam = cams[0]; $('hud').hidden = $('hud2').hidden = $('hud3').hidden = true; if (D.partes > 1) partir(1); controles.tactil(false); sonido.motor(null); sonido.musica(false); sonido.lluvia(0); sonido.silbido(0); sonido.ambiente(null); for (const c of C.todos) c.vista.soltar(); if (C.jefe && !C.todos.includes(C.jefe.c)) C.jefe.c.vista.soltar(); C.crono?.vista?.soltar(); C.crono?.mat?.dispose(); C.premios?.soltar(); C.restos.soltar(); C.ef.soltar(); C.mundos.forEach((m) => m.soltar()); C.luces.sol.shadow.map?.dispose(); U.uReflej.value.set(0, 1); U.uOsc.value.w = 0; C = null; $('fuera').hidden = true; D.post.cortar(); }
 
 function ponerMundo(i, callado) {
   if (C.iM === i) return; C.mundos.forEach((m, k) => k !== i && m.desactivar()); C.iM = i; const m = C.mundos[i], p = m.p; m.activar(C.esc, C.luces); C.clima = { ...temas[m.clave].fisica, tema: m.clave, muro: C.dif.muro };
@@ -178,8 +178,8 @@ function oscurece() {
 }
 
 const fuego = { frontal: 0, techo: 0, trasero: 0 };
-// Un golpe quita blindaje y, si lo agota, destruye. Al jefe solo lo tumban las armas, y al coche de otro teléfono lo decide el suyo
-const abolla = (c, dano, de) => { c.vida -= golpeChoque(c, dano); if (c.vida > 0) return; if (c.ajeno || c.jefe) c.vida = 1; else C.combate.destruir(c, 'choque', de); };
+// Un golpe quita blindaje y, si lo agota, destruye. Al jefe solo le hacen daño las armas (de frente, cada choque le quitaba tanto como un misil), y al coche de otro teléfono lo decide el suyo
+const abolla = (c, dano, de) => { if (c.jefe) return; c.vida -= golpeChoque(c, dano); if (c.vida > 0) return; if (c.ajeno) c.vida = 1; else C.combate.destruir(c, 'choque', de); };
 function paso(dt) { // un paso fijo de física y reglas
   const { t, jug, lista, trafico, todos, clima } = C, corre = C.cuenta <= 0; if (corre) { C.T += dt; if (!C.fin) cada(() => { C.tVuelta += dt; }); }
   const primero = (l) => l.reduce((a, c) => c.avance > a.avance ? c : a, l[0]), lider = primero(enPie(C.red ? lista.filter((c) => c.humano) : C.vs.map((v) => v.jug))) || lista[0]; // los rivales miden su ritmo con el que va delante
@@ -203,7 +203,7 @@ function paso(dt) { // un paso fijo de física y reglas
   for (const c of trafico) pasoTrafico(c, t, dt, trafico);
   if (C.jefe && !C.fin) pasoJefe(dt, primero(lista.filter((c) => (C.red ? C.red.dentro.has(c.humano) : c.mando) && !c.llego && !eliminado(c))) || lider); // quien ya cruzó la meta deja de ser su presa
   for (let i = 0; i < todos.length; i++) for (let j = i + 1; j < todos.length; j++) {
-    const a = todos[i], b = todos[j]; if (a.trafico && b.trafico || a.destruido > 0 || b.destruido > 0 || Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > 11) continue; const f = chocar(a, b); if (f < 1) continue;
+    const a = todos[i], b = todos[j]; if (a.trafico && b.trafico || a.destruido > 0 || b.destruido > 0 || Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > 11) continue; const f = chocar(a, b); if (f < 1) continue; if (b.jefe && !a.ajeno) sinRebote(a); else if (a.jefe && !b.ajeno) sinRebote(b);
     for (const [q, w] of [[a, b], [b, a]]) { if (q.trafico) { q.golpe = 1.6; q.velGiro = (C.az() - 0.5) * f * 0.35; } else if (f > 7 && q.escudo <= 0) abolla(q, (f - 6) * 0.5, w.trafico ? q.id : w.id); }
     for (const q of [a, b]) if (q.mando) q.topa = Math.max(q.topa || 0, f); if (f > 3) { const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2; C.ef.chispas(x, a.y + 0.6, z, a.vx * 0.7, 2, a.vz * 0.7, Math.min(40, 10 + f * 2)); if (f > 6) { C.ef.impacto('ametralladora', x, a.y + 0.7, z, a.vx, a.vz); for (const q of [a, b]) if (q.color) C.restos.astillas(x, a.y + 0.7, z, q.vx * 0.8, q.vz * 0.8, q.color, 2, 0.6, 1, q.s); } }
   }
@@ -239,18 +239,18 @@ function padFuera() { const a = !bFuera.hidden && padA(); if (a && !padAntes) bF
 bFuera.addEventListener('click', () => { if (!C || C.fin) return; if (C.red) salirCarrera(); else { acaba(); if (C.fin?.f) C.fin.t = DURA; } bFuera.hidden = true; });
 function salirCarrera() { sonido.silencio(false); const juntos = !!C?.red; if (juntos) red.manda({ t: 'fuera' }); terminar(); estado = 'menu'; pausa = false; menu.abrir(juntos ? 'sala' : 'inicio', { perfil }); }
 // ───────── Jefe final ─────────
-// Va aparte de la clasificación: no quita puesto ni puntos. Persigue al jugador que va delante y cambia de sitio: por delante deja trampas, por detrás dispara
+// Va aparte de la clasificación: no quita puesto ni puntos. Va a por el jugador que va primero, de frente y en contramano, en pasadas (nucleo/jefe.js)
 async function cocheJefe(cfg, def) {
   const j = jefePara(datos, { copa: cfg.modo === 'copa' ? perfil.copa?.id : null, dificultad: cfg.dificultad, pista: def.id }), goma = GA.mejorNeumatico(GA.SUPERFICIE_DE[def.tema], datos); await cargarModelos(['jefe']);
   const c = crearCoche({ id: 'jefe', nombre: j.nombre, stats: { ...STATS_JEFE, vidaMax: vidaJefe(j, cfg.gente?.length), superficie: goma.superficie }, modelo: 'jefe', color: j.color, huecos: crearHuecos(j.huecos, Object.fromEntries(Object.values(j.huecos).map((a) => [a, j.nivel])), armas) });
-  return Object.assign(c, { jefe: j, s: 0, d: 0, piloto: { ...crearPiloto('dificil', Math.random, 0), ritmo: j.ritmo, punteria: j.punteria, goma: 0.5, tira: 45, ritmoPropio: 1 } });
+  return Object.assign(c, { jefe: j, sentido: -1, s: 0, d: 0, piloto: { ...crearPiloto('dificil', Math.random, 0), ritmo: j.ritmo, punteria: j.punteria, ritmoPropio: 1, espera: Infinity } }); // Infinity: sus armas las decide pasoPasada
 }
-function traeJefe(lider) { // delante del jugador, en el primer sitio despejado
-  const { t, jefe: k } = C, c = k.c; let av = lider.avance + 65; for (let i = 0; i < 40 && (t.enTunel(t.vuelta(av)) || t.enTunel(t.vuelta(av + 12)) || t.altRampa(t.vuelta(av), 0) > 0.02); i++) av += 8;
-  const s = t.vuelta(av); colocar(c, t, s, lider.d > 0 ? -2 : 2); c.vuelta = Math.round((av - s) / t.largo); c.avance = av; const p = t.punto(s), v = Math.max(18, lider.vel * 0.85); Object.assign(c, { vx: p.tx * v, vz: p.tz * v, vel: v, px: c.x, py: c.y, pz: c.z, pr: c.rumbo }); c.piloto.espera = 2.5; asomaJefe(c);
+function traeJefe(av) { // en el metro `av`, mirando a su presa y ya en marcha
+  const { t, jefe: k } = C, c = k.c, s = t.vuelta(av), v = 18; colocar(c, t, s, t.esquiva(s, 0, 2)); c.rumbo += Math.PI; c.vuelta = Math.round((av - s) / t.largo); c.avance = av; const p = t.punto(s);
+  Object.assign(c, { vx: -p.tx * v, vz: -p.tz * v, vel: v, px: c.x, py: c.y, pz: c.z, pr: c.rumbo }); c.piloto.apunta = undefined; c.piloto.atasco = 0; nuevaPasada(c.piloto); asomaJefe(c);
 }
 function asomaJefe(c) {
-  C.ef.pulso(c); C.ef.explosion(c.x, c.y + 1, c.z, 0.9); C.restos.onda(c.x, c.z, 14); sonido.efecto('explosion', 0.8); cada(() => { C.sacude = Math.max(C.sacude, 0.7); });
+  C.ef.pulso(c); C.ef.explosion(c.x, c.y + 1, c.z, 0.9); C.restos.onda(c.x, c.z, 14); const nuevo = C.jefe.t < 1; sonido.efecto('explosion', nuevo ? 0.8 : 0.3); if (nuevo) cada(() => { C.sacude = Math.max(C.sacude, 0.7); }); // las demás pasadas empiezan lejos y sin sacudida
 }
 function meteJefe() {
   const k = C.jefe, c = k.c; k.fase = 'dentro'; c.ajeno = !!C.red && !C.red.mando; c.oido = 0; C.todos.push(c);
@@ -260,14 +260,13 @@ function meteJefe() {
 function pasoJefe(dt, lider) {
   const { t, jefe: k, clima } = C, c = k.c; if (k.fase === 'fin') return;
   if (k.fase === 'espera') {
-    if (C.red && !C.red.mando || !entraJefe(lider.avance, C.cfg.vueltas, t.largo) || lider.destruido > 0) return; meteJefe(); traeJefe(lider); return;
+    if (C.red && !C.red.mando || !entraJefe(lider.avance, C.cfg.vueltas, t.largo) || lider.destruido > 0) return; const av = sitioJefe(t, lider.avance, C.cfg.vueltas * t.largo); if (av !== null) { meteJefe(); traeJefe(av); } return;
   }
   k.t += dt; if (c.ajeno) { if (performance.now() - c.oido > 900) Object.assign(c.entrada, { acel: 0, freno: 1, nitro: false }); pasoCoche(c, t, clima, dt, C.T); desliza(c, dt); return; }
-  if (c.avance - lider.avance > 190 || lider.avance - c.avance > 130) traeJefe(lider); // si lo dejas atrás, vuelve
-  const sitio = sitioJefe(k.t); c.piloto.tope = Math.max(9, lider.vel + (lider.avance + sitio - c.avance) * 0.9); c.piloto.apunta = sitio < 0 && c.avance < lider.avance - 5 ? lider.d : undefined; if (c.piloto.apunta !== undefined && Math.abs(c.d - lider.d) < 2) c.piloto.espera = Math.min(c.piloto.espera, 3.2 - 3 * k.def.punteria);
-  const u = pensar(c, c.piloto, t, clima, [lider, ...C.trafico], { avance: lider.avance + sitio }, dt); if (u) combateDispara(c, u);
+  const p = c.piloto; if (otraPasada(c, p, lider)) { const av = sitioJefe(t, lider.avance, C.cfg.vueltas * t.largo); if (av !== null) traeJefe(av); } // sin sitio antes de la meta, sigue su camino
+  const u = pasoPasada(c, p, lider, t.medio, dt); pensar(c, p, t, clima, [lider, ...C.trafico], null, dt); if (u) combateDispara(c, u);
   if (furioso(c)) for (const h of GA.HUECOS) if (c.huecos[h]?.espera > 0) c.huecos[h].espera = Math.max(0, c.huecos[h].espera - dt * 0.7); // malherido, recarga antes
-  if (c.piloto.atasco > 2) { colocar2(c, 14); c.piloto.atasco = 0; } pasoCoche(c, t, clima, dt, C.T);
+  saltaJefe(c, t, clima.gravedad); pasoCoche(c, t, clima, dt, C.T);
 }
 function caeJefe(de) {
   const k = C.jefe, c = k.c; if (k.fase === 'fin') return; k.por = C.red && C.lista.find((x) => x.id === de)?.nombre; const cae = (r, g) => { C.ef.explosion(c.x + (Math.random() - 0.5) * r, c.y + 0.6 + Math.random(), c.z + (Math.random() - 0.5) * r, g); }; k.fase = 'fin'; k.vencido = true; for (let i = 0; i < 4; i++) cae(4, 1.2); C.restos.revienta(c, C.clima.gravedad); C.restos.onda(c.x, c.z, 16);
@@ -449,6 +448,8 @@ function recoge(dt) { // cajas, monedas y rocas de las pistas anchas
 }
 function sucesos(dt) { if (C.cajas) recoge(dt); // sonido y chispas de lo que ha pasado en este fotograma
   const { ef, combate, t, restos } = C, p = C.mundos[C.iM].p, dist = (e) => Math.min(...C.vs.map((v) => Math.hypot(e.x - v.cam.position.x, e.z - v.cam.position.z))), vol = (e) => lim(1.1 - dist(e) / 110, 0, 1), tiembla = (e, f) => cada(() => { C.sacude = Math.max(C.sacude, lim(1.1 - Math.hypot(e.x - cam.position.x, e.z - cam.position.z) / 110, 0, 1) * f); }), pan = (e) => C.vs.length > 1 ? 0 : lim(((e.x - cam.position.x) * cam.matrixWorld.elements[0] + (e.z - cam.position.z) * cam.matrixWorld.elements[2]) / 30, -1, 1);
+  // Los tierra-aire silban todo el vuelo: suena el que más cerca esté, y los de quien juega aquí se oyen aunque ya vayan lejos
+  { let v = 0, pa = 0, alto = 0; for (const m of combate.proyectiles) if (m.def.sube) { t.punto(m.s, m.d, P); const q = Math.max(vol(P), C.vs.some((w) => w.jug === m.autor) ? 0.35 : 0); if (q > v) { v = q; pa = pan(P); alto = m.h; } } sonido.silbido(v, pa, alto); }
   for (const e of combate.quitarEventos()) {
     if (e.tipo === 'red') { if (C.red) di(e.m); continue; }
     const c = C.todos.find((x) => x.id === e.de), v = vol(e), pa = pan(e);

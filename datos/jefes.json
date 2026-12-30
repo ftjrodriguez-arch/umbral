@@ -1,14 +1,14 @@
 [
- {"id":"marejada","nombre":"Marejada","copa":"litoral","color":"#1c5a7a","vida":160,"nivel":1,"ritmo":0.86,"punteria":0.25,"dano":0.5,"premio":1200,
+ {"id":"marejada","nombre":"Marejada","copa":"litoral","color":"#1c5a7a","vida":150,"nivel":1,"ritmo":0.86,"punteria":0.25,"dano":0.4,"premio":1200,
   "descripcion":"Camión de guerra del litoral. Siembra minas y busca con misiles.",
   "huecos":{"frontal":"ametralladora","techo":"misil","trasero":"mina"}},
- {"id":"chatarrero","nombre":"Chatarrero","copa":"caminos","color":"#a8541f","vida":300,"nivel":2,"ritmo":0.89,"punteria":0.5,"dano":0.75,"premio":2200,
+ {"id":"chatarrero","nombre":"Chatarrero","copa":"caminos","color":"#a8541f","vida":250,"nivel":2,"ritmo":0.89,"punteria":0.5,"dano":0.75,"premio":2200,
   "descripcion":"Hecho con los restos de los que no llegaron. Te deja aceite delante.",
   "huecos":{"frontal":"ametralladora","techo":"misil","trasero":"aceite"}},
- {"id":"brasa","nombre":"Brasa","copa":"ascuas","color":"#8c1d14","vida":400,"nivel":2,"ritmo":0.92,"punteria":0.7,"premio":3500,
+ {"id":"brasa","nombre":"Brasa","copa":"ascuas","color":"#8c1d14","vida":310,"nivel":2,"ritmo":0.92,"punteria":0.7,"dano":0.9,"premio":3500,
   "descripcion":"Sale de la lava con un enjambre en el techo y un cañón de riel.",
   "huecos":{"frontal":"riel","techo":"enjambre","trasero":"mina"}},
- {"id":"guardian","nombre":"Guardián del Umbral","copa":"umbral","color":"#3a2a5c","vida":520,"nivel":3,"ritmo":0.95,"punteria":0.85,"premio":5000,
+ {"id":"guardian","nombre":"Guardián del Umbral","copa":"umbral","color":"#3a2a5c","vida":390,"nivel":3,"ritmo":0.95,"punteria":0.85,"premio":5000,
   "descripcion":"El último. Nadie cruza sin pasar por él.",
   "huecos":{"frontal":"riel","techo":"enjambre","trasero":"mina"}}
 ]

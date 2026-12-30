@@ -38,14 +38,18 @@ export function crearArsenal(huecos, niveles, armas) {
   return o;
 }
 
+// Sentido de la marcha: 1 con la carrera, −1 en contra (el jefe y parte del tráfico). Metros de c a o, positivos si lo tiene delante; y velocidad de o vista por quien va en el sentido k
+export const hacia = (c) => c.sentido || 1;
+const enVia = (o, k) => o.vel * hacia(o) * k;
+
 // A quién apunta la mira: al rival de delante más a mano. Con uno ya marcado hace falta otro bastante mejor para cambiar: si no, bailaría entre dos
-export const MARCA = 0.3, ALCANCE_MIRA = 170;
+export const MARCA = 0.3, ALCANCE_MIRA = 170, DE_CARA = 1.9, URGE = 100; // a quien viene de frente se le ve de más lejos y va antes que los demás: dura unos segundos
 export function buscarBlanco(c, coches, T, previo, elegido) {
   let mejor = null, mp = Infinity;
   for (const o of coches) {
     if (o === c || o.trafico || o.destruido > 0) continue;
-    const q = T.dif(o.s, c.s), l = Math.abs(o.d - c.d); if (q < 3 || q > ALCANCE_MIRA) continue;
-    const p = o.id === elegido ? -1 : q + l * 4 - (o.id === previo ? 30 : 0); if (p < mp) { mp = p; mejor = o; }
+    const l = Math.abs(o.d - c.d), v = T.dif(o.s, c.s), q = hacia(o) === hacia(c) ? v : v / DE_CARA; if (v < 3 || q > ALCANCE_MIRA) continue;
+    const p = o.id === elegido ? -Infinity : q + l * 4 - (hacia(o) === hacia(c) ? 0 : URGE) - (o.id === previo ? 30 : 0); if (p < mp) { mp = p; mejor = o; }
   }
   return mejor;
 }
@@ -60,7 +64,7 @@ export function crearCombate({ armas, trazado, azar }) {
 
   const ev = (tipo, arma, de, a, p, p2) => eventos.push({ tipo, arma, de, a, x: p.x, y: p.y, z: p.z, x2: p2?.x ?? p.x, y2: p2?.y ?? p.y, z2: p2?.z ?? p.z });
   const enPista = (s, d, h) => { T.punto(s, d, P); return { x: P.x, y: P.y + h, z: P.z }; };
-  const vivo = (c) => !(c.destruido > 0);
+  const vivo = (c) => !(c.destruido > 0), falta = (c, o) => T.dif(o.s, c.s) * hacia(c);
 
   function empujar(c, frena, lado) {
     const k = 1 / (c.stats?.masa || 1.4), f = 1 - lim(frena * k, 0, 0.6);
@@ -114,7 +118,7 @@ export function crearCombate({ armas, trazado, azar }) {
     let mejor = null, md = alcance;
     for (const c of coches) {
       if (c === coche || !vivo(c)) continue;
-      const q = T.dif(c.s, coche.s);
+      const q = falta(coche, c);
       if (q > 0 && q < md && Math.abs(c.d - coche.d) <= ancho) { md = q; mejor = c; }
     }
     return mejor;
@@ -122,21 +126,21 @@ export function crearCombate({ armas, trazado, azar }) {
 
   const DISPARO = {
     bala(c, a, coches, blanco) {
-      proyectiles.push({ id: ++serie, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s + 2.5), d: c.d, h: 0.8, vs: Math.max(c.vel, 0) + a.velocidad, vd: 0, vida: a.alcance / a.velocidad, objetivo: blanco?.id });
+      proyectiles.push({ id: ++serie, arma: a.id, def: a, de: c.id, autor: c, sentido: hacia(c), s: T.vuelta(c.s + 2.5 * hacia(c)), d: c.d, h: 0.8, vs: Math.max(c.vel, 0) + a.velocidad, vd: 0, vida: a.alcance / a.velocidad, objetivo: blanco?.id });
     },
     rayo(c, a, coches, blanco) {
-      const o = blanco && T.dif(blanco.s, c.s) <= a.alcance ? blanco : delante(c, coches, a.alcance, a.ancho);
+      const o = blanco && falta(c, blanco) <= a.alcance ? blanco : delante(c, coches, a.alcance, a.ancho);
       const ini = { x: c.x, y: c.y + 1, z: c.z };
       if (o && hayLinea(c, o.x, o.z)) { ev('rayo', a.id, c.id, o.id, ini, { x: o.x, y: o.y + 0.8, z: o.z }); golpear(o, a, c, { frena: 0.3 }); return; }
-      let q = 8;
-      for (; q < a.alcance; q += 6) { T.punto(c.s + q, c.d, P); if (!hayLinea(c, P.x, P.z)) break; }
-      ev('rayo', a.id, c.id, null, ini, enPista(c.s + q, c.d, 0.8));
+      let q = 8; const k = hacia(c);
+      for (; q < a.alcance; q += 6) { T.punto(c.s + q * k, c.d, P); if (!hayLinea(c, P.x, P.z)) break; }
+      ev('rayo', a.id, c.id, null, ini, enPista(c.s + q * k, c.d, 0.8));
     },
     llama(c, a, coches) {
-      ev('llama', a.id, c.id, null, c, enPista(c.s + a.alcance, c.d, 0.8));
+      ev('llama', a.id, c.id, null, c, enPista(c.s + a.alcance * hacia(c), c.d, 0.8));
       for (const o of coches) {
         if (o === c || !vivo(o)) continue;
-        const q = T.dif(o.s, c.s);
+        const q = falta(c, o);
         if (q > 0 && q <= a.alcance && Math.abs(o.d - c.d) <= 1 + (a.ancho - 1) * q / a.alcance) golpear(o, a, c, { frena: 0.01 });
       }
     },
@@ -144,13 +148,13 @@ export function crearCombate({ armas, trazado, azar }) {
       let objetivo = blanco?.id ?? null, md = a.alcance;
       if (!blanco) for (const o of coches) {
         if (o === c || !vivo(o) || o.trafico) continue;
-        const q = T.dif(o.s, c.s);
+        const q = falta(c, o);
         if (q > 0 && q < md) { md = q; objetivo = o.id; }
       }
       const n = a.cantidad || 1;
       for (let i = 0; i < n; i++) {
         const abre = n > 1 ? (i / (n - 1) - 0.5) * 2 : 0;
-        proyectiles.push({ id: ++serie, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s + 2.5), d: c.d, h: 1.3, vs: Math.max(c.vel, 30) + a.velocidad + (n > 1 ? azar() * 6 : 0),
+        proyectiles.push({ id: ++serie, arma: a.id, def: a, de: c.id, autor: c, sentido: hacia(c), s: T.vuelta(c.s + 2.5 * hacia(c)), d: c.d, h: 1.3, vs: Math.max(c.vel, 30) + a.velocidad + (n > 1 ? azar() * 6 : 0),
           vd: abre * 9, vh: 0, vida: 5, objetivo, desvio: abre * 0.9, fino: !!c.jugador && objetivo != null });
       }
     },
@@ -163,7 +167,7 @@ export function crearCombate({ armas, trazado, azar }) {
     mancha(c, a, coches, blanco, clave) { poner(c, a, clave); }
   };
   function poner(c, a, clave = `${c.id}:${serie}`) {
-    trampas.push({ id: ++serie, clave, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s - 4.5), d: lim(c.d, -T.medio, T.medio), vida: a.duracion, edad: 0, pisada: new Set() });
+    trampas.push({ id: ++serie, clave, arma: a.id, def: a, de: c.id, autor: c, s: T.vuelta(c.s - 4.5 * hacia(c)), d: lim(c.d, -T.medio, T.medio), vida: a.duracion, edad: 0, pisada: new Set() });
   }
 
   // cual: hueco o arma del arsenal. blanco: el coche marcado por la mira; balas, riel, misiles y cohetes van a por él. clave: el nombre que le puso a su trampa el teléfono que la soltó; cada uno la ve caer detrás del coche tal como lo ve
@@ -202,27 +206,27 @@ export function crearCombate({ armas, trazado, azar }) {
       const p = proyectiles[i], a = p.def;
       p.vida -= dt;
       let o = null, corre = p.vs;
-      if (a.tipo === 'bala' && p.objetivo != null) { const b = coches.find((c) => c.id === p.objetivo); if (b && T.dif(b.s, p.s) > 0) p.vd = lim((b.d - p.d) * 9, -20, 20); }
+      if (a.tipo === 'bala' && p.objetivo != null) { const b = coches.find((c) => c.id === p.objetivo); if (b && falta(p, b) > 0) p.vd = lim((b.d - p.d) * 9, -20, 20); }
       if (a.tipo === 'guiado') {
         if (p.objetivo != null) for (const c of coches) if (c.id === p.objetivo) { o = c; break; }
         // primero se abre en abanico y luego gira hacia el objetivo con velocidad lateral limitada
         // el de quien juega calcula lo que le queda para llegar y gira lo que haga falta: de cerca no se pasa de largo. Y salta por encima del tráfico
-        const falta = o ? o.d + p.desvio - p.d : 0, q = o ? T.dif(o.s, p.s) : 0, cerca = p.fino && q > 0 && (a.cantidad < 2 || p.vida < 4.85) ? 1.6 * Math.max(p.vs - o.vel, 10) / Math.max(q, 1) : 0, giro = Math.max(a.giro, Math.min(45, Math.abs(falta) * cerca)), tira = cerca ? 260 : 40;
-        p.vd += lim(lim(falta * Math.max(5, cerca), -giro, giro) - p.vd, -tira * dt, tira * dt);
-        if (p.fino && q > 0) corre = Math.min(corre, Math.max(o.vel, 0) + q / Math.max(Math.abs(falta) / 28, 0.01)); // si aún está de lado, espera a ponerse en línea
-        if (p.fino) { let alto = 1.3; for (const c of coches) if (c.trafico && Math.abs(c.d - p.d) < 2.5) { const k = T.dif(c.s, p.s); if (k > -6 && k < 22) alto = Math.max(alto, (c.stats.masa > 2 ? 3.2 : 1.6) + 1); } p.h += lim(alto - p.h, -5 * dt, 14 * dt); }
+        const lado = o ? o.d + p.desvio - p.d : 0, q = o ? falta(p, o) : 0, cerca = p.fino && q > 0 && (a.cantidad < 2 || p.vida < 4.85) ? 1.6 * Math.max(p.vs - enVia(o, p.sentido), 10) / Math.max(q, 1) : 0, giro = Math.max(a.giro, Math.min(45, Math.abs(lado) * cerca)), tira = cerca ? 260 : 40;
+        p.vd += lim(lim(lado * Math.max(5, cerca), -giro, giro) - p.vd, -tira * dt, tira * dt);
+        if (p.fino && q > 0) corre = Math.min(corre, Math.max(0, enVia(o, p.sentido) + q / Math.max(Math.abs(lado) / 28, 0.01))); // si aún está de lado, espera a ponerse en línea
+        if (p.fino) { let alto = 1.3; for (const c of coches) if (c.trafico && Math.abs(c.d - p.d) < 2.5) { const k = falta(p, c); if (k > -6 && k < 22) alto = Math.max(alto, (c.stats.masa > 2 ? 3.2 : 1.6) + 1); } p.h += lim(alto - p.h, -5 * dt, 14 * dt); }
       }
       if (a.sube) { // tierra-aire: sube a plomo, pasa por encima de todos y cae sobre el suyo; si llega antes de haber bajado, espera encima
-        if (!o || !vivo(o)) p.vida = Math.min(p.vida, 0.5); const q = o ? T.dif(o.s, p.s) : 0, techo = T.enTunel(p.s) || T.enTunel(p.s + 30) ? TECHO_TUNEL : a.sube, quiere = 5 - p.vida < 0.45 ? techo : lim(q * 0.5, 0.9, techo), h = p.h; p.h += lim(quiere - p.h, -42 * dt, 34 * dt); p.vh = (p.h - h) / dt;
-        if (o && q > -30) corre = Math.min(corre, Math.max(0, Math.max(o.vel, 0) + q / (q > 0 ? Math.max((p.h - 1.2) / 40, 0.01) : 0.2))); // si se pasa (con retraso de red el suyo salta atrás), frena y lo espera
+        if (!o || !vivo(o)) p.vida = Math.min(p.vida, 0.5); const q = o ? falta(p, o) : 0, techo = T.enTunel(p.s) || T.enTunel(p.s + 30 * p.sentido) ? TECHO_TUNEL : a.sube, quiere = 5 - p.vida < 0.45 ? techo : lim(q * 0.5, 0.9, techo), h = p.h; p.h += lim(quiere - p.h, -42 * dt, 34 * dt); p.vh = (p.h - h) / dt;
+        if (o && q > -30) corre = Math.min(corre, Math.max(0, enVia(o, p.sentido) + q / (q > 0 ? Math.max((p.h - 1.2) / 40, 0.01) : 0.2))); // si se pasa (con retraso de red el suyo salta atrás), frena y lo espera
       }
       const antes = p.s, avance = corre * dt;
-      p.s = T.vuelta(p.s + avance);
+      p.s = T.vuelta(p.s + avance * p.sentido);
       p.d = lim(p.d + p.vd * dt, -T.medio, T.medio); // nunca cruza el muro
       let dado = null;
       for (const c of coches) {
         if (c.id === p.de || !vivo(c) || p.fino && c.trafico || a.sube && (c.id !== p.objetivo || p.h > 3)) continue;
-        const q = T.dif(c.s, antes); // barrido: no se salta coches aunque vaya muy rápido
+        const q = T.dif(c.s, antes) * p.sentido; // barrido: no se salta coches aunque vaya muy rápido
         if (q >= -medioLargo(c) && q <= avance + medioLargo(c) && Math.abs(c.d - p.d) <= medioAncho(c) + (a.tipo === 'guiado' ? 0.4 : 0.1)) { dado = c; break; }
       }
       if (dado) {
