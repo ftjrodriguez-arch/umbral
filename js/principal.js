@@ -254,7 +254,7 @@ function asomaJefe(c) {
 }
 function meteJefe() {
   const k = C.jefe, c = k.c; k.fase = 'dentro'; c.ajeno = !!C.red && !C.red.mando; c.oido = 0; C.todos.push(c);
-  cada(() => { C.hud.cuenta('JEFE'); C.hud.aviso(k.def.nombre.toUpperCase(), eliminado(C.jug) ? 'Ya no corres: míralo' : 'Destrúyelo antes de la meta', 'malo'); }); sonido.efecto('sirena', 1); sonido.musica(true, 'jefe');
+  cada(() => { C.hud.aviso(k.def.nombre.toUpperCase(), eliminado(C.jug) ? 'Ya no corres: míralo' : 'Destrúyelo antes de la meta', 'malo'); }); sonido.efecto('sirena', 1); sonido.musica(true, 'jefe');
 }
 // Por wifi lo mueve un solo aparato, el que lleva a los rivales; los demás lo siguen y, si ese se va, otro lo continúa donde estaba
 function pasoJefe(dt, lider) {
