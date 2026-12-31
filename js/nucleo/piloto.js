@@ -38,11 +38,12 @@ export function pensar(c, p, t, clima, coches, jugador, dt) {
   const dif = jugador ? (jugador.avance - c.avance) / 160 : 0; // el que va atrás aprieta; el que va delante afloja
   vMax *= p.ritmo * p.ritmoPropio * (1 + lim(dif, -1, 1) * p.goma);
   const tope = c.stats.velMax * p.ritmo * p.ritmoPropio * (1 + lim(dif, -1, 1) * p.goma);
-  const obj = Math.min(vMax, tope, p.tope ?? Infinity); // p.tope: el jefe, a la velocidad que da tiempo a dispararle
+  const obj = Math.min(vMax, tope, p.tope ?? Infinity, p.frena ?? Infinity); // p.frena: espera su hueco ante el gigante // p.tope: el jefe, a la velocidad que da tiempo a dispararle
   e.acel = c.vel < obj ? 1 : 0; e.freno = c.vel > obj + 2 ? lim((c.vel - obj) / 8, 0.2, 1) : 0; e.mano = false;
+  if (p.frena < Infinity && c.vel > obj && c.vel > 1) { e.acel = 0; e.freno = lim((c.vel - obj) / 4, 0.25, 1); } // parado no pisa el freno: daría marcha atrás
   e.nitro = c.nitro > 0.8 && obj > c.stats.velMax * 0.9 && dif > -0.3 && Math.abs(k1) < 0.004;
   // Si se queda clavado, pide volver a la pista
-  p.atasco = Math.abs(c.vel) < 3 && c.aturdido <= 0 && c.destruido <= 0 ? p.atasco + dt : 0;
+  p.atasco = Math.abs(c.vel) < 3 && c.aturdido <= 0 && c.destruido <= 0 && !(p.frena < 12) ? p.atasco + dt : 0;
 
   // Armas: dispara cuando tiene a alguien donde le sirve
   p.espera -= dt; let usa = null;

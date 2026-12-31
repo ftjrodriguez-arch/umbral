@@ -210,6 +210,7 @@ const TIPOS = {
     float dentro=smoothstep(uTunel.x-6.,uTunel.x+16.,S)*(1.-smoothstep(uTunel.y-22.,uTunel.y+6.,S));
     if(aGri>0.){ vec2 g=w*.047+(vec2(r2,r1)-.5)*.11; float n1=texture2D(uRuidoTex,g).r, n2=texture2D(uRuidoTex,g*2.7+.4).a, an=fwidth(n1)*1.2+.006;
       float gr=max(smoothstep(an+.008,an*.4,abs(n1-.5)),.7*smoothstep(fwidth(n2)+.012,0.,abs(n2-.5))*smoothstep(.45,.6,r1)); float cer=smoothstep(130.,45.,length(vMundo-cameraPosition)); col*=1.-.75*gr*mix(.4,1.,cer); }
+    if(uTipoP==4){ vec2 g=vec2(D/1.7,S/2.6); g.y+=.5*mod(floor(g.x),2.); vec2 id=floor(g), q=abs(fract(g)-.5); float an=max(fwidth(D),fwidth(S))*.5+.012; float junta=max(smoothstep(.5-an,.5,q.x),smoothstep(.5-an*.7,.5,q.y)); col*=(.82+.36*azar1(id*vec2(.13,.71)))*(1.-.45*junta*smoothstep(160.,40.,length(vMundo-cameraPosition))); }
     diffuseColor.rgb=col;`,
     rug: `float ll=uLluvia.y*(1.-dentro), moj=max(aPar.x*(1.-dentro),ll*.95);
     float char_=uTipoP==1?max(par,smoothstep(.5,.75,r1)*.55)*(1.-dentro):uTipoP==2?par:0.;

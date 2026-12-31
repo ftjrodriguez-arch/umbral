@@ -132,7 +132,8 @@ export function crearMenu(raiz, op) {
   }
   const enHorizontal = (solo) => op.giro?.sirve ? boton('control', (solo ? '' : icono('girar')) + (perfil.ajustes.controles.horizontal ? 'Ver en vertical' : 'Jugar en horizontal'), { v: 'horizontal', clase: 'juntos' }) : '';
   const conmutador = (acc, v, titulo, detalle, on) => `<button type="button" role="switch" class="conm" aria-checked="${!!on}" data-a="${acc}" data-v="${v}"><i></i><span><b>${titulo}</b><small>${detalle}</small></span></button>`;
-  const conmJefe = () => perfil.quiereJefe === null ? '' : conmutador('jefeFinal', '', 'Jefe final', 'Sale en la última vuelta', perfil.quiereJefe);
+  const sinJefe = (id) => !!D.pistas.find((q) => q.id === id)?.gigante; // en la muralla el coloso hace de jefe: ni se pregunta ni hay interruptor
+  const conmJefe = () => perfil.quiereJefe === null || sinJefe(E.pista) ? '' : conmutador('jefeFinal', '', 'Jefe final', 'Sale en la última vuelta', perfil.quiereJefe);
   const opciones = (etiqueta, acc, lista, actual) => `<div class="opc"><span>${etiqueta}</span><div>${lista.map(([v, n]) => boton(acc, n, { v, pulsado: String(v) === String(actual) })).join('')}</div></div>`;
 
   // Controles del teléfono: la palanca, dónde va cada botón y qué arma dispara cada uno
@@ -411,7 +412,7 @@ export function crearMenu(raiz, op) {
 
   const presentar = () => { op.sala.ficha(S.nombre, S.coche); op.sala.presenta(); }, otro = (l, id, v) => l[(l.findIndex((x) => x.id === id) + +v + l.length) % l.length].id;
   // sigue(si): lo que viene después de contestar. Contestado una vez, no se vuelve a preguntar; la copa sí, porque vale para todas sus carreras
-  function preguntarJefe(o, sigue) { if (!o.copa && perfil.quiereJefe !== null) { sigue(perfil.quiereJefe); return; } pide = { def: jefePara(D, { copa: o.copa?.id, dificultad: E.dificultad, pista: E.pista }), copa: o.copa, duo: o.duo, trasCarrera: pantalla === 'resultado', sala: o.sala, volver: o.sala ? 'sala' : o.copa ? 'copas' : 'pistas', sigue }; abrir('jefe', { ...info, perfil: undefined }); }
+  function preguntarJefe(o, sigue) { if (sinJefe(o.copa ? o.copa.pistas.at(-1) : E.pista)) { sigue(false); return; } /* sin tocar lo que tenga guardado */ if (!o.copa && perfil.quiereJefe !== null) { sigue(perfil.quiereJefe); return; } pide = { def: jefePara(D, { copa: o.copa?.id, dificultad: E.dificultad, pista: E.pista }), copa: o.copa, duo: o.duo, trasCarrera: pantalla === 'resultado', sala: o.sala, volver: o.sala ? 'sala' : o.copa ? 'copas' : 'pistas', sigue }; abrir('jefe', { ...info, perfil: undefined }); }
   const ACC = {
     actualizar: () => op.version.pon(), luego: () => op.version.luego(),
     conJefe: (v) => { if (!pide.copa) { perfil.quiereJefe = !!v; guardar(); } pide.sigue(!!v); }, jefeFinal: () => { perfil.quiereJefe = !perfil.quiereJefe; guardar(); pintar(); },

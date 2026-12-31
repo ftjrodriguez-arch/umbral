@@ -14,5 +14,14 @@
  "galaxia":  {"nombre":"Caldera estelar","fisica":{"superficie":"ceniza","agarreBase":0.84,"parche":0.6,"gravedad":0.7,"viento":0},"tormenta":{"min":0,"max":0.75,"seco":[22,36],"dura":[20,32],"rayos":6,"moja":0.45}},
  "luna":     {"nombre":"Luna","fisica":{"superficie":"ceniza","agarreBase":0.86,"parche":0.6,"gravedad":0.42,"viento":0}},
  "reves":    {"nombre":"Ciudad del revés","fisica":{"superficie":"asfalto","agarreBase":1.0,"parche":0.8,"gravedad":1,"viento":0}},
+ "muralla": {"nombre":"Muralla en primavera","fisica":{"superficie":"asfalto","agarreBase":1.0,"parche":0.8,"gravedad":1,"viento":0}},
+ "muOtono": {"nombre":"Muralla en otoño","fisica":{"superficie":"asfalto","agarreBase":0.96,"parche":0.7,"gravedad":1,"viento":1.5}},
+ "muInvierno": {"nombre":"Muralla nevada","fisica":{"superficie":"asfalto","agarreBase":0.88,"parche":0.55,"gravedad":1,"viento":1.5}},
+ "muNoche": {"nombre":"Muralla de noche","fisica":{"superficie":"asfalto","agarreBase":0.96,"parche":0.7,"gravedad":1,"viento":0}},
+ "singapur": {"nombre":"Bahía jardín","fisica":{"superficie":"asfalto","agarreBase":0.97,"parche":0.7,"gravedad":1,"viento":0}},
+ "kioto":    {"nombre":"Kioto en flor","fisica":{"superficie":"asfalto","agarreBase":1.0,"parche":0.8,"gravedad":1,"viento":0}},
+ "kiotoNoche":{"nombre":"Kioto, de noche","fisica":{"superficie":"asfalto","agarreBase":0.95,"parche":0.75,"gravedad":1,"viento":0}},
+ "tokio":    {"nombre":"Tokio de noche","fisica":{"superficie":"asfalto","agarreBase":0.93,"parche":0.65,"gravedad":1,"viento":0}},
+ "tokioAlba":{"nombre":"Tokio al amanecer","fisica":{"superficie":"asfalto","agarreBase":0.96,"parche":0.7,"gravedad":1,"viento":0}},
  "abismo":   {"nombre":"Abismo","fisica":{"superficie":"fondo","agarreBase":0.85,"parche":0.7,"gravedad":0.45,"viento":5}}
 }

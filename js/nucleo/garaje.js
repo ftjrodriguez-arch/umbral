@@ -3,7 +3,7 @@
 import { lim } from './util.js';
 
 export const SUPERFICIES = ['asfalto', 'mojado', 'nieve', 'arena', 'ceniza', 'fondo'];
-export const SUPERFICIE_DE = { puerto: 'asfalto', puertoNoche: 'asfalto', costa: 'asfalto', ciudad: 'mojado', ruinas: 'asfalto', derrumbe: 'asfalto', finmar: 'asfalto', selva: 'asfalto', finhielo: 'asfalto', nieve: 'nieve', desierto: 'arena', volcan: 'ceniza', galaxia: 'ceniza', luna: 'ceniza', abismo: 'fondo', reves: 'asfalto' };
+export const SUPERFICIE_DE = { puerto: 'asfalto', puertoNoche: 'asfalto', costa: 'asfalto', muralla: 'asfalto', muOtono: 'asfalto', muInvierno: 'asfalto', muNoche: 'asfalto', singapur: 'asfalto', ciudad: 'mojado', ruinas: 'asfalto', derrumbe: 'asfalto', finmar: 'asfalto', selva: 'asfalto', finhielo: 'asfalto', nieve: 'nieve', desierto: 'arena', volcan: 'ceniza', galaxia: 'ceniza', luna: 'ceniza', abismo: 'fondo', reves: 'asfalto', kioto: 'asfalto', kiotoNoche: 'asfalto', tokio: 'asfalto', tokioAlba: 'asfalto' };
 export const HUECOS = ['frontal', 'techo', 'trasero'];
 export const EFECTOS = ['ruido', 'rugosidad', 'sombras', 'reflejo', 'fresnel', 'resplandor', 'normales', 'oclusion', 'subsuperficial', 'causticas', 'niebla', 'tono', 'rebote', 'profundidad', 'destrozos', 'tormenta'];
 export const TECLAS = {

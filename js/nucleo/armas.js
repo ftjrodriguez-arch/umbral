@@ -84,12 +84,13 @@ export function crearCombate({ armas, trazado, azar }) {
     const de = autor.id; if (!firme && autor.ajeno && !c.ajeno && !c.trafico) return true; // disparo de otro teléfono: aquí solo se ve pasar, y si acierta lo dirá él
     if (a.torreta && !autor.jugador) dano *= 0.5; // en manos de los rivales, a la mitad: seis seguidos decidían la carrera
     if (autor.jefe) dano *= autor.jefe.dano ?? 1; // los primeros jefes pegan más flojo
-    if (c.jefe && !autor.jugador) dano *= 0.25; // el jefe es cosa del jugador: que no lo tumben los rivales
+    if ((c.jefe || c.gigante) && !autor.jugador) dano *= 0.25; // el jefe es cosa del jugador: que no lo tumben los rivales
     if (c.escudo > 0) { ev('bloqueado', a.id, de, c.id, c); return false; }
     ev('impacto', a.id, de, c.id, c);
     if (c.ajeno) { if (!c.trafico && autor !== c) autor.danoHecho = (autor.danoHecho || 0) + Math.min(dano, c.vida); if (!firme && !autor.ajeno && !c.trafico) avisa({ t: 'dano', c: c.id, k: de, w: a.id, n: a.nivel, f: frena, l: lado }); return true; }
     empujar(c, frena, lado);
     if (c.trafico) return true;
+    if (c.gigante && !autor.ajeno) avisa({ t: 'gi', i: c.i, v: dano }); // los demás teléfonos le quitan lo mismo
     aturdir(c, aturde);
     if (autor !== c) autor.danoHecho = (autor.danoHecho || 0) + Math.min(dano, c.vida);
     c.vida -= dano;
@@ -206,7 +207,7 @@ export function crearCombate({ armas, trazado, azar }) {
       const p = proyectiles[i], a = p.def;
       p.vida -= dt;
       let o = null, corre = p.vs;
-      if (a.tipo === 'bala' && p.objetivo != null) { const b = coches.find((c) => c.id === p.objetivo); if (b && falta(p, b) > 0) p.vd = lim((b.d - p.d) * 9, -20, 20); }
+      if (a.tipo === 'bala' && p.objetivo != null) { const b = coches.find((c) => c.id === p.objetivo); if (b && falta(p, b) > 0) { p.vd = lim((b.d - p.d) * 9, -20, 20); if (b.gigante) p.h += lim(b.h + 1.5 - p.h, -40 * dt, 40 * dt); } /* al puño, esté donde esté */ }
       if (a.tipo === 'guiado') {
         if (p.objetivo != null) for (const c of coches) if (c.id === p.objetivo) { o = c; break; }
         // primero se abre en abanico y luego gira hacia el objetivo con velocidad lateral limitada
@@ -214,10 +215,10 @@ export function crearCombate({ armas, trazado, azar }) {
         const lado = o ? o.d + p.desvio - p.d : 0, q = o ? falta(p, o) : 0, cerca = p.fino && q > 0 && (a.cantidad < 2 || p.vida < 4.85) ? 1.6 * Math.max(p.vs - enVia(o, p.sentido), 10) / Math.max(q, 1) : 0, giro = Math.max(a.giro, Math.min(45, Math.abs(lado) * cerca)), tira = cerca ? 260 : 40;
         p.vd += lim(lim(lado * Math.max(5, cerca), -giro, giro) - p.vd, -tira * dt, tira * dt);
         if (p.fino && q > 0) corre = Math.min(corre, Math.max(0, enVia(o, p.sentido) + q / Math.max(Math.abs(lado) / 28, 0.01))); // si aún está de lado, espera a ponerse en línea
-        if (p.fino) { let alto = 1.3; for (const c of coches) if (c.trafico && Math.abs(c.d - p.d) < 2.5) { const k = falta(p, c); if (k > -6 && k < 22) alto = Math.max(alto, (c.stats.masa > 2 ? 3.2 : 1.6) + 1); } p.h += lim(alto - p.h, -5 * dt, 14 * dt); }
+        if (p.fino) { let alto = o?.gigante ? o.h + 1.5 : 1.3; for (const c of coches) if (c.trafico && Math.abs(c.d - p.d) < 2.5) { const k = falta(p, c); if (k > -6 && k < 22) alto = Math.max(alto, (c.stats.masa > 2 ? 3.2 : 1.6) + 1); } p.h += lim(alto - p.h, -5 * dt, 14 * dt); }
       }
       if (a.sube) { // tierra-aire: sube a plomo, pasa por encima de todos y cae sobre el suyo; si llega antes de haber bajado, espera encima
-        if (!o || !vivo(o)) p.vida = Math.min(p.vida, 0.5); const q = o ? falta(p, o) : 0, techo = T.enTunel(p.s) || T.enTunel(p.s + 30 * p.sentido) ? TECHO_TUNEL : a.sube, quiere = 5 - p.vida < 0.45 ? techo : lim(q * 0.5, 0.9, techo), h = p.h; p.h += lim(quiere - p.h, -42 * dt, 34 * dt); p.vh = (p.h - h) / dt;
+        if (!o || !vivo(o)) p.vida = Math.min(p.vida, 0.5); const q = o ? falta(p, o) : 0, techo = T.enTunel(p.s) || T.enTunel(p.s + 30 * p.sentido) ? TECHO_TUNEL : a.sube, quiere = 5 - p.vida < 0.45 ? techo : lim(q * 0.5, o?.gigante ? Math.min(o.h + 1.5, techo) : 0.9, techo), h = p.h; p.h += lim(quiere - p.h, -42 * dt, 34 * dt); p.vh = (p.h - h) / dt;
         if (o && q > -30) corre = Math.min(corre, Math.max(0, enVia(o, p.sentido) + q / (q > 0 ? Math.max((p.h - 1.2) / 40, 0.01) : 0.2))); // si se pasa (con retraso de red el suyo salta atrás), frena y lo espera
       }
       const antes = p.s, avance = corre * dt;
@@ -225,7 +226,7 @@ export function crearCombate({ armas, trazado, azar }) {
       p.d = lim(p.d + p.vd * dt, -T.medio, T.medio); // nunca cruza el muro
       let dado = null;
       for (const c of coches) {
-        if (c.id === p.de || !vivo(c) || p.fino && c.trafico || a.sube && (c.id !== p.objetivo || p.h > 3)) continue;
+        if (c.id === p.de || !vivo(c) || p.fino && c.trafico || a.sube && (c.id !== p.objetivo || p.h > 3 + (c.gigante ? c.h : 0))) continue;
         const q = T.dif(c.s, antes) * p.sentido; // barrido: no se salta coches aunque vaya muy rápido
         if (q >= -medioLargo(c) && q <= avance + medioLargo(c) && Math.abs(c.d - p.d) <= medioAncho(c) + (a.tipo === 'guiado' ? 0.4 : 0.1)) { dado = c; break; }
       }

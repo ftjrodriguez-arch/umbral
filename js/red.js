@@ -31,7 +31,7 @@ export function aplicaTrafico(c, a) {
 
 // El servidor presenta a los aparatos y guarda la sala. Las posiciones y los tiros van directos de uno a otro (WebRTC, dentro de la propia wifi);
 // con quien no se logre el enlace directo, pasan por el servidor. al: una función por tipo de mensaje; al.corte() si se pierde el enlace
-const DIRECTO = { e: 'v', tr: 'v', tiro: 'r', dano: 'r', pisa: 'r', caja: 'r', mi: 'v', me: 'v', mg: 'r', mo: 'r', mh: 'r' }; // v: rápido, lo perdido no se repite · r: seguro. Los que empiezan por m, entre el televisor y sus mandos (tele.js, mando.js)
+const DIRECTO = { e: 'v', tr: 'v', tiro: 'r', dano: 'r', gi: 'r', pisa: 'r', caja: 'r', mi: 'v', me: 'v', mg: 'r', mo: 'r', mh: 'r' }; // v: rápido, lo perdido no se repite · r: seguro. Los que empiezan por m, entre el televisor y sus mandos (tele.js, mando.js)
 // paradas: servidores que dicen a cada aparato su dirección en internet (STUN); hacen falta cuando cada uno está en su casa. No ven la partida ni la voz
 export function crearRed(al, servidor, paradas = []) {
   let ws = null, quiere = false, tP = 0, micro = null, pide = ''; const pares = new Map(), envia = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };

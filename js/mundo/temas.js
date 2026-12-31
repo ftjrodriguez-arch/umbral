@@ -2,6 +2,10 @@
 // `alt(e, lado, yr, x, z, s)`: altura del terreno a `e` metros de la calzada. lado > 0 es el exterior del circuito.
 import { fbm, cresta, suave, lim } from '../nucleo/util.js';
 import { TEMAS_FIN } from './finmundo.js';
+import { TEMAS_MURALLA } from './muralla.js';
+import { TEMAS_SINGAPUR } from './singapur.js';
+import { TEMAS_KIOTO } from './kioto.js';
+import { TEMAS_TOKIO } from './tokio.js';
 
 // Cráteres del relieve, uno por casilla de `c` metros: cuenco, labio levantado y falda
 const azarC = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -15,6 +19,8 @@ const mares = (x, z) => 14 + crateres(x, z, 520, 3) + crateres(x, z, 210, 5) + (
 const caja = [[0, -1.2], [0, 0.95], [0.5, 0.95], [0.5, -5]];
 
 export const TEMAS = {
+  ...TEMAS_MURALLA,
+  ...TEMAS_SINGAPUR,
   costa: {
     puerta: 'piedra',
     nublado: 1,
@@ -300,4 +306,5 @@ TEMAS.puertoNoche = { ...TEMAS.puerto, como: 'puerto', nublado: 0.3,
   grado: { exposicion: 1.35, contraste: 0.26, saturacion: 0.95, vineta: 0.45, umbral: 1.3, resplandor: 0.34, sombras: '#e6ecff', luces: '#fff4e6' },
   via: { ...TEMAS.puerto.via, par: [0.8, 0.12, 0.12, 1], mate: 0 } };
 // «Fin del Mundo»: la ciudad es la de ruinas con el suelo hundido; los otros tres, propios (finmundo.js)
+Object.assign(TEMAS, TEMAS_KIOTO, TEMAS_TOKIO);
 Object.assign(TEMAS, TEMAS_FIN, { derrumbe: { ...TEMAS.ruinas, ...TEMAS_FIN.derrumbe } });

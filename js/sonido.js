@@ -169,7 +169,7 @@ export function crearSonido(ajustes) {
   }
 
   // [filtro, frecuencia, volumen, ritmo del vaivén (Hz), ave/goteo: frecuencia, probabilidad por segundo]
-  const AMB = { derrumbe: ['lowpass', 240, 0.55, 0.3, 55, 0.5], finmar: ['lowpass', 700, 0.5, 0.16, 0, 0], selva: ['bandpass', 4200, 0.1, 0.4, 2300, 0.8], finhielo: ['bandpass', 640, 0.3, 0.13, 1500, 0.2], reves: ['bandpass', 1400, 0.1, 0.11, 330, 0.25], costa: ['lowpass', 600, 0.22, 0.12, 1800, 0.25], ciudad: ['highpass', 3000, 0.09, 0.3, 220, 0.2], nieve: ['bandpass', 500, 0.35, 0.17, 0, 0],
+  const AMB = { tokio: ['bandpass', 1500, 0.12, 0.16, 300, 0.3], tokioAlba: ['lowpass', 700, 0.2, 0.12, 240, 0.25], kioto: ['bandpass', 2600, 0.1, 0.16, 900, 0.3], kiotoNoche: ['bandpass', 3800, 0.08, 0.3, 2400, 0.7], derrumbe: ['lowpass', 240, 0.55, 0.3, 55, 0.5], finmar: ['lowpass', 700, 0.5, 0.16, 0, 0], selva: ['bandpass', 4200, 0.1, 0.4, 2300, 0.8], finhielo: ['bandpass', 640, 0.3, 0.13, 1500, 0.2], reves: ['bandpass', 1400, 0.1, 0.11, 330, 0.25], costa: ['lowpass', 600, 0.22, 0.12, 1800, 0.25], ciudad: ['highpass', 3000, 0.09, 0.3, 220, 0.2], nieve: ['bandpass', 500, 0.35, 0.17, 0, 0],
     ruinas: ['lowpass', 260, 0.5, 0.32, 62, 0.45], desierto: ['bandpass', 900, 0.2, 0.09, 0, 0], volcan: ['lowpass', 140, 0.6, 0.4, 70, 0.5], galaxia: ['lowpass', 110, 0.6, 0.13, 55, 0.35], luna: ['lowpass', 85, 0.4, 0.05, 0, 0], abismo: ['lowpass', 260, 0.45, 0.07, 620, 0.35], puerto: ['bandpass', 420, 0.3, 0.11, 2400, 0.12], puertoNoche: ['bandpass', 380, 0.26, 0.1, 900, 0.2] };
   function poneAmbiente(tema) {
     temaPendiente = tema;
@@ -211,9 +211,12 @@ export function crearSonido(ajustes) {
     galaxia: [122, 3, LAM, 'sawtooth', 'triangle', 'x...x...x...x...', '..x...x...x...xx', 'xxx.xxx.xxx.xx.x', 0.22], luna: [74, 5, FLO, 'sine', 'triangle', 'x...............', '................', 'x..x....x..x..x.', 0.9], puerto: [128, -1, REM, 'sawtooth', 'triangle', 'x...x...x...x...', '..x...x...x.x.x.', 'x.xxx.xxx.xxx.xx', 0.12],
   };
   TEMA.derrumbe = TEMA.ruinas; TEMA.finmar = [124, -4, REM, 'sawtooth', 'triangle', 'x..x....x..x....', '....x.......x...', 'x.x.xx.x.x.x.xx.', 0.4]; TEMA.selva = [112, 2, FRI, 'triangle', 'sine', 'x..x..x.x..x..x.', '..x...x...x...x.', 'x.xx.x.xx.x.xx.x', 0.25]; TEMA.finhielo = [100, 4, FLO, 'sine', 'triangle', 'x.......x.......', '....x.......x...', 'x..x.x..x..x.x..', 0.75];
+  TEMA.kioto = [104, 2, MAY, 'triangle', 'sine', 'x.......x...x...', '....x.......x...', 'x..x..x.x..x.x..', 0.6]; TEMA.kiotoNoche = [96, -2, MAY, 'triangle', 'sine', 'x.......x.......', '....x.......x...', 'x...x..x..x...x.', 0.7];
+  TEMA.tokio = [126, 0, LAM, 'sawtooth', 'square', 'x...x...x...x...', '..x...x...x...x.', 'x.xx.xxxx.xx.xxx', 0.2]; TEMA.tokioAlba = [112, 3, MAY, 'triangle', 'sine', 'x...x...x...x...', '....x.......x...', 'x.x.x.x.x.x.x.x.', 0.4];
   TEMA.reves = [112, -5, LAM, 'sawtooth', 'triangle', 'x...x...x...x...', '..x...x...x...x.', 'x.xxx.xxx.xxx.xx', 0.35];
   TEMA.jefe = [150, -4, FRI, 'sawtooth', 'sawtooth', 'x.x.x...x.x.x.x.', '..x...x...x...xx', 'xxx.xxx.xx.xxx.x', 0.06];
   TEMA.puertoNoche = [128, -1, LAM, 'sawtooth', 'square', 'x...x...x...x..x', '..x...x...x...x.', 'xxxxx.xxxxx.xxxx', 0.1];
+  for (const k of ['muralla', 'muOtono', 'muInvierno', 'muNoche']) TEMA[k] = TEMA.puerto; Object.assign(AMB, { muralla: AMB.puerto, muOtono: AMB.puerto, muInvierno: AMB.nieve, muNoche: AMB.puertoNoche, singapur: AMB.costa }); TEMA.singapur = TEMA.costa;
   const hz = (n) => 440 * 2 ** ((n - 69) / 12);
   function compas() {
     while (siguiente < ac.currentTime + 0.2) {
