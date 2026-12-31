@@ -23,5 +23,7 @@
  "kiotoNoche":{"nombre":"Kioto, de noche","fisica":{"superficie":"asfalto","agarreBase":0.95,"parche":0.75,"gravedad":1,"viento":0}},
  "tokio":    {"nombre":"Tokio de noche","fisica":{"superficie":"asfalto","agarreBase":0.93,"parche":0.65,"gravedad":1,"viento":0}},
  "tokioAlba":{"nombre":"Tokio al amanecer","fisica":{"superficie":"asfalto","agarreBase":0.96,"parche":0.7,"gravedad":1,"viento":0}},
+ "islandia": {"nombre":"Islandia","fisica":{"superficie":"asfalto","agarreBase":0.92,"parche":0.6,"gravedad":1,"viento":1.5}},
+ "islandiaNoche": {"nombre":"Aurora","fisica":{"superficie":"asfalto","agarreBase":0.88,"parche":0.55,"gravedad":1,"viento":1.5}},
  "abismo":   {"nombre":"Abismo","fisica":{"superficie":"fondo","agarreBase":0.85,"parche":0.7,"gravedad":0.45,"viento":5}}
 }

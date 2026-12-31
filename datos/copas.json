@@ -1,6 +1,6 @@
 [
  {"id":"litoral","nombre":"Copa del Litoral","resumen":"Costa, neón y fondo del mar. Para abrir boca.",
-  "pistas":["costa","kioto","ciudad","singapur","abismo"],"vueltas":2,"dificultad":"facil","rivales":5,"premios":[2500,1500,900],"pide":null},
+  "pistas":["costa","kioto","ciudad","singapur","abismo","islandia"],"vueltas":2,"dificultad":"facil","rivales":5,"premios":[2500,1500,900],"pide":null},
  {"id":"caminos","nombre":"Copa de los Caminos Rotos","resumen":"Arena, nieve y vuelta a la cornisa: el neumático cuenta.",
   "pistas":["desierto","puerto","nieve","muralla","costa"],"vueltas":2,"dificultad":"normal","rivales":5,"premios":[4000,2500,1500],"pide":"litoral"},
  {"id":"ascuas","nombre":"Copa de Ascuas","resumen":"Lava, rocas y ceniza a tres vueltas.",

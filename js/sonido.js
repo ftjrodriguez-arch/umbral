@@ -168,6 +168,36 @@ export function crearSonido(ajustes) {
     setTimeout(() => g.disconnect(), 5000);
   }
 
+  // El mar de «Islandia Profunda»: arriba viento y cascada; en el tubo, agua sorda y cantos de ballena. Cada llamada dura poco: si dejan de llegar, se calla solo
+  let mr = null;
+  function mar(o) {
+    if (!ac || !o) return;
+    const t = ac.currentTime;
+    if (!mr) {
+      const capa = (tipo, f, Q) => { const g = gan(0, G.efectos); bucleRuido(filtro(tipo, f, Q, g)); return g; }, voz = gan(1, G.efectos), eco = nodo('createDelay', { delayTime: 0.62, maxDelayTime: 1 }), lp = filtro('lowpass', 1100, 0.5, eco), vuelve = gan(0.48, lp);
+      voz.connect(lp); eco.connect(vuelve); eco.connect(G.efectos);
+      mr = { hondo: capa('lowpass', 260, 0.7), viento: capa('bandpass', 520, 0.5), cae: capa('bandpass', 1500, 0.4), voz, canto: 0, fuerte: 0, salto: o.salto, n: 0 };
+    }
+    const pon = (g, v) => { const p = g.gain; p.cancelScheduledValues(t); p.setTargetAtTime(v, t, 0.15); p.setTargetAtTime(0, t + 0.5, 0.2); };
+    pon(mr.hondo, 0.5 * o.agua); pon(mr.viento, 0.2 * (1 - o.agua)); pon(mr.cae, 0.34 * o.cascada);
+    const cerca = o.agua > 0.5 && o.cerca > 0.45;
+    if (cerca && t > mr.fuerte) { mr.fuerte = t + 7; mr.canto = t + 4.5; ballena(t, 1.05); }
+    else if (o.agua > 0.5 && t > mr.canto) { mr.canto = t + 3.5 + Math.random() * 3; ballena(t, 0.75 + 0.4 * o.cerca); }
+    if (o.salto !== mr.salto) { mr.salto = o.salto; derrumbe('agua', 45); efecto('salpica', 1); }
+  }
+  // Un canto: tres frases que resbalan de tono, con temblor, su octava y el eco del fondo
+  function ballena(t, fuerza) {
+    const FRASES = [[[190, 420, 1.3], [420, 300, 0.9], [240, 150, 1.6]], [[520, 260, 1.8], [260, 340, 0.8], [330, 170, 1.4]], [[160, 200, 0.7], [200, 620, 1.1], [600, 380, 1.7]]][mr.n++ % 3];
+    for (const [f0, f1, dur] of FRASES) {
+      const g = gan(0, mr.voz), trem = osc('sine', 5.5), hon = gan(f0 * 0.018, null);
+      trem.connect(hon);
+      for (const [k, v, tipo] of [[1, 0.2, 'triangle'], [2.01, 0.06, 'sine'], [0.5, 0.12, 'sine']]) { const o = ac.createOscillator(); o.type = tipo; o.frequency.setValueAtTime(f0 * k, t); o.frequency.exponentialRampToValueAtTime(f1 * k, t + dur); hon.connect(o.frequency); o.connect(gan(v, g)); o.start(t); o.stop(t + dur + 0.5); }
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(fuerza, t + dur * 0.3); g.gain.setValueAtTime(fuerza, t + dur * 0.7); g.gain.linearRampToValueAtTime(0, t + dur + 0.45);
+      trem.stop(t + dur + 0.5); setTimeout(() => g.disconnect(), (dur + 3) * 1000);
+      t += dur * 0.85;
+    }
+  }
+
   // [filtro, frecuencia, volumen, ritmo del vaivén (Hz), ave/goteo: frecuencia, probabilidad por segundo]
   const AMB = { tokio: ['bandpass', 1500, 0.12, 0.16, 300, 0.3], tokioAlba: ['lowpass', 700, 0.2, 0.12, 240, 0.25], kioto: ['bandpass', 2600, 0.1, 0.16, 900, 0.3], kiotoNoche: ['bandpass', 3800, 0.08, 0.3, 2400, 0.7], derrumbe: ['lowpass', 240, 0.55, 0.3, 55, 0.5], finmar: ['lowpass', 700, 0.5, 0.16, 0, 0], selva: ['bandpass', 4200, 0.1, 0.4, 2300, 0.8], finhielo: ['bandpass', 640, 0.3, 0.13, 1500, 0.2], reves: ['bandpass', 1400, 0.1, 0.11, 330, 0.25], costa: ['lowpass', 600, 0.22, 0.12, 1800, 0.25], ciudad: ['highpass', 3000, 0.09, 0.3, 220, 0.2], nieve: ['bandpass', 500, 0.35, 0.17, 0, 0],
     ruinas: ['lowpass', 260, 0.5, 0.32, 62, 0.45], desierto: ['bandpass', 900, 0.2, 0.09, 0, 0], volcan: ['lowpass', 140, 0.6, 0.4, 70, 0.5], galaxia: ['lowpass', 110, 0.6, 0.13, 55, 0.35], luna: ['lowpass', 85, 0.4, 0.05, 0, 0], abismo: ['lowpass', 260, 0.45, 0.07, 620, 0.35], puerto: ['bandpass', 420, 0.3, 0.11, 2400, 0.12], puertoNoche: ['bandpass', 380, 0.26, 0.1, 900, 0.2] };
@@ -213,6 +243,7 @@ export function crearSonido(ajustes) {
   TEMA.derrumbe = TEMA.ruinas; TEMA.finmar = [124, -4, REM, 'sawtooth', 'triangle', 'x..x....x..x....', '....x.......x...', 'x.x.xx.x.x.x.xx.', 0.4]; TEMA.selva = [112, 2, FRI, 'triangle', 'sine', 'x..x..x.x..x..x.', '..x...x...x...x.', 'x.xx.x.xx.x.xx.x', 0.25]; TEMA.finhielo = [100, 4, FLO, 'sine', 'triangle', 'x.......x.......', '....x.......x...', 'x..x.x..x..x.x..', 0.75];
   TEMA.kioto = [104, 2, MAY, 'triangle', 'sine', 'x.......x...x...', '....x.......x...', 'x..x..x.x..x.x..', 0.6]; TEMA.kiotoNoche = [96, -2, MAY, 'triangle', 'sine', 'x.......x.......', '....x.......x...', 'x...x..x..x...x.', 0.7];
   TEMA.tokio = [126, 0, LAM, 'sawtooth', 'square', 'x...x...x...x...', '..x...x...x...x.', 'x.xx.xxxx.xx.xxx', 0.2]; TEMA.tokioAlba = [112, 3, MAY, 'triangle', 'sine', 'x...x...x...x...', '....x.......x...', 'x.x.x.x.x.x.x.x.', 0.4];
+  TEMA.islandia = [98, -2, FLO, 'triangle', 'sine', 'x.......x.......', '....x.......x...', 'x...x.x.x...x.x.', 0.6]; TEMA.islandiaNoche = TEMA.islandia;
   TEMA.reves = [112, -5, LAM, 'sawtooth', 'triangle', 'x...x...x...x...', '..x...x...x...x.', 'x.xxx.xxx.xxx.xx', 0.35];
   TEMA.jefe = [150, -4, FRI, 'sawtooth', 'sawtooth', 'x.x.x...x.x.x.x.', '..x...x...x...xx', 'xxx.xxx.xx.xxx.x', 0.06];
   TEMA.puertoNoche = [128, -1, LAM, 'sawtooth', 'square', 'x...x...x...x..x', '..x...x...x...x.', 'xxxxx.xxxxx.xxxx', 0.1];
@@ -239,5 +270,5 @@ export function crearSonido(ajustes) {
   function silencio(b) { mudo = b; if (ac) ajustar(A); }
   let bajo = false; function agacha(b) { if (b === bajo) return; bajo = b; if (ac) ajustar(A); } // mientras alguien habla, el juego suena menos
 
-  return { despertar, motor, efecto, derrumbe, lluvia, silbido, ambiente: poneAmbiente, musica, silencio, agacha, ajustar };
+  return { despertar, motor, efecto, derrumbe, lluvia, silbido, mar, ambiente: poneAmbiente, musica, silencio, agacha, ajustar };
 }

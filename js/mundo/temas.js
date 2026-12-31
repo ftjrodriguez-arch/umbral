@@ -6,6 +6,7 @@ import { TEMAS_MURALLA } from './muralla.js';
 import { TEMAS_SINGAPUR } from './singapur.js';
 import { TEMAS_KIOTO } from './kioto.js';
 import { TEMAS_TOKIO } from './tokio.js';
+import { relieve } from './islandia.js';
 
 // Cráteres del relieve, uno por casilla de `c` metros: cuenco, labio levantado y falda
 const azarC = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -297,6 +298,27 @@ export const TEMAS = {
     },
   },
 };
+// «Islandia Profunda»: crepúsculo nórdico con aurora arriba; el fondo del mar y sus animales, en js/mundo/islandia.js
+TEMAS.islandia = {
+  puerta: 'nieve', nublado: 0.35, celda: 520,
+  sol: { dir: [0.62, 0.3, 0.55], color: '#ffc4a2', fuerza: 3.6 }, ambiente: 1.5, faros: 0.7, relleno: '#3a5070',
+  cielo: { cenit: '#0b1634', medio: '#2f4a7c', horizonte: '#e8917a', nube: '#3c4266', nubes: 0.1, nubeSol: 1.5, sombraNube: 0.3, sol: 1.1, estrellas: 0.6, aurora: 1.5, suelo: '#14181c' },
+  entorno: [['#ffb08a', 2.6, 0.6, 8, 30, 8], ['#4dffb0', 1.6, 2.6, 24, 30, 10], ['#8fb4ff', 2.2, 4.4, 16, 30, 12]],
+  niebla: { color: '#6a7092', sol: '#f0a088', dens: 0.0009, base: 4, caida: 0.018, max: 0.82, aire: 0.4 }, rayos: 0.3, haz: [1.6, 0.5],
+  grado: { exposicion: 1.2, contraste: 0.4, saturacion: 1.08, vineta: 0.45, umbral: 1.25, resplandor: 0.3, sombras: '#d8e6ff', luces: '#fff0e2' }, onda: [0, 0],
+  via: { base: '#585a60', linea: '#f2f6ff', cob: '#2c2c30', par: [0.25, 0.3, 0.1, 0.9], tipo: 1 }, lluvia: null, luzTunel: '#ffb56a', acento: '#7fffd4',
+  sumergido: 0, caustica: 1.1, espejo: null, polvo: '#4a4a52',
+  suelo: { capas: [6, 4, 8], piso: '#202126', roca: '#34343c', alto: '#56682c', extra: '#2e2d30', par: [0.72, 70, 0, 0.8] },
+  alt: relieve,
+  vestir(k) { k.islandia(); },
+};
+// Segunda vuelta si se cruza de mundo: noche cerrada y la aurora en todo lo alto
+TEMAS.islandiaNoche = { ...TEMAS.islandia, como: 'islandia', nublado: 0.15, faros: 1, relleno: '#25405a', ambiente: 1.3,
+  sol: { dir: [-0.4, 0.55, 0.5], color: '#9fc4ff', fuerza: 1.6 },
+  cielo: { cenit: '#020818', medio: '#07223c', horizonte: '#1c5a62', nube: '#10243a', nubes: 0.15, nubeSol: 0.2, estrellas: 1, aurora: 1.9, sol: 0.3, disco: 0.9997, suelo: '#04080c' },
+  entorno: [['#4dffb0', 3, 0.6, 24, 40, 14], ['#8a6aff', 2, 3.4, 30, 30, 12]],
+  niebla: { color: '#123040', sol: '#2a7a70', dens: 0.0011, base: 4, caida: 0.018, max: 0.84 }, rayos: 0,
+  grado: { exposicion: 1.35, contraste: 0.3, saturacion: 1.1, vineta: 0.45, umbral: 1.2, resplandor: 0.34, sombras: '#d4ecff', luces: '#eefff6' } };
 function mezclaBorde(e, y) { return y - suave(280, 330, e) * 12; }
 // El mismo puerto, ya de noche: solo faros, farolas y luna
 TEMAS.puertoNoche = { ...TEMAS.puerto, como: 'puerto', nublado: 0.3,

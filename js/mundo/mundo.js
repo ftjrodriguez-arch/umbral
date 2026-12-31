@@ -9,6 +9,7 @@ import { ponerPuertas } from './puertas.js';
 import { vestirRuinas, piezasRuinas } from './ruinas.js';
 import { senales } from '../nucleo/camino.js';
 import { vestirReves } from './reves.js';
+import { vestirIslandia } from './islandia.js';
 import { vestirFin, piezasFin } from './finmundo.js';
 import { vestirMuralla, piezasMuralla } from './muralla.js';
 import { vestirSingapur, piezasSingapur } from './singapur.js';
@@ -271,6 +272,7 @@ export function crearMundo(renderer, t, clave, detalle = true) {
     tokio() { vestirTokio(k, { nuevo, unir, emisivo, texto, vivos, detalle, p }); },
     kioto() { vestirKioto(k, { nuevo, unir, emisivo, detalle, p }); },
     reves() { vestirReves(k, { nuevo, unir, emisivo, material, texto, vivos, detalle }); },
+    islandia() { vestirIslandia(k, { entornoDe: (q) => crearEntorno(renderer, q), p, nuevo, grupo, unir, emisivo, material, vivos, ter, detalle }); },
     ...estacion(),
     finmundo(c) { vestirFin(k, c, { nuevo, grupo, emisivo, detalle }); },
     ruinas() { vestirRuinas(k, { nuevo, grupo, aparcados, detalle }); },
@@ -362,8 +364,8 @@ export function crearMundo(renderer, t, clave, detalle = true) {
       t.def.abierto ? U.uTunel.value.set(-200, -100) : U.uTunel.value.set(t.tunel.a, t.tunel.b); U.uLuzTunel.value.set(p.luzTunel); U.uRelleno.value.set(p.relleno || p.cielo.medio).multiplyScalar(p.relleno ? 1 : 0.35); luces.sol.color.set(p.sol.color); luces.sol.intensity = p.sol.fuerza;
     },
     desactivar() { grupo.visible = false; },
-    paso(T, cam, alcance = 1) { for (const f of vivos) f(T, cam); for (const m of estorbos) { const b = m.boundingSphere, d = b.center.distanceTo(cam) - b.radius; m.visible = d < m.userData.lejos * alcance; const f = m.userData.finura; if (f) m.geometry = f[d > (detalle ? 130 : 60) ? 1 : 0]; } },
-    soltar() { grupo.traverse((o) => { if (o.userData.comun) { o.geometry.dispose(); o.dispose(); return; } if (o.geometry) o.geometry.dispose(); o.userData.finura?.forEach((g) => g.dispose()); const m = o.material; if (m) { m.map?.dispose(); m.dispose(); } }); entorno.dispose(); nube?.dispose(); ter.tex.dispose(); uVia.uParches.value.dispose(); },
+    paso(T, cam, alcance = 1, sCoche, vista) { for (const f of vivos) f(T, cam, sCoche, vista); for (const m of estorbos) { const b = m.boundingSphere, d = b.center.distanceTo(cam) - b.radius; m.visible = d < m.userData.lejos * alcance; const f = m.userData.finura; if (f) m.geometry = f[d > (detalle ? 130 : 60) ? 1 : 0]; } },
+    soltar() { grupo.userData.soltar?.(); grupo.traverse((o) => { if (o.userData.comun) { o.geometry.dispose(); o.dispose(); return; } if (o.geometry) o.geometry.dispose(); o.userData.finura?.forEach((g) => g.dispose()); const m = o.material; if (m) { m.map?.dispose(); m.dispose(); } }); entorno.dispose(); nube?.dispose(); ter.tex.dispose(); uVia.uParches.value.dispose(); },
   };
 }
 import { fbm } from '../nucleo/util.js';

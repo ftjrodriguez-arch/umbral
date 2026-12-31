@@ -282,7 +282,7 @@ b, strong { font-weight: 700; }
 .ficha b { font-size: 1.22em; line-height: 1.1; }
 .ficha em { font-weight: 700; }
 .menu .ficha[aria-pressed=true] small { color: #fff; }
-.t-costa { --tono: #ff9a5a; } .t-muralla { --tono: #d8a24a; } .t-singapur { --tono: #3fe0c0; } .t-ciudad { --tono: #d65cff; } .t-reves { --tono: #ffb844; } .t-nieve { --tono: #9fdcff; } .t-desierto { --tono: #e0613a; } .t-volcan { --tono: #ff3d2e; } .t-galaxia { --tono: #9a7bff; } .t-luna { --tono: #b9c9e6; } .t-abismo { --tono: #2fb5c9; } .t-kioto { --tono: #ff9ec4; } .t-tokio { --tono: #ff4f8b; }
+.t-costa { --tono: #ff9a5a; } .t-muralla { --tono: #d8a24a; } .t-singapur { --tono: #3fe0c0; } .t-ciudad { --tono: #d65cff; } .t-reves { --tono: #ffb844; } .t-nieve { --tono: #9fdcff; } .t-desierto { --tono: #e0613a; } .t-volcan { --tono: #ff3d2e; } .t-galaxia { --tono: #9a7bff; } .t-luna { --tono: #b9c9e6; } .t-abismo { --tono: #2fb5c9; } .t-islandia { --tono: #5fe0c0; } .t-kioto { --tono: #ff9ec4; } .t-tokio { --tono: #ff4f8b; }
 .resumen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 18px; }
 .previa { display: grid; grid-template-columns: repeat(auto-fit, minmax(13em, 1fr)); gap: 7px; margin-top: auto; }
 .menu .pistas > .grande { position: sticky; bottom: -6px; z-index: 1; }

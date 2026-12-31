@@ -20,7 +20,7 @@
  {"id":"artillero","nombre":"Artillero","detalle":"Destruye 3 rivales en una carrera.","premio":900,"si":[["destruidos",">=",3]]},
  {"id":"limpio","nombre":"Manos limpias","detalle":"Gana sin destruir a nadie.","premio":900,"si":[["total",">=",6],["puesto","=",1],["destruidos","=",0]]},
  {"id":"sombra","nombre":"Más que tu sombra","detalle":"Bate a tu fantasma en contrarreloj.","premio":700,"si":[["modo","=","crono"],["fantasmaBatido","=",true]]},
- {"id":"turismo","nombre":"Todos los mundos","detalle":"Marca una vuelta en las 17 pistas.","premio":1700,"cuenta":"pistas","meta":17},
+ {"id":"turismo","nombre":"Todos los mundos","detalle":"Marca una vuelta en las 18 pistas.","premio":1700,"cuenta":"pistas","meta":18},
  {"id":"arsenal","nombre":"Arsenal","detalle":"Mejora 4 armas.","premio":800,"cuenta":"armas","meta":4},
  {"id":"flota","nombre":"Coleccionista","detalle":"Ten 4 vehículos.","premio":1500,"cuenta":"coches","meta":4},
  {"id":"leyenda","nombre":"Leyenda","detalle":"Gana las 4 copas.","premio":5000,"cuenta":"copas","meta":4}
