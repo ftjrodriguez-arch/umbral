@@ -4,9 +4,15 @@
  "puerto":   {"nombre":"Puerto","fisica":{"superficie":"asfalto","agarreBase":0.95,"parche":0.6,"gravedad":1,"viento":0}},
  "puertoNoche":{"nombre":"Puerto, de noche","fisica":{"superficie":"asfalto","agarreBase":0.9,"parche":0.55,"gravedad":1,"viento":0},"tormenta":{"min":0,"max":0.7,"seco":[20,34],"dura":[20,30],"rayos":7,"moja":0.7}},
  "nieve":    {"nombre":"Nieve","fisica":{"superficie":"nieve","agarreBase":0.6,"parche":0.35,"gravedad":1,"viento":2.5}},
+ "ruinas":   {"nombre":"Ruinas","fisica":{"superficie":"asfalto","agarreBase":0.9,"parche":0.6,"gravedad":1,"viento":1.5}},
+ "derrumbe": {"nombre":"Ciudad que se hunde","fisica":{"superficie":"asfalto","agarreBase":0.9,"parche":0.6,"gravedad":1,"viento":0}},
+ "finmar":   {"nombre":"Mar bravo","fisica":{"superficie":"asfalto","agarreBase":0.9,"parche":0.6,"gravedad":1,"viento":0}},
+ "selva":    {"nombre":"Selva","fisica":{"superficie":"asfalto","agarreBase":0.9,"parche":0.6,"gravedad":1,"viento":0}},
+ "finhielo": {"nombre":"Hielo que cruje","fisica":{"superficie":"asfalto","agarreBase":0.9,"parche":0.6,"gravedad":1,"viento":0}},
  "desierto": {"nombre":"Desierto","fisica":{"superficie":"arena","agarreBase":0.72,"parche":0.6,"gravedad":1,"viento":4.5}},
  "volcan":   {"nombre":"Volcán","fisica":{"superficie":"ceniza","agarreBase":0.75,"parche":0.55,"gravedad":1,"viento":0},"tormenta":{"min":0,"max":0.8,"seco":[20,34],"dura":[20,32],"rayos":6,"moja":0.45}},
  "galaxia":  {"nombre":"Caldera estelar","fisica":{"superficie":"ceniza","agarreBase":0.84,"parche":0.6,"gravedad":0.7,"viento":0},"tormenta":{"min":0,"max":0.75,"seco":[22,36],"dura":[20,32],"rayos":6,"moja":0.45}},
  "luna":     {"nombre":"Luna","fisica":{"superficie":"ceniza","agarreBase":0.86,"parche":0.6,"gravedad":0.42,"viento":0}},
+ "reves":    {"nombre":"Ciudad del revés","fisica":{"superficie":"asfalto","agarreBase":1.0,"parche":0.8,"gravedad":1,"viento":0}},
  "abismo":   {"nombre":"Abismo","fisica":{"superficie":"fondo","agarreBase":0.85,"parche":0.7,"gravedad":0.45,"viento":5}}
 }

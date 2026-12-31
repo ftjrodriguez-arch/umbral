@@ -9,7 +9,8 @@ import { crearAzar } from '../nucleo/util.js';
 const FONDO = -9.6, LADO = 12.5, TECHO = 6.4;
 export const ALTO_PLATAFORMA = 0.16;
 const AMB = { sol: { dir: [0.35, 0.86, 0.38], color: '#fff3e2' }, cielo: { cenit: '#1a1c26', medio: '#22242f', horizonte: '#2c2d38', suelo: '#14141a', sol: 0, disco: 1 },
-  entorno: [['#eef4ff', 7, 0, 32, 34, 5], ['#eef4ff', 6, 3.14, 32, 34, 5], ['#ffd2a0', 4.5, 1.5, 9, 9, 16], ['#8fd4ff', 4.5, 4.7, 9, 9, 16], ['#ffffff', 5, 0.5, 14, 30, 3], ['#ffb25a', 3, 2.6, 4, 20, 5]] };
+  entorno: [['#eef4ff', 7, 0, 32, 34, 5], ['#eef4ff', 6, 3.14, 32, 34, 5], ['#ffd2a0', 4.5, 1.5, 9, 9, 16], ['#8fd4ff', 4.5, 4.7, 9, 9, 16], ['#ffffff', 5, 0.5, 14, 30, 3], ['#ffb25a', 3, 2.6, 4, 20, 5],
+    ['#ffffff', 5, 2.55, 30, 4, 14], ['#ffffff', 5, 3.75, 30, 4, 14]] }; // los dos últimos, a la espalda: dibujan el contorno
 
 export function crearTaller(D, armas) {
   const g = new THREE.Group(), O = new THREE.Object3D(), col = new THREE.Color(), az = crearAzar(5), c = (v) => ({ value: new THREE.Color(v) }), capa = (n, e, r) => ({ uCapa: { value: new THREE.Vector3(CAPA[n], e, r) } }); g.visible = false;
@@ -42,7 +43,7 @@ export function crearTaller(D, armas) {
   const mFoto = new THREE.MeshBasicMaterial({ color: '#223' }), foto = new THREE.Mesh(new THREE.PlaneGeometry(9.7, 4.45), mFoto); foto.position.set(-2.8, 3.45, FONDO + 0.28); g.add(foto);
 
   // Rótulo de neón
-  const n = document.createElement('canvas'), y = n.getContext('2d'); n.width = 1024; n.height = 256; y.font = 'italic 800 190px Bahnschrift, "Avenir Next Condensed", "Arial Narrow", sans-serif'; y.textAlign = 'center'; y.textBaseline = 'middle'; y.lineWidth = 9; y.strokeStyle = '#ff6a2a'; y.shadowColor = '#ff4a10'; y.shadowBlur = 34; y.strokeText('UMBRAL', 512, 134); y.shadowBlur = 0; y.lineWidth = 4; y.strokeStyle = '#fff0dc'; y.strokeText('UMBRAL', 512, 134);
+  const n = document.createElement('canvas'), y = n.getContext('2d'); n.width = 1024; n.height = 256; y.font = '700 190px Umbral,sans-serif'; y.textAlign = 'center'; y.textBaseline = 'middle'; y.lineWidth = 9; y.strokeStyle = '#ff6a2a'; y.shadowColor = '#ff4a10'; y.shadowBlur = 34; y.strokeText('UMBRAL', 512, 134); y.shadowBlur = 0; y.lineWidth = 4; y.strokeStyle = '#fff0dc'; y.strokeText('UMBRAL', 512, 134);
   const tn = new THREE.CanvasTexture(n); tn.colorSpace = THREE.SRGBColorSpace; const neon = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.35), new THREE.MeshBasicMaterial({ map: tn, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: new THREE.Color(2.6, 2.6, 2.6) })); neon.position.set(6.6, 4.95, FONDO + 0.32); g.add(neon);
 
   // Banco, cajoneras, ruedas apiladas y bidones
@@ -55,7 +56,15 @@ export function crearTaller(D, armas) {
   pon(caja, muro('#8a8f9e', 0.6), [[6.6, 2.9, FONDO + 0.1, 6.6, 2.7, 0.12]]); pon(caja, emisivo('#fff1dc', 3.4), [[6.6, 4.24, FONDO + 0.3, 6.5, 0.05, 0.1]]);
   armas.forEach((id, i) => { const a = crearArma(id); if (!a) return; a.position.set(4.2 + (i % 5) * 1.2 + (i > 4 ? 0.6 : 0), 3.25 - Math.floor(i / 5) * 1.15, FONDO + 0.42); a.rotation.y = -Math.PI / 2 + 0.35; a.scale.setScalar(1.15); g.add(a); });
 
+  // Ciclorama: una pared de luz curva detrás de la plataforma, del color de cada vehículo. El coche se recorta contra ella
+  const cv = document.createElement('canvas'), q = cv.getContext('2d'); cv.width = 1024; cv.height = 512;
+  const luz = q.createRadialGradient(512, 470, 20, 512, 430, 520); luz.addColorStop(0, '#fff'); luz.addColorStop(0.3, '#b4b4b4'); luz.addColorStop(0.65, '#5c5c5c'); luz.addColorStop(1, '#161616'); q.fillStyle = luz; q.fillRect(0, 0, 1024, 512);
+  q.strokeStyle = '#fff'; for (const [r, w, a] of [[330, 9, 0.9], [395, 3, 0.55]]) { q.lineWidth = w; q.globalAlpha = a; q.beginPath(); q.arc(512, 500, r, Math.PI, 0); q.stroke(); }
+  q.globalAlpha = 1; q.globalCompositeOperation = 'destination-out'; for (const [x0, y0, x1, y1] of [[0, 0, 0, 200], [0, 0, 150, 0], [1024, 0, 874, 0]]) { const d = q.createLinearGradient(x0, y0, x1, y1); d.addColorStop(0, '#000'); d.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = d; q.fillRect(0, 0, 1024, 512); }
+  const tc = new THREE.CanvasTexture(cv); tc.colorSpace = THREE.SRGBColorSpace;
+  const ciclo = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 4.3, 48, 1, true, Math.PI - 1.35, 2.7), new THREE.MeshBasicMaterial({ map: tc, transparent: true, depthWrite: false, side: THREE.BackSide, toneMapped: false })); ciclo.position.y = 2.15; g.add(ciclo);
+
   const entorno = crearEntorno(D.r, AMB), cargador = new THREE.TextureLoader(), fotos = {}; let quiere = '';
-  return { grupo: g, suelo, disco, entorno, dir: new THREE.Vector3(...AMB.sol.dir).normalize(), sol: AMB.sol.color,
+  return { tinta(c) { ciclo.material.color.set(c || '#8fa6ff').multiplyScalar(1.15); }, grupo: g, suelo, disco, entorno, dir: new THREE.Vector3(...AMB.sol.dir).normalize(), sol: AMB.sol.color,
     pantalla(url) { if (url === quiere) return; quiere = url; const pone = (t) => { if (quiere !== url) return; mFoto.map = t; mFoto.color.setScalar(1.25); mFoto.needsUpdate = true; }; if (fotos[url]) pone(fotos[url]); else cargador.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; fotos[url] = t; pone(t); }, undefined, () => { quiere = ''; }); } };
 }

@@ -52,7 +52,7 @@ export function crearTrazado(def) {
   const vuelta = (s) => s >= 0 && s < largo ? s : ((s % largo) + largo) % largo; // casi siempre viene ya dentro, y se llama miles de veces por segundo
   const dif = (a, b) => { let v = vuelta(a - b); return v > largo / 2 ? v - largo : v; }; // a − b por el camino corto
   // El túnel cruza de un mundo a otro justo antes de la meta
-  const tunel = { a: vuelta(largo - 330), b: vuelta(largo - 40), medio: vuelta(largo - 150) };
+  const tunel = def.abierto ? { a: largo, b: largo, medio: largo - 150 } : { a: vuelta(largo - 330), b: vuelta(largo - 40), medio: vuelta(largo - 150) };
   const enTunel = (s) => { s = vuelta(s); return s > tunel.a && s < tunel.b; };
   const rampas = (def.rampas || []).map((r) => ({ s: r.f * largo, d: r.d, ancho: r.ancho, largo: r.largo, alto: r.alto }));
   const altRampa = (s, d) => {

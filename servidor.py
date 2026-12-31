@@ -2,7 +2,7 @@
 # En casa: servidor.py [puerto] [--sin-abrir]; solo lo ve quien esté en la misma wifi. En internet (Render): lo mismo, con PORT y ORIGENES en el entorno.
 import base64, functools, gzip, hashlib, http.server, ipaddress, itertools, json, os, queue, secrets, socket, struct, sys, threading, time, webbrowser
 RAIZ = os.path.dirname(os.path.abspath(__file__))
-PUBLICO = ('css', 'js', 'libs', 'datos', 'modelos', 'texturas', 'fotos', 'index.html', 'mando.html', 'icono.svg', 'iconos', 'manifest.webmanifest', 'sw.js')  # lo demás de la carpeta no se enseña
+PUBLICO = ('css', 'js', 'libs', 'datos', 'modelos', 'texturas', 'fotos', 'index.html', 'mando.html', 'icono.svg', 'iconos', 'manifest.webmanifest', 'sw.js', 'version.json')  # lo demás de la carpeta no se enseña
 MAX_GENTE, MAX_MENSAJE = 8, 16384
 
 TEXTO = {'.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml'}  # van comprimidos: three.js pasa de 2,4 a 0,5 MB
@@ -116,6 +116,7 @@ class Enlace:
 
 class H(http.server.SimpleHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'; timeout = 30
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.ttf': 'font/ttf'}  # Windows no siempre la conoce
     def __init__(s, *a): super().__init__(*a, directory=RAIZ)
     def log_message(s, *a): pass
     def end_headers(s): s.send_header('Cache-Control', 'no-cache'); super().end_headers()

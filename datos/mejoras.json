@@ -1,5 +1,6 @@
 {
- "dineroInicial":1500,
+ "pruebas": 3,
+  "dineroInicial":1500,
  "danos":[0.66,0.33],
  "mejoras":[
   {"id":"motor","nombre":"Motor","descripcion":"Más velocidad punta.","precios":[800,1400,2200,3400,5000],"efecto":{"velMax":0.028,"acel":0.015}},

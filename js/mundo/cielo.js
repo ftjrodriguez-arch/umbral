@@ -68,6 +68,19 @@ vec3 universo(vec3 d){
 #endif
  }
 #endif
+#ifdef RUINAS
+uniform vec3 gGrieta; uniform float uCalma;
+// Cielo roto: jirones verdosos, una grieta de luz y relámpagos lejanos
+vec3 roto(vec3 d, vec3 c){ float y=d.y, yy=max(y,0.); vec2 q=d.xz/(yy+.22);
+  float n=textureLod(uRuidoTex,q*.075+uTiempo*.0015,0.).r, n2=textureLod(uRuidoTex,q*.21-uTiempo*.002,0.).a;
+  c=mix(c,vec3(.09,.17,.08)*(.35+1.7*n2),smoothstep(.5,.7,n+.3*(n2-.5))*smoothstep(.02,.2,y)*.8);
+  vec3 g=normalize(gGrieta), gx=normalize(cross(vec3(0.,1.,0.),g)), gy=cross(g,gx); float pr=dot(d,g);
+  if(pr>.4){ vec2 a=vec2(dot(d,gx),dot(d,gy))/pr; vec2 r=vec2(a.x*.8-a.y*.6, a.y*.8+a.x*.6);
+    float z=(textureLod(uRuidoTex,vec2(r.y*.9,.31),0.).r-.5)*.3+(textureLod(uRuidoTex,vec2(r.y*4.,.77),0.).a-.5)*.09, di=abs(r.x-z), la=smoothstep(.62,.08,abs(r.y));
+    c+=vec3(1.,.66,.5)*smoothstep(.004+.016*la,0.,di)*la*4.5+vec3(.85,.2,.16)*exp(-di*17.)*la*.8+vec3(.2,.6,.45)*exp(-di*6.)*la*.14; }
+  float t=uTiempo/4.3, i=floor(t), f=fract(t)*4.3, az=h(vec2(i,2.))*6.283; float pu=exp(-f*9.)+.6*exp(-abs(f-.34)*16.); float ce=pow(max(dot(normalize(d.xz+1e-5),vec2(cos(az),sin(az))),0.),26.)*exp(-yy*5.);
+  return c+vec3(.42,.66,.6)*pu*ce*(.5+1.4*n2)*(1.-.85*uCalma); }
+#endif
 void main(){ vec3 d=normalize(vD); float y=d.y; vec3 c;
   if(cMar.x>.5){ float s=max(y,0.); c=mix(cHor,cMedio,smoothstep(0.,.5,s)); vec2 p=d.xz/(s+.25); float o=texture2D(uRuidoTex,p*.09+uTiempo*.012).r+texture2D(uRuidoTex,p*.14-uTiempo*.015).a;
     c=mix(c,cCenit,smoothstep(.35,1.,s)); c+=cSol*pow(max(1.-abs(o-1.)*2.4,0.),3.)*smoothstep(.25,.95,s)*1.3; c+=cSol*pow(max(dot(d,sDir),0.),14.)*.7; }
@@ -88,6 +101,9 @@ void main(){ vec3 d=normalize(vD); float y=d.y; vec3 c;
       if(uViv>0.){ vec2 q=d.xz/(y+.3); vec2 m=texture2D(uRuidoTex,q*.8+uTiempo*vec2(.011,.007)).ra-.5; p+=vec2(sin(uTiempo*.02)*.05*(.5+p.y)+uTiempo*.00025, 0.)+m*vec2(.012,.03)*(.4+y); } // y en calidad alta se desplazan, se estiran y crecen
       vec4 n=textureLod(tNube,p,0.)*smoothstep(.0,.035,y); float le=n.b/max(n.a,.001); c=c*(1.-n.a+n.b)+(nLuz*n.r*(1.-.85*uLluvia.z)+nSom*n.g*(1.-.45*uLluvia.z))*(1.-le); } // con tormenta se apagan
     c=mix(c,cHor*.82,smoothstep(.0,-.12,y));
+#ifdef RUINAS
+    c=roto(d,c);
+#endif
   }
 #endif
   // Nubes de tormenta: tapan el cielo a trozos y el rayo las enciende por dentro
@@ -105,7 +121,8 @@ export function crearCielo(p, nube = null, vivo = false) { // p: definición vis
   const u = { uViv: { value: +vivo }, uRuidoTex: U.uRuidoTex, uTiempo: U.uTiempo, uLluvia: U.uLluvia, uOsc: U.uOsc, uRayoD: U.uRayoD, cCenit: C(p.cielo.cenit), cMedio: C(p.cielo.medio), cHor: C(p.cielo.horizonte), cSol: { value: new THREE.Color(p.sol.color).multiplyScalar(p.cielo.sol ?? 1) }, tNube: { value: nube }, nSom: C(p.cielo.nube || '#888'), nLuz: { value: new THREE.Color(p.sol.color).multiplyScalar(p.cielo.nubeSol ?? 1) }, sDir: { value: solDir }, cPar: { value: new THREE.Vector4(p.cielo.nubes || 0, p.cielo.estrellas || 0, p.cielo.aurora || 0, p.cielo.disco || 0.9994) }, cMar: { value: new THREE.Vector3(p.cielo.mar ? 1 : 0) } };
   if (p.cielo.planeta) { u.gPlaneta = { value: new THREE.Vector3(...p.cielo.planeta).normalize() }; u.gLuna = { value: new THREE.Vector3(...p.cielo.luna).normalize() }; }
   if (p.cielo.tierra) { const n = (v) => new THREE.Vector3(...v).normalize(), c = n(p.cielo.centro), h = new THREE.Vector3(0, 1, 0).cross(c).normalize(), a = c.clone().cross(h); u.gTierra = { value: n(p.cielo.tierra) }; u.gCen = { value: c }; u.gVia = { value: h.multiplyScalar(0.72).addScaledVector(a, 0.69).cross(c).normalize() }; u.tTierra = { value: laTierra() }; } // la banda cruza inclinada
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ uniforms: u, defines: p.cielo.planeta ? { GALAXIA: 1 } : p.cielo.tierra ? { GALAXIA: 1, LUNA: 1 } : {}, side: THREE.BackSide, depthWrite: false, depthTest: true, toneMapped: false, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 q=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position*100.,1.); gl_Position=q.xyww; }', fragmentShader: F }));
+  if (p.cielo.grieta) Object.assign(u, { gGrieta: { value: new THREE.Vector3(...p.cielo.grieta).normalize() }, uCalma: U.uCalma });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ uniforms: u, defines: p.cielo.planeta ? { GALAXIA: 1 } : p.cielo.tierra ? { GALAXIA: 1, LUNA: 1 } : p.cielo.grieta ? { RUINAS: 1 } : {}, side: THREE.BackSide, depthWrite: false, depthTest: true, toneMapped: false, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 q=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position*100.,1.); gl_Position=q.xyww; }', fragmentShader: F }));
   m.frustumCulled = false; m.renderOrder = -10; return { malla: m, solDir };
 }
 

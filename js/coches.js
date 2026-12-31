@@ -53,6 +53,24 @@ function deLejos(modelo, color) {
   const g = L.length ? mergeGeometries(L) : null; lejanas.set(clave, g); return g;
 }
 
+// Neón: un charco de luz bajo el coche y dos filos que siguen la carrocería. Un solo material por coche
+let charco = null;
+const texCharco = () => charco ||= (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 128; c.height = 256; x.filter = 'blur(13px)'; x.strokeStyle = '#fff'; x.lineWidth = 17; x.beginPath(); x.roundRect(33, 40, 62, 176, 26); x.stroke(); x.globalAlpha = 0.6; x.fillStyle = '#fff'; x.fill(); return new THREE.CanvasTexture(c); })();
+const trazos = new Map(); // los filos de cada modelo se calculan una vez
+// Corta la chapa pintada a dos alturas y se queda con lo más saliente de cada tramo de largo, a cada lado
+function filos(mallas, base) {
+  const inv = base.matrixWorld.clone().invert(), B = new THREE.Box3(), tri = [], v = new THREE.Vector3();
+  for (const o of mallas) { const p = o.geometry.attributes.position, ix = o.geometry.index?.array, M = inv.clone().multiply(o.matrixWorld), n = ix ? ix.length : p.count; for (let i = 0; i < n; i += 3) { const t = [0, 1, 2].map((j) => new THREE.Vector3().fromBufferAttribute(p, ix ? ix[i + j] : i + j).applyMatrix4(M)); t.forEach((q) => B.expandByPoint(q)); tri.push(t); } }
+  const T = 56, largo = B.max.z - B.min.z, medio = Math.max(B.max.x, -B.min.x), pos = [];
+  for (const [f, grueso] of [[0.2, 0.034], [0.58, 0.022]]) {
+    const h = B.min.y + (B.max.y - B.min.y) * f, lados = [new Array(T).fill(0), new Array(T).fill(0)];
+    for (const t of tri) { const c = []; for (let j = 0; j < 3; j++) { const a = t[j], b = t[(j + 1) % 3]; if ((a.y < h) !== (b.y < h)) c.push(v.lerpVectors(a, b, (h - a.y) / (b.y - a.y)).clone()); } if (c.length < 2) continue; const [a, b] = c[0].z < c[1].z ? c : [c[1], c[0]];
+      for (let k = Math.ceil((a.z - B.min.z) / largo * T - 0.5); k < T && B.min.z + (k + 0.5) / T * largo <= b.z; k++) { if (k < 0) continue; const x = a.x + (b.x - a.x) * (B.min.z + (k + 0.5) / T * largo - a.z) / (b.z - a.z || 1), l = lados[x < 0 ? 0 : 1]; l[k] = Math.max(l[k], Math.abs(x)); } }
+    lados.forEach((l, i) => { const s = i ? 1 : -1; for (let k = 0; k + 1 < T; k++) { const a = l[k], b = l[k + 1]; if (a < medio * 0.45 || b < medio * 0.45 || Math.abs(a - b) > 0.12) continue; const z0 = B.min.z + (k + 0.5) / T * largo, z1 = z0 + largo / T, x0 = s * (a + 0.014), x1 = s * (b + 0.014), y0 = h - grueso / 2, y1 = h + grueso / 2; pos.push(x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y0, z0, x1, y1, z1, x0, y1, z0); } });
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g;
+}
+
 function vestir(raiz, propios) {
   raiz.traverse((o) => { if (!o.isMesh) return; o.castShadow = !o.userData.sinSombra; if (o.userData.sombra) return; o.receiveShadow = true; const n = nombreMat(o); o.material = propios[n] || M(n); });
   return raiz;
@@ -65,10 +83,10 @@ import { TRAFICO } from './nucleo/piloto.js';
 let matGiro = null;
 const discoGiro = () => matGiro ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); for (let r = 63; r > 0; r--) { const u = r / 63, k = u > 0.93 ? 150 : u < 0.2 ? 96 : 52 + 34 * Math.sin(u * 21) * (1 - u) + 26 * u; x.fillStyle = `rgba(${k},${k},${k + 4},1)`; x.beginPath(); x.arc(64, 64, r, 0, 7); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 // Matrícula del mundo de Umbral: una letra por vehículo y un número
-function matricula(txt) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#ece7da'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#e8682a'; x.fillRect(0, 0, 26, 64); x.strokeStyle = '#22242a'; x.lineWidth = 5; x.strokeRect(3, 3, 250, 58); x.fillStyle = '#16181d'; x.font = '800 46px Bahnschrift,"Arial Narrow",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 140, 35); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+function matricula(txt) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#ece7da'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#e8682a'; x.fillRect(0, 0, 26, 64); x.strokeStyle = '#22242a'; x.lineWidth = 5; x.strokeRect(3, 3, 250, 58); x.fillStyle = '#16181d'; x.font = '700 46px Umbral,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 140, 35); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 // Flanco del neumático con letras. Opaco y del color de la goma: así no hay que mezclarlo
 let matLetra = null, matPinza = null; const LETRAS = new Set(['cuna', 'filo', 'musculo', 'rally', 'voltio', 'coloso']), PINZAS = new Set(['cuna', 'musculo', 'rally']); // filo y voltio ya la llevan en el modelo; la llanta del coloso es cerrada
-const letra = () => matLetra ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#0b0b0c'; x.fillRect(0, 0, 512, 512); x.fillStyle = '#d9d5cb'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 44px Bahnschrift,"Arial Narrow",sans-serif';
+const letra = () => matLetra ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#0b0b0c'; x.fillRect(0, 0, 512, 512); x.fillStyle = '#d9d5cb'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 44px Umbral,sans-serif';
   for (const [txt, giro] of [['UMBRAL', 0], ['ALTO AGARRE', Math.PI]]) [...txt].forEach((l, i) => { x.save(); x.translate(256, 256); x.rotate(giro + (i - (txt.length - 1) / 2) * 0.135); x.fillText(l, 0, -218); x.restore(); }); const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 8; return material('coche', { map: m, roughness: 0.85 }); })();
 // Pinza de freno: un sector que abraza el disco, por detrás de los radios. rl: radio de la llanta; w: medio ancho de la rueda; l: lado
 function pinza(rl, w, l) { const f = new THREE.Shape(), a = 0.62, R1 = rl - 0.034, R0 = rl * 0.5, fuera = 0.84 * w - 0.056, g = (f.absarc(0, 0, R1, -a, a, false), f.absarc(0, 0, R0, a, -a, true), new THREE.ExtrudeGeometry(f, { depth: 0.066, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 1, curveSegments: 8 })); return g.rotateY(Math.PI / 2).translate(l > 0 ? fuera - 0.071 : 0.005 - fuera, 0, 0); }
@@ -145,10 +163,23 @@ export function crearVista(o) { // o: { modelo, color, huecos:{frontal:armaId|nu
   const retro = {}; let cabeceo = 0, roto = false, capo = null;
   let cab = 0, ala = 0, giro = 0, rod = 0, alt = 0, vAlt = 0, tt = 0;
   const v3 = new THREE.Vector3();
+  let neon = null;
+  const ponerNeon = (color, k = 1) => {
+    if (!neon) {
+      if (!color) return;
+      grupo.updateMatrixWorld(true); const L = []; for (const n of ['carroceria', 'manillar']) de(n)?.traverse((m) => { if (m.isMesh && m.material === pint) L.push(m); });
+      let gf = trazos.get(o.modelo); if (!gf && L.length && k === 1) trazos.set(o.modelo, gf = filos(L, caja)); // en carrera, solo los bajos: los filos costaban fotogramas
+      const op = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false };
+      const suelo = new THREE.Mesh(new THREE.PlaneGeometry((st.ancho || 2) * 1.55 + (moto ? 0.9 : 0), largo * 1.34).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texCharco(), ...op, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); suelo.position.y = 0.035; suelo.renderOrder = 2; suelo.layers.set(1); /* fuera de los espejos */ grupo.add(suelo);
+      const linea = new THREE.Mesh(k === 1 && gf || new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ ...op, side: THREE.DoubleSide })); if (k === 1) caja.add(linea); neon = { suelo, linea };
+    }
+    neon.suelo.visible = neon.linea.visible = !!color; if (color) { neon.suelo.material.color.set(color).multiplyScalar(1.7 * k); neon.linea.material.color.set(color).multiplyScalar(2.2 * k); }
+    neon.on = !!color;
+  };
   // n: 0 entero, 1 o 2 como en deLejos
   const detalle = (n) => { if (roto || !!n === lejos) return; lejos = !lejos; if (lejos) alejar(n); if (simple) simple.visible = lejos; if (lejos) { ocultas.length = 0; g.traverse((m) => { if (m.isMesh && m !== simple && m.visible && !m.userData.sombra && !(n === 2 ? [piloto] : [pint, faro, piloto]).includes(m.material)) { m.visible = false; ocultas.push(m); } }); } else for (const m of ocultas) m.visible = true; };
   return {
-    grupo, caja, escudo, alejar, detalle, montar, armas, danar, pieza: (n) => trozos?.[n - 1].pieza, pintura: pint, piezas: () => [...ruedas.map((r) => r.q), ...Object.values(armas).filter(Boolean)], patea(h, f) { retro[h] = f; cabeceo = f; }, pintar: (c) => pint.color.set(c), punto: (n, out = v3) => { const q = de(n); if (q) q.getWorldPosition(out); else out.copy(grupo.position).setY(grupo.position.y + 0.6); return out; }, camara: de('camara_cabina'), huellas, abierto: !!jinete, primera(b) { if (jinete) jinete.visible = !b; }, boca: de('hueco_frontal')?.scale.x ?? 1,
+    grupo, caja, escudo, alejar, neon: ponerNeon, detalle, montar, armas, danar, pieza: (n) => trozos?.[n - 1].pieza, pintura: pint, piezas: () => [...ruedas.map((r) => r.q), ...Object.values(armas).filter(Boolean)], patea(h, f) { retro[h] = f; cabeceo = f; }, pintar: (c) => pint.color.set(c), punto: (n, out = v3) => { const q = de(n); if (q) q.getWorldPosition(out); else out.copy(grupo.position).setY(grupo.position.y + 0.6); return out; }, camara: de('camara_cabina'), huellas, abierto: !!jinete, primera(b) { if (jinete) jinete.visible = !b; }, boca: de('hueco_frontal')?.scale.x ?? 1,
     // Dónde va la cámara de capó: justo por delante del parabrisas, un palmo sobre la chapa. [altura, hacia delante]
     morro() {
       if (capo) return capo; const G = [grupo, caja].map((o) => [o, o.position.clone(), o.rotation.clone()]); for (const [o] of G) { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); } grupo.updateMatrixWorld(true);
@@ -156,10 +187,11 @@ export function crearVista(o) { // o: { modelo, color, huecos:{frontal:armaId|nu
       for (let z = z0 + 0.3; z < z0 + 2; z += 0.08) { ra.set(v3.set(0, 4, z), ab); const h = ra.intersectObject(g, true).find((i) => i.object.visible)?.point.y; if (h !== undefined && h < y0 - 0.06) { capo = [h + 0.24, z]; break; } }
       for (const [o, p, r] of G) { o.position.copy(p); o.rotation.copy(r); } grupo.updateMatrixWorld(true); return capo;
     },
-    faros(b) { faro.emissiveIntensity = b ? 7 : 1.6; },
+    faros(b) { faro.emissiveIntensity = b === 2 ? 3.6 /* en el garaje, sin quemar la pintura */ : b ? 7 : 1.6; },
     // a: fracción entre el paso anterior y el actual de la física
     paso(c, t, a, dt) {
       tt += dt; { const k = c.cerca === false ? 0 : Math.min(1, Math.max(0, (Math.abs(c.vel || 0) - 9) / 14)); if (placa) placa.visible = c.cerca !== false; if (!TRAFICO[o.modelo]) for (const m of sombraR) m.visible = c.cerca !== false; for (const m of menudas) m.visible = !c.lejos && !(c.mando && c.cerca === false); detalle(c.lejos); if (!lejos) for (const { d, m } of giros) { d.visible = k > 0.02 || tt < 0.1; m.blendAlpha = k * 0.9; } if (!lejos) for (const { m } of cercanos) m.visible = c.cerca !== false && k < 0.75 && !(c.destruido > 0); }
+      if (neon?.on) { neon.suelo.visible = !c.enAire && !roto && !(c.destruido > 0); neon.linea.visible = !lejos && !(c.destruido > 0); }
       const x = mezcla(c.px ?? c.x, c.x, a), y = mezcla(c.py ?? c.y, c.y, a), z = mezcla(c.pz ?? c.z, c.z, a); let dr = c.rumbo - (c.pr ?? c.rumbo); dr = Math.atan2(Math.sin(dr), Math.cos(dr)); const r = (c.pr ?? c.rumbo) + dr * a;
       grupo.position.set(x, y, z);
       // Inclinación de la calzada vista desde el morro
@@ -183,7 +215,7 @@ export function crearVista(o) { // o: { modelo, color, huecos:{frontal:armaId|nu
       piloto.emissiveIntensity = (e.freno > 0.1 || e.mano) ? 7 : 2.0; escudo.visible = c.escudo > 0; escudo.material.uniforms.t.value = tt;
       if (c.destruido > 0) { if (!moto) caja.rotation.z += dt * 0.6; pint.color.lerp(new THREE.Color('#080808'), Math.min(1, dt * 6)); } else if (c.quemado) pint.color.set(o.color).multiplyScalar(HOLLIN[tramo]); c.quemado = c.destruido > 0;
     },
-    soltar() { grupo.removeFromParent(); for (const { d, m } of giros) { d.geometry.dispose(); m.dispose(); } for (const { m } of cercanos) m.geometry.dispose(); if (placa) { placa.geometry.dispose(); mPlaca.map.dispose(); mPlaca.dispose(); } /* por su nombre: el fantasma cambia los materiales de las mallas */ bra?.traverse((q) => q.geometry?.dispose()); pint.dispose(); faro.dispose(); piloto.dispose(); acento.dispose(); escudo.geometry.dispose(); escudo.material.dispose(); },
+    soltar() { grupo.removeFromParent(); if (neon) { neon.suelo.geometry.dispose(); neon.suelo.material.dispose(); neon.linea.material.dispose(); } /* los filos, compartidos por modelo */ for (const { d, m } of giros) { d.geometry.dispose(); m.dispose(); } for (const { m } of cercanos) m.geometry.dispose(); if (placa) { placa.geometry.dispose(); mPlaca.map.dispose(); mPlaca.dispose(); } /* por su nombre: el fantasma cambia los materiales de las mallas */ bra?.traverse((q) => q.geometry?.dispose()); pint.dispose(); faro.dispose(); piloto.dispose(); acento.dispose(); escudo.geometry.dispose(); escudo.material.dispose(); },
   };
 }
 
@@ -211,14 +243,14 @@ export function crearCabina(color) {
 }
 // Coches aparcados: el mismo modelo repetido en un solo dibujo por malla. L: [{ x, y, z, ry, n (modelo), c (color) }]
 const APARCA = ['turismo', 'turismo', 'furgoneta'];
-export function crearAparcados(L, detalle = true) { // sin detalle: un solo modelo y sin sombra
+export function crearAparcados(L, detalle = true, quemado = null) { // sin detalle: un solo modelo y sin sombra
   const g = new THREE.Group(), m4 = new THREE.Matrix4();
   for (const k of new Set(detalle ? APARCA : ['turismo'])) {
     const l = L.filter((o) => !detalle || APARCA[o.n % 3] === k); if (!l.length || !modelos[k]) continue; const v = crearVista({ modelo: k, color: '#ffffff', stats: {}, huecos: {} }), CO = TRAFICO[k]; v.grupo.updateMatrixWorld(true);
     // Todo lo del mismo material, en una sola malla: son decenas de coches quietos
     const juntas = new Map(); v.grupo.traverse((o) => { if (!o.isMesh || o === v.escudo || o.userData.sombra || !o.visible) return; const ge = o.geometry.clone().applyMatrix4(o.matrixWorld), k2 = o.material.uuid + !!ge.index + Object.keys(ge.attributes).sort(); (juntas.get(k2) || juntas.set(k2, { mat: o.material, L: [] }).get(k2)).L.push(ge); });
     const zonas = new Map(); for (const p of l) { const z = Math.floor(p.x / 220) + '_' + Math.floor(p.z / 220); (zonas.get(z) || zonas.set(z, []).get(z)).push(p); } // por zonas: los del otro lado del circuito no se dibujan
-    for (const { mat, L: ges } of juntas.values()) { const ge = ges.length > 1 ? mergeGeometries(ges) : ges[0]; for (const l of zonas.values()) { const m = new THREE.InstancedMesh(ge, mat, l.length), co = new THREE.Color(); l.forEach((p, i) => { m.setMatrixAt(i, m4.makeRotationY(p.ry).setPosition(p.x, p.y, p.z)); if (mat === v.pintura) m.setColorAt(i, co.set(CO[p.c % CO.length])); }); m.castShadow = detalle && mat === v.pintura; m.receiveShadow = true; m.computeBoundingSphere(); m.userData.comun = 1; m.userData.lejos = 330; g.add(m); } } // comun: el material es del coche, no se suelta con el mundo
+    for (const { mat, L: ges } of juntas.values()) { const ge = ges.length > 1 ? mergeGeometries(ges) : ges[0]; for (const l of zonas.values()) { const m = new THREE.InstancedMesh(ge, quemado || mat, l.length), co = new THREE.Color(); l.forEach((p, i) => { m.setMatrixAt(i, m4.makeRotationY(p.ry).setPosition(p.x, p.y, p.z)); if (!quemado && mat === v.pintura) m.setColorAt(i, co.set(CO[p.c % CO.length])); }); m.castShadow = detalle && mat === v.pintura; m.receiveShadow = true; m.computeBoundingSphere(); m.userData.comun = !quemado; m.userData.lejos = 330; g.add(m); } } // comun: el material es del coche, no se suelta con el mundo
   }
   return g;
 }

@@ -36,7 +36,7 @@ export function crearDibujo(lienzo) {
   const vc = new THREE.PerspectiveCamera(), bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   const n = new THREE.Vector3(), p0 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), rot = new THREE.Matrix4(), pl = new THREE.Plane(), cp = new THREE.Vector4(), q = new THREE.Vector4();
   const nada = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); nada.needsUpdate = true; U.uReflTex.value = nada; let W = 0, H = 0, cuadro = 0, conAgua = false;
-  const NIVEL = { alta: { ms: 4, refl: 2, sombra: 2048, px: 2, cubo: 256, cada: 1, haz: 18 }, media: { ms: 2, refl: 3, sombra: 1024, px: 1.25, cubo: 128, cada: 1, haz: 12 }, baja: { ms: 2, refl: 4, sombra: 1024, px: 1.5, cubo: 64, cada: 4, haz: 0 } };
+  const NIVEL = { alta: { ms: 4, refl: 2, sombra: 2048, px: 2, cubo: 256, cada: 1, haz: 18 }, media: { ms: 2, refl: 3, sombra: 1024, px: 1.25, cubo: 128, cada: 1, haz: 12 }, baja: { ms: 4, refl: 4, sombra: 1024, px: 1.75, cubo: 64, cada: 4, haz: 0 } };
   // Hay teléfonos que no suavizan bordes en este formato: pedirlo dejaría la pantalla en negro
   const gl = r.getContext(), msMax = Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) || []));
   const api = {
@@ -44,8 +44,8 @@ export function crearDibujo(lienzo) {
     partes: 1, // vistas a la vez, una al lado de otra
     r, post, nivel: NIVEL.alta, retroTex: retro.texture,
     tam(aj) {
-      const N = api.nivel = NIVEL[aj.calidad] || NIVEL.alta, px = Math.min(devicePixelRatio, N.px) * aj.escala; W = Math.max(2, innerWidth); H = Math.max(2, innerHeight);
-      r.setPixelRatio(px); r.setSize(W, H, false); const w = Math.floor(W / api.partes * px), h = Math.floor(H * px); post.tam(w, h, Math.min(N.ms, msMax)); refl.setSize(Math.floor(w / N.refl), Math.floor(h / N.refl)); post.cortar();
+      const N = api.nivel = NIVEL[aj.calidad] || NIVEL.alta, px = Math.min(devicePixelRatio, aj.tope || N.px) * aj.escala; /* tope: el menú, casi quieto, dibuja más denso que la carrera */ W = Math.max(2, innerWidth); H = Math.max(2, innerHeight);
+      r.setPixelRatio(px); r.setSize(W, H, false); const w = Math.floor(W / api.partes * px), h = Math.floor(H * px); post.tam(w, h, Math.min(aj.ms || (api.partes > 1 && N === NIVEL.baja ? 2 : N.ms), N.ms, msMax)); /* con varias vistas o el ritmo en ligero, MSAA 2 */ refl.setSize(Math.floor(w / N.refl), Math.floor(h / N.refl)); post.cortar();
     },
     // o: { esc, cam, fx, grado, solDir, rayos, desenfoque, tiempo, espejo:{y,n,via}|null, ocultarEspejo:[…], retro:cam|null, vivo:{p,ocultar:[…]}|null }
     cuadro(o) {

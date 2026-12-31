@@ -3,7 +3,7 @@
 import { lim } from './util.js';
 
 export const SUPERFICIES = ['asfalto', 'mojado', 'nieve', 'arena', 'ceniza', 'fondo'];
-export const SUPERFICIE_DE = { puerto: 'asfalto', puertoNoche: 'asfalto', costa: 'asfalto', ciudad: 'mojado', nieve: 'nieve', desierto: 'arena', volcan: 'ceniza', galaxia: 'ceniza', luna: 'ceniza', abismo: 'fondo' };
+export const SUPERFICIE_DE = { puerto: 'asfalto', puertoNoche: 'asfalto', costa: 'asfalto', ciudad: 'mojado', ruinas: 'asfalto', derrumbe: 'asfalto', finmar: 'asfalto', selva: 'asfalto', finhielo: 'asfalto', nieve: 'nieve', desierto: 'arena', volcan: 'ceniza', galaxia: 'ceniza', luna: 'ceniza', abismo: 'fondo', reves: 'asfalto' };
 export const HUECOS = ['frontal', 'techo', 'trasero'];
 export const EFECTOS = ['ruido', 'rugosidad', 'sombras', 'reflejo', 'fresnel', 'resplandor', 'normales', 'oclusion', 'subsuperficial', 'causticas', 'niebla', 'tono', 'rebote', 'profundidad', 'destrozos', 'tormenta'];
 export const TECLAS = {
@@ -37,6 +37,7 @@ export const encajan = (armas, c, hueco) => armas.filter((a) => a.hueco === huec
 export const perfilNuevo = (datos) => ({
   v: 1, dinero: datos?.mejoras?.dineroInicial ?? 1500, coche: 'cuna', coches: { cuna: cocheNuevo(), ...Object.fromEntries((datos?.coches || []).filter((c) => c.torreta).map((c) => [c.id, cocheNuevo(c)])) },
   armas: Object.fromEntries((datos?.armas?.map((a) => a.id) || Object.values(DE_SERIE)).map((id) => [id, 1])), records: {}, ajustes: ajustesNuevos(),
+  pruebas: {}, // carreras de prueba que quedan de cada vehículo que no es tuyo; sin entrada, todas
   copa: null, copas: {}, retos: {}, jefes: {}, quiereJefe: null // la respuesta a «¿Quieres jefe final?»; null: aún no se le ha preguntado
 });
 
@@ -83,6 +84,7 @@ export function cargarPerfil(texto, datos) {
   if (esObj(g.armas)) for (const [id, niv] of Object.entries(g.armas)) if (Number.isFinite(niv)) p.armas[id] = lim(Math.floor(niv), 1, 3);
   if (esObj(g.armas) && !g.armas.misil && !g.armas.mina) for (const c of Object.values(p.coches)) for (const h of HUECOS) c.huecos[h] ||= DE_SERIE[h]; // partida de antes de que todos llevaran un arma por hueco
   if (p.coches[g.coche]) p.coche = g.coche;
+  if (esObj(g.pruebas)) for (const [id, n] of Object.entries(g.pruebas)) if (Number.isFinite(n) && datos?.coches?.some((c) => c.id === id)) p.pruebas[id] = lim(Math.floor(n), 0, datos.mejoras.pruebas);
   if (esObj(g.records)) for (const [id, r] of Object.entries(g.records)) if (esObj(r) && (r.rev || 1) === (datos.pistas?.find((x) => x.id === id)?.rev || 1)) p.records[id] = { ...r }; // si la pista cambió de trazado, aquella marca ya no vale
   fundir(p.ajustes, g.ajustes); { const q = p.ajustes.controles.tactil; q.sitios = sitiosLegibles(g.ajustes?.controles?.tactil?.sitios); if (!['semi', 'toque', 'invisible'].includes(q.palanca)) q.palanca = 'semi'; q.sabe ||= Object.keys(g.records || {}).length > 0; } // sabe: ya ha conducido; quien tiene marcas de antes no necesita el aviso
   if (esObj(g.copas)) for (const [id, n] of Object.entries(g.copas)) if (Number.isInteger(n) && n > 0) p.copas[id] = n;
@@ -110,6 +112,14 @@ export function comprarCoche(perfil, cocheId, datos) {
 export function elegirCoche(perfil, cocheId) {
   if (!perfil.coches[cocheId]) return no('Primero cómpralo');
   const p = structuredClone(perfil); p.coche = cocheId; return si(p);
+}
+// Carreras de prueba de un vehículo que no es tuyo. null: es tuyo, sin límite
+export const pruebasDe = (perfil, cocheId, datos) => perfil.coches[cocheId] ? null : perfil.pruebas[cocheId] ?? datos.mejoras.pruebas;
+export function gastarPrueba(perfil, cocheId, datos) {
+  const n = pruebasDe(perfil, cocheId, datos);
+  if (n === null) return si(perfil);
+  if (n < 1) return no('Pruebas agotadas');
+  const p = structuredClone(perfil); p.pruebas[cocheId] = n - 1; return si(p);
 }
 export function comprarArma(perfil, armaId, datos) {
   const a = busca(datos.armas, armaId);

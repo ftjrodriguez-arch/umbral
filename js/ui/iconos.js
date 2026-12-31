@@ -11,6 +11,7 @@ const P = {
   garaje: 'M3 20V9l9-5 9 5v11M7 20v-8h10v8M7 16h10', juntos: 'M9 5a3 3 0 1 0 .1 0M3 20c0-8 12-8 12 0M16.500 6a2.500 2.500 0 1 1 0 5M18 14c2.500 1 3 3 3 6', controles: 'M8 7h8c4 0 6 11 3 11-2 0-2-3-4-3H9c-2 0-2 3-4 3-3 0-1-11 3-11zM8 10v3M6.500 11.500h3M15.500 11.500h1', ajustes: 'M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h9M17 17h3M15 15v4', instalar: 'M12 3v11M7 10l5 5 5-5M4 20h16',
   micro: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21h7', sinMicro: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21h7M4 3l16 18',
   tele: 'M3 5h18v12H3zM8 21h8M12 17v4', girar: 'M4 9h16v9H4zM8 5.500a7 7 0 0 1 8 0M16 2.500v3h-3',
+  candado: 'M6 11h12v10H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3',
   dinero: 'M12 2 21 12 12 22 3 12zM12 8v8M9 12h6'
 };
 export const icono = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${P[n] || P.bala}"/></svg>`;

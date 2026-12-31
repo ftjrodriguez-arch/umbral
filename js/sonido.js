@@ -118,6 +118,8 @@ export function crearSonido(ajustes) {
     truenoLejos: (d, t) => { soplo(d, t, 4.2, 620, 120, 0.75, 'bandpass', 0.5); soplo(d, t + 1.1 + Math.random() * 0.5, 2.2, 480, 140, 0.5, 'bandpass', 0.6); soplo(d, t, 4.2, 190, 38, 0.8, 'lowpass'); nota(d, t + 0.5, 1.6, 44, 22, 0.35); },
     salpica: (d, t) => { soplo(d, t, 0.5, 2200, 380, 1.3, 'bandpass', 0.7); soplo(d, t + 0.05, 0.3, 6000, 2500, 0.35, 'highpass'); },
     casi: (d, t) => soplo(d, t, 0.35, 3500, 350, 0.45, 'bandpass', 2.5),
+    abre: (d, t) => { nota(d, t, 0.45, 2600, 320, 0.25, 'sine'); soplo(d, t + 0.05, 0.22, 7000, 900, 1.1, 'highpass'); soplo(d, t + 0.12, 0.8, 90, 2600, 0.8, 'bandpass', 3); for (const [i, h] of [110, 165, 277].entries()) nota(d, t + 0.14 + i * 0.03, 0.9, h, h * 1.9, 0.16, 'sawtooth'); }, // portal: un punto, el desgarro y el zumbido
+    portal: (d, t) => { nota(d, t, 0.5, 70, 620, 0.55); soplo(d, t, 0.35, 250, 6500, 0.9, 'bandpass', 1.5); soplo(d, t + 0.3, 1.7, 2600, 320, 0.75, 'bandpass', 0.8); nota(d, t + 0.02, 0.9, 880, 110, 0.18, 'triangle'); }, // cruzarlo y el aire de la caída
     cruce: (d, t) => { soplo(d, t, 1.8, 120, 7000, 0.45, 'bandpass', 2); for (const [i, h] of [220, 330, 440, 660].entries()) nota(d, t + i * 0.09, 1.6, h, h * 1.5, 0.14, 'triangle'); },
     marca: (d, t) => { nota(d, t, 0.06, 1320, 1320, 0.22, 'square'); nota(d, t + 0.08, 0.09, 1760, 1760, 0.22, 'square'); }, // la mira ya tiene a alguien
     moneda: (d, t) => { nota(d, t, 0.05, 1480, 1480, 0.2, 'square'); nota(d, t + 0.05, 0.16, 1980, 1980, 0.2, 'square'); },
@@ -130,6 +132,22 @@ export function crearSonido(ajustes) {
   };
   const AGACHA = { ametralladora: [0.35, 0.18], misil: [0.3, 0.8], enjambre: [0.3, 0.8], tierraaire: [0.3, 0.8], listo: [0.55, 0.35] }; // a cuánto baja el motor y cuánto rato
   let agachadoHasta = 0;
+  // Derrumbes: el estruendo llega más tarde, más flojo y más sordo cuanto más lejos. Tope de voces para no saturar
+  const ROMPE = {
+    crujido: [1.2, (d, t) => { for (let i = 0; i < 5; i++) soplo(d, t + i * 0.09 + Math.random() * 0.06, 0.07, 3400 - i * 300, 900, 0.9, 'bandpass', 3); nota(d, t, 0.8, 150, 55, 0.35, 'sawtooth'); }],
+    impacto: [2.6, (d, t) => { soplo(d, t, 0.25, 2600, 200, 1, 'lowpass'); nota(d, t, 0.7, 90, 26, 0.9); soplo(d, t + 0.08, 2.4, 380, 45, 0.9, 'lowpass'); for (let i = 0; i < 7; i++) soplo(d, t + 0.2 + i * 0.17 + Math.random() * 0.1, 0.09, 2400 - i * 220, 500, 0.45, 'bandpass', 2); }],
+    boom: [3, (d, t) => { EF.explosion(d, t); soplo(d, t + 0.1, 2.8, 520, 40, 1, 'lowpass'); for (let i = 0; i < 6; i++) soplo(d, t + 0.35 + i * 0.2, 0.1, 3000 - i * 300, 600, 0.4, 'bandpass', 2); }],
+    agua: [2.4, (d, t) => { soplo(d, t, 0.5, 300, 3200, 0.9, 'bandpass', 0.6); soplo(d, t + 0.25, 2, 2800, 260, 0.9, 'lowpass'); nota(d, t, 0.9, 70, 30, 0.6); }],
+    hielo: [2, (d, t) => { for (let i = 0; i < 6; i++) { soplo(d, t + i * 0.08, 0.06, 7000 - i * 500, 3000, 0.8, 'highpass'); nota(d, t + i * 0.08, 0.14, 2200 - i * 210, 700, 0.18, 'triangle'); } soplo(d, t + 0.15, 1.6, 600, 60, 0.8, 'lowpass'); }],
+    quiebro: [1, (d, t) => { soplo(d, t, 0.12, 9000, 4000, 1.4, 'highpass'); for (let i = 0; i < 9; i++) nota(d, t + i * 0.025 + Math.random() * 0.03, 0.22, 3600 - Math.random() * 2000, 900, 0.22, 'triangle'); nota(d, t, 0.45, 130, 35, 0.8); }],
+  };
+  let voces = 0;
+  function derrumbe(que, dist = 0, pan = 0) {
+    if (!ac || !ROMPE[que] || voces >= 4 && dist > 40 || voces >= 6) return;
+    const v = Math.min(1, 1.15 - dist / 300); if (!(v > 0.05)) return;
+    const t = ac.currentTime + Math.min(0.7, dist / 343), g = gan(v, G.efectos), f = filtro('lowpass', 500 + 11000 * Math.max(0, 1 - dist / 220) ** 2, 0.5, g), p = ac.createStereoPanner ? nodo('createStereoPanner', { pan }, f) : f;
+    voces++; ROMPE[que][1](p, t); setTimeout(() => { voces--; g.disconnect(); }, ROMPE[que][0] * 1000 + 900);
+  }
   function efecto(nombre, volumen = 1, pan = 0) {
     if (!ac || !EF[nombre] || !(volumen > 0.02)) return;
     const t = ac.currentTime;
@@ -144,8 +162,8 @@ export function crearSonido(ajustes) {
   }
 
   // [filtro, frecuencia, volumen, ritmo del vaivén (Hz), ave/goteo: frecuencia, probabilidad por segundo]
-  const AMB = { costa: ['lowpass', 600, 0.22, 0.12, 1800, 0.25], ciudad: ['highpass', 3000, 0.09, 0.3, 220, 0.2], nieve: ['bandpass', 500, 0.35, 0.17, 0, 0],
-    desierto: ['bandpass', 900, 0.2, 0.09, 0, 0], volcan: ['lowpass', 140, 0.6, 0.4, 70, 0.5], galaxia: ['lowpass', 110, 0.6, 0.13, 55, 0.35], luna: ['lowpass', 85, 0.4, 0.05, 0, 0], abismo: ['lowpass', 260, 0.45, 0.07, 620, 0.35], puerto: ['bandpass', 420, 0.3, 0.11, 2400, 0.12], puertoNoche: ['bandpass', 380, 0.26, 0.1, 900, 0.2] };
+  const AMB = { derrumbe: ['lowpass', 240, 0.55, 0.3, 55, 0.5], finmar: ['lowpass', 700, 0.5, 0.16, 0, 0], selva: ['bandpass', 4200, 0.1, 0.4, 2300, 0.8], finhielo: ['bandpass', 640, 0.3, 0.13, 1500, 0.2], reves: ['bandpass', 1400, 0.1, 0.11, 330, 0.25], costa: ['lowpass', 600, 0.22, 0.12, 1800, 0.25], ciudad: ['highpass', 3000, 0.09, 0.3, 220, 0.2], nieve: ['bandpass', 500, 0.35, 0.17, 0, 0],
+    ruinas: ['lowpass', 260, 0.5, 0.32, 62, 0.45], desierto: ['bandpass', 900, 0.2, 0.09, 0, 0], volcan: ['lowpass', 140, 0.6, 0.4, 70, 0.5], galaxia: ['lowpass', 110, 0.6, 0.13, 55, 0.35], luna: ['lowpass', 85, 0.4, 0.05, 0, 0], abismo: ['lowpass', 260, 0.45, 0.07, 620, 0.35], puerto: ['bandpass', 420, 0.3, 0.11, 2400, 0.12], puertoNoche: ['bandpass', 380, 0.26, 0.1, 900, 0.2] };
   function poneAmbiente(tema) {
     temaPendiente = tema;
     if (!ac) return;
@@ -182,9 +200,11 @@ export function crearSonido(ajustes) {
   // Cada mundo: pulsos por minuto, tono, acordes, bajo, melodía, bombo y charles (uno por semicorchea), notas de la melodía y cuánto resuenan
   const TEMA = {
     ciudad: [104, 0, LAM, 'sawtooth', 'square', 'x...x...x...x...', '..x...x...x...x.', 'xxxxxxxxxxxxxxxx', 0.1], costa: [116, 0, MAY, 'triangle', 'triangle', 'x..x..x.x..x..x.', 'x.x.x.x.x.x.x.x.', 'x.xx.x.xx.x.xx.x', 0.18], nieve: [96, 2, REM, 'triangle', 'sine', 'x.......x.......', '....x.......x...', 'x..x..x..x..x.x.', 0.5],
-    desierto: [108, 0, FRI, 'sawtooth', 'sawtooth', 'x..x..x...x.x...', '..xx..x...xx..x.', 'x.x.xx.x..x.xx..', 0.12], volcan: [138, -2, FRI, 'sawtooth', 'square', 'x...x...x...x.x.', '..x...x...x...x.', 'xx.xx.xxxx.xx.xx', 0.07], abismo: [82, -3, REM, 'sine', 'sine', 'x.........x.....', '........x.......', 'x...x..x....x...', 0.7],
+    ruinas: [116, -3, FRI, 'sawtooth', 'square', 'x..x..x.x..x..x.', '....x.......x..x', 'x.xxx.x.x.xxx.x.', 0.12], desierto: [108, 0, FRI, 'sawtooth', 'sawtooth', 'x..x..x...x.x...', '..xx..x...xx..x.', 'x.x.xx.x..x.xx..', 0.12], volcan: [138, -2, FRI, 'sawtooth', 'square', 'x...x...x...x.x.', '..x...x...x...x.', 'xx.xx.xxxx.xx.xx', 0.07], abismo: [82, -3, REM, 'sine', 'sine', 'x.........x.....', '........x.......', 'x...x..x....x...', 0.7],
     galaxia: [122, 3, LAM, 'sawtooth', 'triangle', 'x...x...x...x...', '..x...x...x...xx', 'xxx.xxx.xxx.xx.x', 0.22], luna: [74, 5, FLO, 'sine', 'triangle', 'x...............', '................', 'x..x....x..x..x.', 0.9], puerto: [128, -1, REM, 'sawtooth', 'triangle', 'x...x...x...x...', '..x...x...x.x.x.', 'x.xxx.xxx.xxx.xx', 0.12],
   };
+  TEMA.derrumbe = TEMA.ruinas; TEMA.finmar = [124, -4, REM, 'sawtooth', 'triangle', 'x..x....x..x....', '....x.......x...', 'x.x.xx.x.x.x.xx.', 0.4]; TEMA.selva = [112, 2, FRI, 'triangle', 'sine', 'x..x..x.x..x..x.', '..x...x...x...x.', 'x.xx.x.xx.x.xx.x', 0.25]; TEMA.finhielo = [100, 4, FLO, 'sine', 'triangle', 'x.......x.......', '....x.......x...', 'x..x.x..x..x.x..', 0.75];
+  TEMA.reves = [112, -5, LAM, 'sawtooth', 'triangle', 'x...x...x...x...', '..x...x...x...x.', 'x.xxx.xxx.xxx.xx', 0.35];
   TEMA.jefe = [150, -4, FRI, 'sawtooth', 'sawtooth', 'x.x.x...x.x.x.x.', '..x...x...x...xx', 'xxx.xxx.xx.xxx.x', 0.06];
   TEMA.puertoNoche = [128, -1, LAM, 'sawtooth', 'square', 'x...x...x...x..x', '..x...x...x...x.', 'xxxxx.xxxxx.xxxx', 0.1];
   const hz = (n) => 440 * 2 ** ((n - 69) / 12);
@@ -209,5 +229,5 @@ export function crearSonido(ajustes) {
   function silencio(b) { mudo = b; if (ac) ajustar(A); }
   let bajo = false; function agacha(b) { if (b === bajo) return; bajo = b; if (ac) ajustar(A); } // mientras alguien habla, el juego suena menos
 
-  return { despertar, motor, efecto, lluvia, silbido, ambiente: poneAmbiente, musica, silencio, agacha, ajustar };
+  return { despertar, motor, efecto, derrumbe, lluvia, silbido, ambiente: poneAmbiente, musica, silencio, agacha, ajustar };
 }

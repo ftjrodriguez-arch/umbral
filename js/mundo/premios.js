@@ -8,7 +8,7 @@ function cara(tipo) {
   const c = document.createElement('canvas'), n = c.width = c.height = 256, x = c.getContext('2d'), [f, t] = CARA[tipo], g = x.createLinearGradient(0, 0, n, n); g.addColorStop(0, f); g.addColorStop(1, '#' + new THREE.Color(f).multiplyScalar(0.45).getHexString()); x.fillStyle = g; x.fillRect(0, 0, n, n);
   x.strokeStyle = t; x.lineWidth = 16; x.strokeRect(14, 14, n - 28, n - 28); x.fillStyle = t; x.shadowColor = t; x.shadowBlur = 18;
   if (tipo === 'moneda') { x.shadowBlur = 0; x.fillStyle = f; x.fillRect(0, 0, n, n); x.lineWidth = 12; x.beginPath(); x.arc(n / 2, n / 2, 96, 0, 7); x.stroke(); x.fillStyle = t; x.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 28 : 68; x.lineTo(n / 2 + Math.cos(a) * r, n / 2 + Math.sin(a) * r); } x.fill(); }
-  else if (tipo === 'sorpresa') { x.font = '900 190px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', n / 2, n / 2 + 12); }
+  else if (tipo === 'sorpresa') { x.font = '700 190px Umbral,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', n / 2, n / 2 + 12); }
   else if (tipo === 'vida') { x.fillRect(104, 54, 48, 148); x.fillRect(54, 104, 148, 48); }
   else for (const k of [-54, 0, 54]) { x.beginPath(); x.moveTo(128 + k, 52); x.quadraticCurveTo(150 + k, 84, 148 + k, 120); x.lineTo(148 + k, 204); x.lineTo(108 + k, 204); x.lineTo(108 + k, 120); x.quadraticCurveTo(106 + k, 84, 128 + k, 52); x.fill(); }
   const r = new THREE.CanvasTexture(c); r.colorSpace = THREE.SRGBColorSpace; r.anisotropy = 4; return r;

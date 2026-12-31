@@ -4,7 +4,7 @@
  {"id":"caminos","nombre":"Copa de los Caminos Rotos","resumen":"Arena, nieve y vuelta a la cornisa: el neumático cuenta.",
   "pistas":["desierto","puerto","nieve","costa"],"vueltas":2,"dificultad":"normal","rivales":5,"premios":[4000,2500,1500],"pide":"litoral"},
  {"id":"ascuas","nombre":"Copa de Ascuas","resumen":"Lava, rocas y ceniza a tres vueltas.",
-  "pistas":["volcan","galaxia","desierto","ciudad"],"vueltas":3,"dificultad":"normal","rivales":5,"premios":[6000,3800,2200],"pide":"caminos"},
+  "pistas":["volcan","galaxia","desierto","ruinas","derrumbe"],"vueltas":3,"dificultad":"normal","rivales":5,"premios":[6000,3800,2200],"pide":"caminos"},
  {"id":"umbral","nombre":"Copa Umbral","resumen":"Los peores mundos, en difícil. Ven con el garaje hecho.",
-  "pistas":["nieve","volcan","ciudad","abismo","galaxia","luna"],"vueltas":3,"dificultad":"dificil","rivales":5,"premios":[10000,6000,3500],"pide":"ascuas"}
+  "pistas":["ciudad","reves","abismo","portales","galaxia","luna"],"vueltas":3,"dificultad":"dificil","rivales":5,"premios":[10000,6000,3500],"pide":"ascuas"}
 ]

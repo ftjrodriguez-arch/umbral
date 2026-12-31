@@ -45,7 +45,7 @@ export function crearCoche(o) {
 export function colocar(c, t, s, d) {
   const p = t.punto(s, d);
   c.x = p.x; c.y = p.y; c.z = p.z; c.rumbo = p.rumbo; c.s = t.vuelta(s); c.d = d;
-  c.vx = c.vy = c.vz = c.velGiro = 0; c.enAire = false; c.tAire = 0;
+  c.vx = c.vy = c.vz = c.velGiro = 0; c.enAire = false; c.tAire = 0; c.sp = undefined; // recolocado: no ha cruzado nada
 }
 
 // Quien juega lleva el coche mejor sujeto que los rivales: algo más de agarre, y nunca menos de MINIMO aunque pise hielo o aceite. Así el volante siempre responde

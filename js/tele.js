@@ -26,11 +26,11 @@ export function crearTele(raiz, op) {
 
   function ordena(de, que, v) {
     const o = P.orden(de, que, v, fase); if (!o) return;
-    if (o === 'correr') correr(); else if (o === 'sala') { op.sala(); pon('sala'); } else if (o === 'pausa' || o === 'sigue') op.pausa(o === 'pausa'); else avisa();
+    if (o === 'correr') correr(fase === 'fin'); else if (o === 'sala') { op.sala(); pon('sala'); } else if (o === 'pausa' || o === 'sigue') op.pausa(o === 'pausa'); else avisa();
   }
-  async function correr() {
+  async function correr(repite) { // la primera carrera lleva el vuelo de entrada; la revancha, no
     P.poda(); corren = [...P.lista].sort((a, b) => a.i - b.i); if (!corren.length) return; pon('carga');
-    const ok = await op.correr({ modo: 'tele', pista: P.pista, vueltas: VUELTAS, rivales: PARRILLA - corren.length, dificultad: 'facil', cruce: false, jefe: false, directo: true, gente: corren.map((p) => ({ id: p.i, nombre: p.nombre, coche: p.coche, color: COLORES[p.i] })) });
+    const ok = await op.correr({ modo: 'tele', pista: P.pista, vueltas: VUELTAS, rivales: PARRILLA - corren.length, dificultad: 'facil', cruce: false, jefe: false, directo: repite, gente: corren.map((p) => ({ id: p.i, nombre: p.nombre, coche: p.coche, color: COLORES[p.i] })) });
     if (!ok) aviso = 'No se ha podido cargar la carrera. Prueba otra vez.'; pon(ok ? 'carrera' : 'sala');
   }
   function pon(f) { fase = f; if (f === 'sala') { P.poda(); tabla = null; corren = []; } avisa(); }
@@ -39,7 +39,7 @@ export function crearTele(raiz, op) {
   setInterval(avisa, 1000);
 
   const ficha = (i) => { const p = P.lista.find((q) => q.i === i); return p ? `<li class="${p.id ? '' : 'fuera'}" style="--c:${COLORES[i]}"><img src="fotos/coche_${p.coche}.jpg" alt=""><div><b>${esc(p.nombre)}</b><span>${p.id ? esc(cocheDe(p.coche).nombre) : 'Sin conexión'}</span></div></li>` : `<li class="vacio" style="--c:${COLORES[i]}"><div><b>Libre</b><span>Escanea el código</span></div></li>`; };
-  const pie = () => { const j = P.primero(); return j ? `<b style="color:${COLORES[j.i]}">${esc(j.nombre)}</b>` : ''; };
+  const pie = () => { const j = P.primero(); return j ? `<b>${esc(j.nombre)}</b>` : ''; };
   const PANT = {
     sala: () => `<section class="te-qr">${red.codigo ? qr() : '<div class="te-espera">Conectando…<small>Puede tardar hasta un minuto</small></div>'}<p>Apunta con la cámara de tu teléfono</p>${red.codigo ? `<p class="te-cod">Código <b>${esc(red.codigo)}</b></p><small>o abre ${esc(direccion().href.replace(/^https?:\/\/|\?.*$/g, ''))}</small>` : ''}</section>
       <section class="te-lado"><h1>Tu teléfono es el mando</h1>${aviso ? `<p class="te-aviso" role="alert">${esc(aviso)}</p>` : ''}<ul>${[...Array(MAX).keys()].map(ficha).join('')}</ul>

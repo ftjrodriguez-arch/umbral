@@ -1,6 +1,7 @@
 // temas.js — Cómo se ve y con qué se viste cada mundo. Un tema sirve para cualquier trazado: por eso la misma carretera puede cambiar de mundo.
 // `alt(e, lado, yr, x, z, s)`: altura del terreno a `e` metros de la calzada. lado > 0 es el exterior del circuito.
 import { fbm, cresta, suave, lim } from '../nucleo/util.js';
+import { TEMAS_FIN } from './finmundo.js';
 
 // Cráteres del relieve, uno por casilla de `c` metros: cuenco, labio levantado y falda
 const azarC = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -85,6 +86,26 @@ export const TEMAS = {
       for (let s = 10; s < t.largo; s += 34) if (!t.enTunel(s) && !t.enTunel(s + 20)) { const p = t.punto(s, -(t.borde + 9.3)); k.poner('poste', p.x, 0, p.z, { e: [1.5, p.y + 12, 1.5], c: '#5a5f6c' }); }
       k.tren(); k.farolas(38, 1, 'farolBlanco'); k.neones(320); k.semaforos(290); k.faro({ fuerza: 0.7, luz: 5 }); { const L = t.largo; k.comercios(-1, [[24, 150], [0.12, 0.18], [0.3, 0.4], [0.44, 0.49], [0.61, 0.7], [0.82, 0.87]].map((q) => q[1] < 1 ? q.map((f) => f * L) : q)); k.comercios(1, [[40, 120], [0.14, 0.18], [0.33, 0.37], [0.62, 0.66]].map((q) => q[1] < 1 ? q.map((f) => f * L) : q)); }
       k.anillo(1900, 330, 9, '#0b1030', '#0d1334', 1, [1, 230]);
+    },
+  },
+  // La carretera es normal; la ciudad cuelga boca abajo encima (js/mundo/reves.js). Atardecer violeta y oro arriba, cristal negro y cian abajo
+  reves: {
+    puerta: 'neon',
+    nublado: 0.3, celda: 420,
+    sol: { dir: [0.35, 0.16, 0.85], color: '#ffb45a', fuerza: 2.2 }, ambiente: 1.5, faros: 0.85, relleno: '#7a4a96', lamp: [30, 7, 9, 5, '#8ffff0'],
+    cielo: { cenit: '#1c0c45', medio: '#7a2c74', horizonte: '#ffac3c', nube: '#5a2560', nubes: 0.34, nubeSol: 1.4, sombraNube: 0, sol: 1.2, disco: 0.9993, suelo: '#04161c' },
+    entorno: [['#ffb44a', 3, 0.5, 20, 30, 8], ['#ff5fb0', 1.8, 2.3, 18, 24, 6], ['#4dfff0', 2.2, 3.8, 3, 30, 4], ['#ffd9a0', 3, 5.2, 26, 16, 12], ['#6a4ad0', 2.4, 1.4, 30, 30, 10]],
+    niebla: { color: '#7c3468', sol: '#ffb04a', dens: 0.00085, base: 0, caida: 0.004, max: 0.82 }, rayos: 0.25,
+    grado: { exposicion: 1.24, contraste: 0.4, saturacion: 1.1, vineta: 0.45, umbral: 1.3, resplandor: 0.34, sombras: '#d6e2ff', luces: '#fff0d8' }, onda: [0, 0],
+    via: { base: '#54505e', linea: '#f4fbff', cob: '#444', par: [0.25, 0, 0.1, 0.8], tipo: 1 }, lluvia: null, luzTunel: '#ffb648', acento: '#4dfff0', viaducto: true,
+    agua: { nivel: 0, hondo: '#010c12', claro: '#06414c', cuerpo: 'cristal' }, caustica: 0, espejo: 'agua', polvo: '#6a5a80',
+    suelo: { capas: [5, 5, 5], piso: '#0b0d16', roca: '#181426', alto: '#141022', extra: '#1a1830', par: [0.6, 999, 0, 0.35] },
+    alt: () => -14,
+    vestir(k) {
+      const { t } = k;
+      for (const l of [-1, 1]) { k.muro([[0, -1], [0, 0.55], [0.2, 0.75], [0.45, 0.75], [0.45, -1.4], [-3, -2.2]], l, 'hormigon'); k.muro([[-0.04, 0.42], [-0.04, 0.56]], l, 'ledMar'); k.muro([[0.47, -0.9], [0.47, -0.72]], l, 'ledMar'); k.muro([[0.04, 0.76], [0.2, 0.76]], l, 'ledMar'); }
+      for (let s = 20; s < t.largo; s += 36) if (!t.enTunel(s)) { const p = t.punto(s, 0); k.poner('pilar', p.x, -14, p.z, { e: [3.2, p.y + 12.6, 2.2], ry: p.rumbo, c: '#35304a' }); for (const l of [-1, 1]) { const q = t.punto(s, l * (t.borde + 0.6)); k.poner('canto_', q.x, q.y - 1.6, q.z, { ry: q.rumbo, e: [0.4, 1, 2.4], c: '#4dfff0' }); } }
+      k.reves();
     },
   },
   // Puerto de montaña: roca cortada a un lado, barranco al otro y niebla en el valle. Su otro mundo es él mismo, de noche (TEMAS.puertoNoche)
@@ -236,6 +257,19 @@ export const TEMAS = {
       k.anillo(2350, 250, 71, '#8a8885', '#5b5a58', 0.8);
     },
   },
+  ruinas: { // la última avenida: la ciudad caída, bajo un cielo roto
+    puerta: 'ruina', nublado: 0.6, chatarra: '#3a241c',
+    sol: { dir: [0.62, 0.3, -0.45], color: '#ffb184', fuerza: 4.2 }, ambiente: 2.3, faros: 0.6, relleno: '#3c4038',
+    cielo: { cenit: '#241a22', medio: '#7c3c30', horizonte: '#e8803f', nube: '#50282c', nubes: 0.66, nubeSol: 0.9, sol: 0.7, disco: 0.9998, suelo: '#2c1a12', grieta: [0.22, 0.34, -0.91] },
+    entorno: [['#ff6a20', 4, 0.6, -2, 50, 4], ['#ff7a28', 3, 3.4, -2, 60, 5], ['#9ab890', 1.8, 5.0, 14, 24, 10]],
+    niebla: { color: '#6e4c40', sol: '#e08a4c', dens: 0.00105, base: 8, caida: 0.016, max: 0.86 }, rayos: 0.25, haz: [1.1, 0.5],
+    grado: { exposicion: 1.38, contraste: 0.4, saturacion: 1.08, vineta: 0.5, umbral: 1.0, resplandor: 0.42, sombras: '#dfe8e0', luces: '#ffe4c4' }, onda: [0, 0],
+    via: { base: '#4c4744', linea: '#c9b890', cob: '#73665a', par: [0, 0.42, 0.75, 0.8], tipo: 3, grietas: 1 }, lluvia: { tipo: 'ceniza', n: 1300 }, luzTunel: '#ff8a3a', acento: '#ff7a2c',
+    caustica: 0, espejo: null, polvo: '#8d7363',
+    suelo: { capas: [8, 4, 4], piso: '#5c534c', roca: '#433c39', alto: '#6c5f55', extra: '#776a5e', par: [0.8, 120, 0, 0.75] },
+    alt: (e, l, yr, x, z) => yr - 0.4 * suave(2, 6, e) + (fbm(x * 0.045, z * 0.045, 3) - 0.5) * 4.5 * suave(9, 30, e) + (9 - yr) * suave(120, 320, e),
+    vestir(k) { k.ruinas(); },
+  },
   abismo: {
     puerta: 'costillas', isleta: ['#6d7f84', 'roca'],
     sol: { dir: [0.25, 0.9, 0.3], color: '#9fe8ff', fuerza: 3.2 }, ambiente: 1.0, faros: 0.8,
@@ -265,3 +299,5 @@ TEMAS.puertoNoche = { ...TEMAS.puerto, como: 'puerto', nublado: 0.3,
   niebla: { color: '#1e2842', sol: '#4256a0', dens: 0.0019, base: 18, caida: 0.034, max: 0.86 }, rayos: 0,
   grado: { exposicion: 1.35, contraste: 0.26, saturacion: 0.95, vineta: 0.45, umbral: 1.3, resplandor: 0.34, sombras: '#e6ecff', luces: '#fff4e6' },
   via: { ...TEMAS.puerto.via, par: [0.8, 0.12, 0.12, 1], mate: 0 } };
+// «Fin del Mundo»: la ciudad es la de ruinas con el suelo hundido; los otros tres, propios (finmundo.js)
+Object.assign(TEMAS, TEMAS_FIN, { derrumbe: { ...TEMAS.ruinas, ...TEMAS_FIN.derrumbe } });
