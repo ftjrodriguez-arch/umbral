@@ -13,7 +13,7 @@ const capa = (n, esc, fuerza) => ({ uCapa: { value: new THREE.Vector3(CAPA[n], e
 // ───────── Aspecto ─────────
 const alt = (e, l, yr, x, z) => { const cerca = yr - 7 - Math.min(e, 60) * 0.5 + (fbm(x * 0.03, z * 0.03, 3) - 0.5) * 12 * suave(3, 30, e), lejos = -40 + cresta(x * 0.0042 + 3, z * 0.0042, 5) * 175 * (0.45 + fbm(x * 0.0015, z * 0.0015, 2)); return cerca + (lejos - cerca) * suave(45, 260, e); };
 const via = (base, mojado, cob, tono) => ({ base, linea: base, cob: tono, par: [mojado, cob, 0, 0.5], tipo: 4, grietas: 0 });
-const tema = (est, o) => ({ nublado: 0.4, viaducto: true, celda: 420, rayos: 0.3, haz: [1.6, 0.6], onda: [0, 0], lluvia: null, caustica: 0, espejo: null, luzTunel: '#ffcf8a', acento: '#ffb347', alt, vestir(k) { k.muralla(est); }, ...o });
+const tema = (est, o) => ({ nublado: 0.4, viaducto: true, celda: 640, losa: 520, rayos: 0.3, haz: [1.6, 0.6], onda: [0, 0], lluvia: null, caustica: 0, espejo: null, luzTunel: '#ffcf8a', acento: '#ffb347', alt, vestir(k) { k.muralla(est); }, ...o });
 const grado = (exposicion, contraste, saturacion, sombras, luces) => ({ exposicion, contraste, saturacion, vineta: 0.45, umbral: 1.3, resplandor: 0.3, sombras, luces });
 export const TEMAS_MURALLA = {
   muralla: tema('primavera', {
@@ -50,6 +50,8 @@ export const TEMAS_MURALLA = {
 const limpia = (g) => { if (g.index) g = g.toNonIndexed(); g.deleteAttribute('uv'); return g; };
 const caja = (a, h, b, x = 0, y = 0, z = 0) => limpia(new THREE.BoxGeometry(a, h, b).translate(x, y + h / 2, z));
 const une = (L) => G.mergeGeometries(L.map(limpia));
+// Varias piezas de distinto color en una sola malla (una llamada en vez de varias): el color va en los vértices
+const pinta = (L) => G.mergeGeometries(L.map(([g, color]) => { g = limpia(g).clone(); const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }));
 // Tejado chino: cumbrera a lo largo de x, faldones cóncavos y esquinas levantadas
 function tejado(w, d, h, y) {
   const g = new THREE.PlaneGeometry(2, 2, 20, 12).rotateX(-Math.PI / 2), p = g.attributes.position;
@@ -83,20 +85,26 @@ function atalaya(L = 9, H = 10) {
 }
 export const piezasMuralla = (B) => {
   const piedra = () => material('muro', { color: '#aaa49a', roughness: 0.92 }, capa('piedra', 0.45, 1.2)), de = (color, o = {}) => material('muro', { color, roughness: 0.8, ...o });
-  const luz = (c, f) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(f), toneMapped: false }); return m; };
-  const torrePartes = (tejas, ventana, farol) => { const g = torre(B); return [{ geo: g.cuerpo, mat: piedra(), tinte: 0 }, { geo: g.hueco, mat: de('#1c140e'), tinte: 0, sinSombra: 1 }, { geo: g.madera, mat: de('#9c2a1c', { roughness: 0.6 }), tinte: 0 }, { geo: g.tejas, mat: de(tejas, { side: THREE.DoubleSide, roughness: 0.55, metalness: 0.2 }), tinte: 0 }, { geo: g.ventana, mat: ventana, tinte: 0, sinSombra: 1 }, { geo: g.faroles, mat: farol, tinte: 0, sinSombra: 1 }]; };
-  const rojo = () => de('#c22a1a', { emissive: '#7a1408', emissiveIntensity: 0.6 });
+  const luz = (c, f) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(f), toneMapped: false }), brillo = () => luz('#ffffff', 1);
+  const pintada = () => material('muro', { color: '#ffffff', vertexColors: true, roughness: 0.92 }, capa('piedra', 0.45, 1.2)), lisa = () => material('muro', { color: '#ffffff', vertexColors: true, roughness: 0.6, side: THREE.DoubleSide });
+  const por = (c, f) => new THREE.Color(c).multiplyScalar(f); // color encendido, para la malla que brilla
+  let T = null; const partes = () => T || (T = torre(B));
+  // La torre, en tres mallas: sillería (con sus huecos), madera y tejados, y lo que brilla. encendida: color de las ventanas con luz, o null
+  const arcoTorre = (tejas, encendida, farol) => () => { const g = partes(), maderas = [[g.madera, '#9c2a1c'], [g.tejas, tejas]], luces = farol ? [[g.faroles, farol]] : []; (encendida ? luces : maderas).push([g.ventana, encendida || '#3a1c10']);
+    return [{ geo: pinta([[g.cuerpo, '#aaa49a'], [g.hueco, '#1c140e']]), mat: pintada(), tinte: 0 }, { geo: pinta(maderas), mat: lisa(), tinte: 0 },
+      ...(luces.length ? [{ geo: pinta(luces), mat: Object.assign(brillo(), { vertexColors: true }), tinte: 0, sinSombra: 1 }] : []), ...(farol ? [] : [{ geo: g.faroles, mat: de('#c22a1a', { emissive: '#7a1408', emissiveIntensity: 0.6 }), tinte: 0, sinSombra: 1 }])]; }; // de día los faroles llevan luz y sombra: son bolas, no discos
+  // Las de las cumbres, a cientos de metros: cuerpo, pabellón y tejados en una sola malla
+  const lejana = (tejas) => () => { const g = partes(); return [{ geo: pinta([[g.cuerpo, '#aaa49a'], [g.madera, '#9c2a1c'], [g.tejas, tejas]]), mat: lisa(), tinte: 0, sinSombra: 1 }]; };
+  const TEJAS = { primavera: '#35555a', otono: '#4a4038', invierno: '#e4ecf6', noche: '#232c50' };
   return {
-    torreM_primavera: () => torrePartes('#35555a', de('#3a1c10'), rojo()),
-    torreM_otono: () => torrePartes('#4a4038', de('#3a1c10'), rojo()),
-    torreM_invierno: () => torrePartes('#e4ecf6', luz('#ffb050', 1.6), rojo()),
-    torreM_noche: () => torrePartes('#232c50', luz('#ffa63a', 2.6), luz('#ff3a1c', 3.4)),
-    almena: () => [{ geo: caja(0.7, 0.85, 1.6), mat: piedra() }, { geo: une([caja(0.04, 0.45, 0.2, -0.36, 0.2), caja(0.04, 0.45, 0.2, 0.36, 0.2)]), mat: de('#171310'), tinte: 0, sinSombra: 1 }], // con su tronera
+    torreM_primavera: arcoTorre(TEJAS.primavera, null), torreM_otono: arcoTorre(TEJAS.otono, null), torreM_invierno: arcoTorre(TEJAS.invierno, por('#ffb050', 1.6)), torreM_noche: arcoTorre(TEJAS.noche, por('#ffa63a', 2.6), por('#ff3a1c', 3.4)),
+    ...Object.fromEntries(Object.entries(TEJAS).map(([e, c]) => ['torreLejos_' + e, lejana(c)])),
+    almena: () => [{ geo: pinta([[caja(0.7, 0.85, 1.6), '#aaa49a'], [caja(0.04, 0.45, 0.2, -0.36, 0.2), '#171310'], [caja(0.04, 0.45, 0.2, 0.36, 0.2), '#171310']]), mat: pintada() }], // con su tronera
     gargola: () => [{ geo: une([caja(1.1, 0.25, 0.45, 0.4, 0), caja(0.5, 0.45, 0.6, 1, -0.1)]), mat: piedra(), tinte: 0, sinSombra: 1 }],
     escombro: () => [{ geo: caja(1, 0.45, 0.6), mat: piedra(), sinSombra: 1 }],
-    atalaya: () => { const g = atalaya(); return [{ geo: g.cuerpo, mat: piedra(), tinte: 0 }, { geo: g.hueco, mat: de('#171310'), tinte: 0, sinSombra: 1 }]; },
+    atalaya: () => { const g = atalaya(); return [{ geo: pinta([[g.cuerpo, '#aaa49a'], [g.hueco, '#171310']]), mat: pintada(), tinte: 0 }]; },
     tejadillo: () => [{ geo: une([tejado(10, 9, 2.6, 2.6), caja(4.6, 2.8, 4.6)]), mat: de('#3c4650', { side: THREE.DoubleSide }), tinte: 0 }],
-    banderin: () => [{ geo: une([new THREE.CylinderGeometry(0.06, 0.08, 4.4, 6).translate(0, 2.2, 0)]), mat: de('#3a2c20'), tinte: 0 }, { geo: une([new THREE.PlaneGeometry(0.1, 1).translate(0, 0, 0), caja(0.05, 1.3, 1.9, 0, 3, 0.98)]), mat: de('#c4301c', { side: THREE.DoubleSide, emissive: '#5a1006' }) }],
+    banderin: () => [{ geo: pinta([[new THREE.CylinderGeometry(0.06, 0.08, 4.4, 6).translate(0, 2.2, 0), '#3a2c20'], [new THREE.PlaneGeometry(0.1, 1), '#c4301c'], [caja(0.05, 1.3, 1.9, 0, 3, 0.98), '#c4301c']]), mat: lisa(), tinte: 0 }],
     farolillo: () => [{ geo: une([new THREE.CylinderGeometry(0.05, 0.05, 1.1, 5).translate(0, 0.55, 0)]), mat: de('#2a1c14'), tinte: 0, sinSombra: 1 }, { geo: une([new THREE.SphereGeometry(0.34, 10, 8).scale(1, 1.15, 1).translate(0, 1.4, 0)]), mat: luz('#ff4420', 3.4), tinte: 0, sinSombra: 1 }],
   };
 };
@@ -135,28 +143,31 @@ function bruma(x, z, radio, base, alto, color, fuerza) {
 export function vestirMuralla(k, est, { nuevo, grupo, detalle }) {
   const giganteS = k.t.def.gigante.f * k.t.largo;
   const { t, az } = k, P = {}, B = t.borde, L = t.largo, noche = est === 'noche', nieva = est === 'invierno', otono = est === 'otono', de = (l) => l[Math.floor(az() * l.length)];
+  // Lo poco que se repite va junto en una sola malla por pieza: una llamada para toda la vuelta, en vez de una por pieza y casilla
+  const sueltas = new Map(), PZ = piezasMuralla(B), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), E = new THREE.Vector3(), EU = new THREE.Euler();
+  const junto = (c, x, y, z, { ry = 0, e = 1, inc = 0 } = {}) => (sueltas.get(c) || sueltas.set(c, []).get(c)).push(M.compose(V.set(x, y, z), Q.setFromEuler(EU.set(0, ry, inc, 'YXZ')), E.setScalar(e)).clone());
   let cx = 0, cz = 0; for (let i = 0; i < t.n; i++) { cx += t.x[i] / t.n; cz += t.z[i] / t.n; }
   const torres = TORRES.map((f) => f * L), enTorre = (s, m) => torres.some((q) => Math.abs(t.dif(s, q)) < m), enRuina = (s, l) => RUINAS.some(([a, b, q]) => q === l && s > a * L && s < b * L);
   for (const l of [-1, 1]) {
     k.muro([[0, -0.6], [0, 0.85], [0.75, 0.85], [0.75, -0.7], [1.05, -0.9], [1.05, -3]], l, 'ladrillo'); // ladrillo gris arriba
     k.muro([[1.05, -3], [1.45, -3], [1.45, -4], [3, -19]], l, 'granito'); // y sillares de granito abajo
-    for (let s = 9; s < L; s += 17) if (!enTorre(s, 8)) { t.punto(s, l * (B + 1.05), P); k.poner('gargola', P.x, P.y - 0.3, P.z, { ry: P.rumbo + (l > 0 ? Math.PI : 0), c: '#ffffff' }); }
+    for (let s = 9; s < L; s += 17) if (!enTorre(s, 8)) { t.punto(s, l * (B + 1.05), P); junto('gargola', P.x, P.y - 0.3, P.z, { ry: P.rumbo + (l > 0 ? Math.PI : 0) }); }
     k.muro([[-0.03, 0.85], [-0.03, 1], [0.8, 1], [0.8, 0.85]], l, 'claro'); // albardilla (en invierno, la nieve que la cubre)
     for (let s = 1.3; s < L; s += 3) if (!enTorre(s, 5.2) && !(enRuina(s, l) && fbm(s * 0.15, l + 3, 2) > 0.4)) { t.punto(s, l * (B + 0.38), P); k.poner('almena', P.x, P.y + 0.95, P.z, { ry: P.rumbo, c: nieva ? '#f4f8ff' : noche ? '#c8c0d8' : '#ffffff' }); }
-    for (let s = 14; s < L; s += noche ? 9 : 46) if (!enTorre(s, 8)) { t.punto(s, l * (B + 1), P); k.poner(noche ? 'farolillo' : 'banderin', P.x, P.y + (noche ? 0.7 : 0), P.z, { ry: P.rumbo + az() * 0.3, c: '#ffffff' }); }
+    for (let s = 14; s < L; s += noche ? 9 : 46) if (!enTorre(s, 8)) { t.punto(s, l * (B + 1), P); noche ? k.poner('farolillo', P.x, P.y + 0.7, P.z, { ry: P.rumbo + az() * 0.3, c: '#ffffff' }) : junto('banderin', P.x, P.y, P.z, { ry: P.rumbo + az() * 0.3 }); }
   }
   // Atalayas entre torre y torre, alternando de lado, y la terraza de las tres torres juntas
   const fuegos_ = [], humos = [], enciende = (x, y, z, w) => { if (!noche) return; for (let i = 0; i < 3; i++) fuegos_.push([x + (az() - 0.5) * 2, y, z + (az() - 0.5) * 2, w, w * 1.3, az()]); humos.push([x, y + 2, z, w * 2, 34, az()]); };
-  const atalayas = (s, l, e, con) => { t.punto(s, l * (B + 6.3), P); k.poner('atalaya', P.x, P.y - 1 + (e - 1) * 6, P.z, { ry: P.rumbo, e, fijo: 1 }); const y = P.y - 1 + (e - 1) * 6 + 11 * e; if (con) k.poner('tejadillo', P.x, y, P.z, { ry: P.rumbo, e, fijo: 1 }); else enciende(P.x, y, P.z, 4 * e); };
+  const atalayas = (s, l, e, con) => { t.punto(s, l * (B + 6.3), P); junto('atalaya', P.x, P.y - 1 + (e - 1) * 6, P.z, { ry: P.rumbo, e }); const y = P.y - 1 + (e - 1) * 6 + 11 * e; if (con) junto('tejadillo', P.x, y, P.z, { ry: P.rumbo, e }); else enciende(P.x, y, P.z, 4 * e); };
   torres.forEach((s, i) => { const m = (s + (torres[(i + 1) % torres.length] - s + L) % L / 2) % L; if (Math.abs(t.dif(m, giganteS)) > 70 && Math.abs(t.dif(m, 0.745 * L)) > 60) atalayas(m, i % 2 ? 1 : -1, 1, i % 3 === 0); });
   for (const [ds, e, con] of [[-13, 0.8, 0], [0, 1.05, 1], [13, 0.8, 0]]) atalayas(0.745 * L + ds, 1, e, con);
   // Tramos en ruinas: ladrillo caído y matojos
   for (let i = 0; i < 520; i++) { const [a, b, l] = RUINAS[i % RUINAS.length], s = (a + az() * (b - a)) * L, fuera = az() ** 1.6; t.punto(s, l * (B + 0.5 + fuera * 9), P); const y = i % 4 === 0 ? P.y + 0.9 : fuera < 0.1 ? P.y - 1 : k.alt(P.x, P.z);
-    if (i % 5) k.poner('escombro', P.x, i % 4 === 0 ? P.y + 0.9 : y, P.z, { ry: az() * 6, inc: (az() - 0.5) * 0.9, e: 0.6 + az(), c: nieva ? '#e8eef8' : '#ffffff', fijo: 1 }); else if (!nieva) k.poner('mata', P.x, y, P.z, { e: 1 + az() * 1.4, ry: az() * 6, c: otono ? '#a86820' : '#5c8434', fijo: 1 }); }
+    if (i % 5) junto('escombro', P.x, i % 4 === 0 ? P.y + 0.9 : y, P.z, { ry: az() * 6, inc: (az() - 0.5) * 0.9, e: 0.6 + az() }); else if (!nieva) k.poner('mata', P.x, y, P.z, { e: 1 + az() * 1.4, ry: az() * 6, c: otono ? '#a86820' : '#5c8434', fijo: 1 }); }
   if (noche) { grupo.add(carteles(fuegos_, 0), carteles(humos, 1)); }
   for (const s of torres) { t.punto(s, 0, P); k.poner('torreM_' + est, P.x, P.y, P.z, { ry: P.rumbo, fijo: 1 }); }
   // Torres lejanas en las cumbres, con su lienzo de muralla
-  for (let i = 0; i < 34; i++) { const a = i / 34 * 6.283, R = 620 + 240 * fbm(i * 0.7, 3, 2), x = cx + Math.cos(a) * R * 1.2, z = cz + Math.sin(a) * R * 0.95; if (!k.libre(x, z, 60)) continue; const y = k.alt(x, z); k.poner('torreM_' + est, x, y + 8, z, { ry: -a, e: 0.55, fijo: 1 }); }
+  for (let i = 0; i < 34; i++) { const a = i / 34 * 6.283, R = 620 + 240 * fbm(i * 0.7, 3, 2), x = cx + Math.cos(a) * R * 1.2, z = cz + Math.sin(a) * R * 0.95; if (!k.libre(x, z, 60)) continue; const y = k.alt(x, z); junto('torreLejos_' + est, x, y + 8, z, { ry: -a, e: 0.55 }); }
   // Bosque: ladera abajo desde el pie del muro
   const HOJAS = { primavera: ['#ffb8d0', '#ff94bc', '#ffe0ea', '#8cbc48', '#6ca438', '#a4cc54'], otono: ['#e0401c', '#f0801c', '#f4b828', '#b82c18', '#d86018', '#8a8a30'], invierno: ['#a8c0b0', '#c8d8d4'], noche: ['#35506a', '#2c4458', '#6a4a70'] }[est];
   const N = detalle ? 5200 : 1900;
@@ -166,6 +177,7 @@ export function vestirMuralla(k, est, { nuevo, grupo, detalle }) {
   // Flores y matas al pie
   if (!nieva) for (let i = 0; i < (detalle ? 2600 : 700); i++) { const s = az() * L, l = az() < 0.5 ? -1 : 1; t.punto(s, l * (B + 4 + az() * 30), P); if (!k.libre(P.x, P.z, 3)) continue; k.poner('mata', P.x, k.alt(P.x, P.z) - 0.2, P.z, { e: 0.9 + az() * 1.7, ry: az() * 6, c: de(est === 'primavera' ? ['#ff78a8', '#ffd040', '#c87cf0', '#7ca83c', '#ff5c70'] : HOJAS) }); }
   for (let i = 0; i < (detalle ? 420 : 160); i++) { const s = az() * L, l = az() < 0.5 ? -1 : 1; t.punto(s, l * (B + 9 + az() * 110), P); if (!k.libre(P.x, P.z, 9)) continue; k.poner('roca', P.x, k.alt(P.x, P.z) - 1.5, P.z, { e: [3 + az() * 5, 3 + az() * 9, 3 + az() * 5], ry: az() * 6, c: nieva ? '#7a8496' : noche ? '#3a3a52' : '#8c8272' }); }
+  for (const [c, lista] of sueltas) for (const pz of PZ[c]()) nuevo(G.mergeGeometries(lista.map((m) => pz.geo.clone().applyMatrix4(m))), pz.mat, { sombra: !pz.sinSombra && !pz.mat.isMeshBasicMaterial });
   // Montañas en capas, con niebla entre ellas
   const S = { primavera: ['#5c7a50', '#6c86a0', '#98b0cc', 1.2], otono: ['#8a5430', '#8a6468', '#b08a98', 1.2], invierno: ['#6c7a90', '#8a9cb8', '#aabcd4', 0.34], noche: ['#3a4878', '#4a5490', '#68689c', 1.2] }[est], nieve = ['#eef4ff', '#dce6f8', '#e8eefc'];
   [[1250, 260], [1750, 420], [2350, 640]].forEach(([r, h], i) => k.anillo(r, h, 11 + i * 3, S[i], noche ? '#7a86b8' : nieve[i], 1, [i === 2 ? 0.55 : S[3], 0.4, est === 'primavera' ? '#3f6034' : otono ? '#9a3c1c' : nieva ? '#4a5a70' : '#141c34']));

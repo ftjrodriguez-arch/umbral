@@ -129,7 +129,7 @@ export function crearMundo(renderer, t, clave, detalle = true) {
   // Calzada
   const v = p.via, uVia = { uParches: { value: G.texturaParches(t) }, aBase: { value: col(v.base) }, aLinea: { value: col(v.linea) }, aCob: { value: col(v.cob) }, aPar: { value: new THREE.Vector4(...v.par) }, uTipoP: { value: v.tipo }, aMate: { value: v.mate || 0 }, aCebra: { value: v.cebra || 0 } }; uVia.aGri = { value: v.grietas || 0 };
   if (tierra) { uVia.aBase.value.set(tierra.base); uVia.aCob.value.set(tierra.suelta); uVia.aPar.value.set(0, 0, 0, 1); Object.assign(uVia, { eClaro: { value: col(tierra.claro) }, eBorde: { value: col(tierra.borde) }, eCap: { value: new THREE.Vector2(...tierra.capas) }, ePar: { value: new THREE.Vector4(...tierra.par) } }); }
-  const mVia = material(tierra ? 'camino' : 'calzada', { roughness: 0.9 }, uVia); G.calzada(t, detalle ? 100 : 220).forEach((g) => { const m = nuevo(g, mVia, { sombra: false }); m.userData.via = 1; });
+  const mVia = material(tierra ? 'camino' : 'calzada', { roughness: 0.9 }, uVia); G.calzada(t, detalle ? (p.losa ? 200 : 100) : 220).forEach((g) => { const m = nuevo(g, mVia, { sombra: false }); m.userData.via = 1; });
   // Terreno
   const ter = G.terreno(t, p.alt, p.viaducto, undefined, undefined, detalle ? 48 : 96), q = p.suelo;
   const uTer = { tPiso: { value: col(q.piso) }, tRoca: { value: col(q.roca) }, tAlto: { value: col(q.alto) }, tExtra: { value: col(q.extra) }, tPar: { value: new THREE.Vector4(...q.par) }, tCap: { value: new THREE.Vector3(...q.capas) }, tTer: { value: q.terraza || 0 }, tCra: { value: q.crateres || 0 }, tOnda: { value: new THREE.Vector2(...(q.ondas || [0, 0])) } }, mTer = material('terreno', { roughness: 0.95 }, uTer);
@@ -148,7 +148,7 @@ export function crearMundo(renderer, t, clave, detalle = true) {
     ladrillo: () => material('muro', { color: '#9a9690', roughness: 0.92 }, capa('piedra', 0.55, 1.1)), granito: () => material('muro', { color: '#8c847a', roughness: 0.95 }, capa('piedra', 0.13, 1.7)),
     ledA: () => emisivo('#ffc592', 3.4), luzRiel: () => emisivo('#ffe2b0', 3.2), ledLava: () => emisivo('#ff5a14', 3.2), ledMar: () => emisivo('#4deaff', 3), ledAstro: () => emisivo('#8f7bff', 3.2),
   }, mm = {};
-  const LOSA = detalle ? 260 : tierra ? 520 : 1e9, celda = (p.celda || CELDA) * (detalle ? 1 : 1.6); // en el teléfono cuestan más las llamadas que los triángulos: piezas más largas, y los bordes del asfalto, que tienen muy pocos, de una pieza
+  const LOSA = detalle ? p.losa || 260 : tierra ? 520 : 1e9, celda = (p.celda || CELDA) * (detalle ? 1 : 1.6); // en el teléfono cuestan más las llamadas que los triángulos: piezas más largas, y los bordes del asfalto, que tienen muy pocos, de una pieza
   const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), ps = new THREE.Vector3(), es = new THREE.Vector3(), ej = new THREE.Vector3(0, 1, 0), qInc = new THREE.Quaternion(), ejZ = new THREE.Vector3(0, 0, 1);
   const libreTunel = (f) => (a, b) => { for (let s = a; s < b; s += LOSA) f(s, Math.min(s + LOSA, b)); };
   const mover = (g, pt, ry) => { m4.makeRotationY(ry); g.applyMatrix4(m4); g.translate(pt.x, pt.y, pt.z); return g; };
