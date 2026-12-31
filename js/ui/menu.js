@@ -316,7 +316,7 @@ export function crearMenu(raiz, op) {
       if (E.ajustes === 'imagen') cuerpo = opciones('Calidad', 'calidad', [['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']], a.imagen.calidad) +
         desliza('imagen.escala', 'Resolución', 0.5, 1, 0.05, pct) +
         conmutador('imagen', 'desenfoque', 'Desenfoque de velocidad', 'Los bordes se estiran al correr', a.imagen.desenfoque);
-      else if (E.ajustes === 'camara') cuerpo = opciones('Cámara', 'vista', CAMARAS, a.imagen.vista) + `<p class="nota">${DE_CAMARA[a.imagen.vista]} También se cambia conduciendo, con el botón de la cámara.</p>` +
+      else if (E.ajustes === 'camara') cuerpo = opciones('Cámara', 'vista', CAMARAS, a.imagen.vista) + `<p class="nota">${DE_CAMARA[a.imagen.vista]} También se cambia conduciendo: con el botón de la cámara o, en el teléfono, deslizando el dedo arriba o abajo en el lado de los botones.</p>` +
         desliza('imagen.fov', 'Campo de visión', 55, 85, 1, (v) => v + '°') +
         conmutador('imagen', 'sacudida', 'Sacudida de cámara', 'Los golpes y el nitro mueven la vista', a.imagen.sacudida);
       else if (E.ajustes === 'sonido') cuerpo = ['general', 'motor', 'efectos', 'musica'].map((k) => desliza('sonido.' + k, { general: 'General', motor: 'Motor', efectos: 'Efectos', musica: 'Música' }[k], 0, 1, 0.05, pct)).join('');

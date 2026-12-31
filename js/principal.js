@@ -67,7 +67,7 @@ carga(0.08, 'Cargando coches'); const modeloDe = (id) => coches.find((c) => c.id
 // El menú solo necesita tu coche. Lo demás llega por detrás mientras se mira la portada, y correr() espera lo que falte
 const texturas = () => cargarTexturas(aj.imagen.calidad === 'baja' ? 512 : 1024), DE_CARRERA = ['turismo', 'furgoneta', 'camion', 'armas', 'cabina']; let vestido = false;
 // Las cinco vistas. Se eligen en el menú y el botón de la cámara las recorre en este orden.
-const VISTAS = { 1: ['Primera persona', 'A los mandos'], 0: ['Tercera persona', 'Detrás del coche'], 3: ['Vista aérea', 'Alta y por detrás'], 5: ['Satélite', 'Desde arriba del todo'], 2: ['De perfil', 'Desde un lado'], 4: ['Capó', 'Sobre el morro'] }, SIGUE = { 0: 3, 3: 5, 5: 2, 2: 1, 1: 4, 4: 0 };
+const VISTAS = { 1: ['Primera persona', 'A los mandos'], 0: ['Tercera persona', 'Detrás del coche'], 3: ['Vista aérea', 'Alta y por detrás'], 5: ['Satélite', 'Desde arriba del todo'], 2: ['De perfil', 'Desde un lado'], 4: ['Capó', 'Sobre el morro'] }, SIGUE = { 0: 3, 3: 5, 5: 2, 2: 1, 1: 4, 4: 0 }, ANTES = Object.fromEntries(Object.entries(SIGUE).map(([a, b]) => [b, +a]));
 giro.pon(aj.controles.horizontal); const controles = crearControles(aj, TELE ? null : () => { perfil.ajustes.controles.tactil.sabe = aj.controles.tactil.sabe = true; if (!QA) guardado.poner(perfil); }), sonido = crearSonido(aj); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => sonido.despertar());
 
 // ───────── Lo que se ve detrás de los menús ─────────
@@ -644,7 +644,7 @@ function carrera(dt) {
   const { t } = C, duo = C.vs.length > 1 || TELE; let alto = false;
   cada((v) => { const { jug, hud } = C, m = TELE && !C.fin ? tele.lee(v.i) : null, k = C.ent = C.enMenu || TELE && !m ? QUIETO : m || controles.leer(v.i); if (TELE) jug.auto = !m; // sin su mando, el coche sigue solo
   if (C.intro?.t > 0.4 && (TELE ? Object.values(m || QUIETO).some(Boolean) : padPulsa())) finIntro(); // cualquier botón de un mando salta el vuelo de entrada
-  if (k.pausa && C.fin?.f) C.fin.t = DURA; else if (k.pausa && !C.fin) alto = true; if (k.camara) { C.vista = SIGUE[C.vista]; if (duo && C.vista === 1) C.vista = 4; if (!duo) aj.imagen.vista = C.vista; hud.aviso(...VISTAS[C.vista]); if (!QA && !duo) guardado.poner(perfil); C.camIni = false; D.post.cortar(); } if (k.volver && jug.destruido <= 0 && C.cuenta <= 0) { colocar2(jug, 6); D.post.cortar(); C.camIni = false; }
+  if (k.pausa && C.fin?.f) C.fin.t = DURA; else if (k.pausa && !C.fin) alto = true; if (k.camara || k.camaraAtras) { C.vista = (k.camara ? SIGUE : ANTES)[C.vista]; if (duo && C.vista === 1) C.vista = 4; if (!duo) aj.imagen.vista = C.vista; hud.aviso(...VISTAS[C.vista]); if (!QA && !duo) guardado.poner(perfil); C.camIni = false; D.post.cortar(); } if (k.volver && jug.destruido <= 0 && C.cuenta <= 0) { colocar2(jug, 6); D.post.cortar(); C.camIni = false; }
   // Atascado: pide moverse y no se mueve (muro, tráfico encima…) → de vuelta al centro sin tener que pulsar nada
   C.quieto = C.cuenta <= 0 && !C.fin && !jug.llego && !C.auto && Math.max(k.acel, k.freno) > 0.5 && Math.hypot(jug.vx, jug.vz) < 1.5 && jug.aturdido <= 0 && jug.destruido <= 0 ? (C.quieto || 0) + dt : 0;
   if (C.quieto > 1.3) { C.quieto = 0; colocar2(jug, 6); D.post.cortar(); C.camIni = false; hud.aviso('DE VUELTA A LA PISTA', ''); }
@@ -675,7 +675,7 @@ let nHud = 0; const r2 = (v) => Math.round(v * 100) / 100;
 // La prueba se gasta al salir: si la carga falla o se sale antes, no cuenta
 function gastaPrueba() { const r = GA.gastarPrueba(perfil, C.cfg.coche, datos); if (!r.ok || r.perfil === perfil) return; perfil = r.perfil; if (!QA) guardado.poner(perfil); }
 function ponerPausa(b) { if (b && C?.fin) return; /* ya anotada: ni pausa ni «Reiniciar» */
-  if (C.red) { C.enMenu = b; if (b) menu.abrir('pausa', { perfil, wifi: true }); else menu.cerrar(); controles.tactil(!b); return; } // los demás siguen corriendo
+  if (C.red) { C.enMenu = b; if (b) menu.abrir('pausa', { perfil, wifi: true }); else menu.cerrar(); controles.tactil(!b && !eliminado(C.jug)); return; } // los demás siguen corriendo
   if (TELE) { pausa = b; sonido.silencio(b); ultimo = performance.now(); tele.pausada(b); return; }
   pausa = b; sonido.silencio(b); if (b) { controles.tactil(false); menu.abrir('pausa', { perfil, duo: C.vs.length > 1, prueba: C.cfg.modo === 'prueba' ? C.cfg.coche : null, salido: C.cuenta <= 0 }); } else { menu.cerrar(); controles.tactil(C.vs.length < 2 && !eliminado(C.jug)); ultimo = performance.now(); } }
 

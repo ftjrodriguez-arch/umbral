@@ -123,6 +123,8 @@ b, strong { font-weight: 700; }
 .h-mira svg { position: absolute; width: var(--l); height: var(--l); left: calc(var(--l) / -2); top: calc(var(--l) / -2); overflow: visible; fill: none; stroke: currentColor; stroke-width: 7; filter: drop-shadow(0 0 3px #000); }
 .h-mira b, .h-mira i { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; } .h-mira b, .h-mira i { color: #fff; background: rgba(12,8,20,.82); padding: 1px 6px; line-height: 1.2; text-shadow: none; }
 .h-mira b { bottom: calc(var(--l) / 2 + 5px); font-size: max(13px, calc(18 * var(--e))); } .h-mira i { top: calc(var(--l) / 2 + 5px); font-size: max(12px, calc(17 * var(--e))); }
+/* la distancia va encima, bajo el nombre: debajo de la mira caía sobre tu propio coche */ .h-mira i { top: auto; bottom: calc(var(--l) / 2 + 5px); } .h-mira b { bottom: calc(var(--l) / 2 + 8px + 1.2em); }
+.h-mira.bajo b { bottom: auto; top: calc(var(--l) / 2 + 5px); } .h-mira.bajo i { bottom: auto; top: calc(var(--l) / 2 + 8px + 1.2em); }
 .h-mira .m-fija { display: none; stroke: #ff5fb4; stroke-width: 9; stroke-dasharray: var(--fj, 0) 1; transform: rotate(-90deg); transform-origin: 50px 50px; } .h-mira.busca .m-fija { display: block; } .h-mira.fijado .m-fija { stroke-width: 13; }
 .h-mira.fija { color: #ff4b3a; } .h-mira.fija.fijado { color: #ff5fb4; } .h-mira.fija svg { animation: late .5s ease-in-out infinite alternate; } @keyframes late { from { stroke-width: 7; } to { stroke-width: 11; } }
 .ensayo { opacity: .004; } .ensayo > * { will-change: transform; } .ensayo * { animation-iteration-count: infinite !important; } /* cada cosa en su capa, como en carrera, y en marcha hasta que se pinte (hud.js › ensayo) */
@@ -313,14 +315,15 @@ b, strong { font-weight: 700; }
 /* La palanca: en reposo se adivina; con el dedo encima se ve algo más. --kp: tamaño elegido */
 .t-guia, .t-joy { width: calc(112px * var(--kp, 1)); height: calc(112px * var(--kp, 1)); border: 2px solid rgba(255,255,255,.7); background: radial-gradient(circle, rgba(16,11,22,.5), rgba(16,11,22,.2)); }
 .t-guia { left: calc(max(12px, env(safe-area-inset-left)) + 6px); bottom: 20px; opacity: .42; }
-.t-guia.nuevo { opacity: 1; border-color: var(--ambar); } .t-guia.nuevo > i { background: var(--ambar); animation: pulgar 1.4s ease-in-out infinite; } @keyframes pulgar { 0%, 20% { transform: none; } 60%, 80% { transform: translateY(-62%); } }
+.t-guia.nuevo { opacity: .85; border-color: #fff; } .t-guia.nuevo > i { background: rgba(255,255,255,.75); animation: pulgar 1.4s ease-in-out infinite; } @keyframes pulgar { 0%, 20% { transform: none; } 60%, 80% { transform: translateY(-62%); } }
 .t-aviso { position: absolute; left: 0; bottom: calc(100% + 6px); width: max-content; max-width: 205px; text-wrap: balance; font-size: 15px; line-height: 1.2; color: #fff; text-shadow: var(--sombra); } .zurdo .t-aviso { left: auto; right: 0; text-align: right; } .editando .t-aviso { display: none; }
 @media (orientation: portrait) { .t-aviso { bottom: calc(100% + 58px); max-width: none; } } /* de pie, por encima del velocímetro */
-.t-joy { margin: calc(-56px * var(--kp, 1)) 0 0 calc(-56px * var(--kp, 1)); opacity: .8; }
+.t-joy { margin: calc(-56px * var(--kp, 1)) 0 0 calc(-56px * var(--kp, 1)); opacity: .6; background: radial-gradient(circle, rgba(255,255,255,.1), rgba(255,255,255,.04)); } /* clara y casi transparente (petición del usuario): nada de ámbar */
 .t-zona i i { inset: 28%; background: rgba(255,255,255,.75); box-shadow: 0 2px 8px rgba(0,0,0,.5); }
-.t-joy i { background: var(--ambar); }
+.t-joy i { background: rgba(255,255,255,.6); }
 #tactil .t-zona svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 #tactil:not(.editando)[data-palanca=toque] .t-guia, #tactil:not(.editando)[data-palanca=invisible] .t-zona > i { visibility: hidden; }
+.t-vista { position: absolute; right: 0; top: 0; bottom: 0; width: 50%; pointer-events: auto; touch-action: none; } .zurdo .t-vista { right: auto; left: 0; } .editando .t-vista { pointer-events: none; }
 .zurdo .t-zona { left: 50%; } .zurdo .t-guia { left: auto; right: calc(max(12px, env(safe-area-inset-right)) + 6px); } .zurdo .t-der { right: auto; left: max(12px, env(safe-area-inset-left)); }
 /* Mano derecha, sin panel detrás. Junto al pulgar, las tres armas montadas; encima, nitro y sistemas; las demás armas, en una fila que se despliega. --g, botones de disparo; --p, los demás */
 .t-der { --g: 60px; --p: 44px; position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(11px, env(safe-area-inset-bottom)); display: grid; gap: 8px; justify-items: end; } .zurdo .t-der { justify-items: start; }

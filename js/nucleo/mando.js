@@ -28,13 +28,13 @@ export function crearPuestos(coches, pistas) {
     oye(id, e, ahora) { const p = P.de(id), l = limpia(e); if (!p || !l) return; p.e = l; p.pulsos |= l.b & DISPARO; p.oido = ahora; }, // un toque entre dos fotogramas también dispara
     // La entrada de su coche en este fotograma, o null si no se sabe nada de él: que siga solo
     lee(p, ahora) {
-      if (!p.id || ahora - p.oido > SILENCIO) return null; const { giro, acel, freno, b } = p.e, x = { giro, acel, freno, camara: !!p.golpes.camara, volver: !!p.golpes.volver }; BOTONES.forEach((k, i) => { x[k] = !!((b | p.pulsos) & 1 << i); }); p.pulsos = 0; p.golpes = {}; return x;
+      if (!p.id || ahora - p.oido > SILENCIO) return null; const { giro, acel, freno, b } = p.e, x = { giro, acel, freno, camara: !!p.golpes.camara, camaraAtras: !!p.golpes.camaraAtras, volver: !!p.golpes.volver }; BOTONES.forEach((k, i) => { x[k] = !!((b | p.pulsos) & 1 << i); }); p.pulsos = 0; p.golpes = {}; return x;
     },
     // Órdenes. Devuelve lo que tiene que hacer el televisor, o '' si no le toca o no existe
     orden(id, o, v, fase) {
       const p = P.de(id); if (!p) return ''; const jefe = p === P.primero(), gira = (l, x) => l[(l.indexOf(x) + (v < 0 ? -1 : 1) + l.length) % l.length];
       if (o === 'coche' && fase === 'sala') { p.coche = gira(coches, p.coche); return o; }
-      if ((o === 'camara' || o === 'volver') && fase === 'carrera') { p.golpes[o] = true; return ''; }
+      if ((o === 'camara' || o === 'camaraAtras' || o === 'volver') && fase === 'carrera') { p.golpes[o] = true; return ''; }
       if (!jefe) return '';
       if (o === 'pista' && fase === 'sala') { P.pista = gira(pistas, P.pista); return o; }
       return { correr: ['sala', 'fin'], sala: ['fin', 'pausa'], pausa: ['carrera'], sigue: ['pausa'] }[Object.hasOwn({ correr: 1, sala: 1, pausa: 1, sigue: 1 }, o) ? o : '']?.includes(fase) ? o : '';

@@ -6,6 +6,7 @@ import { icono, dibujo, CORTO } from './iconos.js';
 
 // Desvío del dedo en radios del aro (x a la derecha, y hacia abajo) → giro y pedales.
 // Cada eje va por su cuenta: en diagonal se puede girar a fondo sin soltar el acelerador.
+const VOLUMEN = { AudioVolumeUp: 'vol+', AudioVolumeDown: 'vol-' };
 const MUERTA = 0.09, TOPE = 0.8;
 export function palancaTactil(x, y) {
   const eje = (v) => Math.min(1, Math.max(0, Math.abs(v) - MUERTA) / (1 - MUERTA)), pedal = Math.min(1, eje(y) / 0.55); // a fondo a poco más de medio recorrido
@@ -31,6 +32,7 @@ export function crearControles(ajustes, alAprender) { // alAprender: quien juega
     const usada = Object.values(teclas()).concat(duo ? Object.values(teclas(1)) : []).some((l) => l.includes(ev.code));
     if (usada && ev.code !== 'Escape') { ev.preventDefault(); aprende(); }
     if (!ev.repeat) golpes.add(ev.code);
+    if (VOLUMEN[ev.code] && !ev.repeat && window.UmbralApp) { ev.preventDefault(); golpes.add(VOLUMEN[ev.code]); } // los botones de volumen cambian la vista (petición del usuario): los manda la app de Android en carrera; un navegador de teléfono no los entrega
     bajo.add(ev.code);
   });
   addEventListener('keyup', (ev) => bajo.delete(ev.code));
@@ -49,6 +51,7 @@ export function crearControles(ajustes, alAprender) { // alAprender: quien juega
     capa.id = 'tactil';
     const N = { ...CORTO, frontal: 'Frontal', techo: 'Techo', trasero: 'Trasera' }, b = (id, nombre) => `<button type="button" data-b="${id}" aria-label="${nombre}">${dibujo(id)}${N[id] ? `<em>${N[id]}</em>` : ''}</button>`, puntas = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M42 17l8-8 8 8M42 83l8 8 8-8M17 42l-8 8 8 8M83 42l8 8-8 8"/></svg>';
     capa.innerHTML = `<div class="t-zona" aria-label="Joystick: gira a los lados, arriba acelera, abajo frena"><i class="t-guia" data-b="palanca"><i></i>${puntas}</i><i class="t-joy" hidden><i></i>${puntas}</i></div>
+      <div class="t-vista"></div>
       <div class="t-der"><div class="t-sueltas"><div class="t-mas"></div><button type="button" class="t-abre" aria-label="Más armas" aria-expanded="false" hidden><i></i><b></b></button></div>
         <div class="t-sis">${b('mano', 'Freno de mano')}<div class="t-ex"></div>${b('nitro', 'Nitro')}</div>
         <div class="t-fuego">${b('trasero', 'Arma trasera')}${b('techo', 'Arma de techo')}${b('frontal', 'Arma frontal')}</div></div>
@@ -83,6 +86,11 @@ export function crearControles(ajustes, alAprender) { // alAprender: quien juega
     });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) zona.addEventListener(n, (ev) => { if (ev.pointerId === joy.id) soltarJoy(); });
     zona.addEventListener('contextmenu', (ev) => ev.preventDefault());
+    // Deslizar en la mitad libre (la de los botones, por detrás de ellos): hacia arriba, la vista siguiente; hacia abajo, la anterior. Una página no recibe los botones de volumen
+    const vz = capa.querySelector('.t-vista'); let des = null;
+    vz.addEventListener('pointerdown', (ev) => { if (!editando) des = { id: ev.pointerId, x: ev.clientX, y: ev.clientY }; });
+    vz.addEventListener('pointerup', (ev) => { if (des?.id !== ev.pointerId) return; const dx = ev.clientX - des.x, dy = ev.clientY - des.y; des = null; if (Math.abs(dy) > 36 && Math.abs(dy) > Math.abs(dx) * 1.3) golpes.add(dy < 0 ? 'vol+' : 'vol-'); });
+    vz.addEventListener('pointercancel', () => { des = null; });
     acomodar(); tactil(visible);
   }
   // Aspecto y sitio de los botones según los ajustes. Sin sitios propios mandan los estilos
@@ -112,7 +120,7 @@ export function crearControles(ajustes, alAprender) { // alAprender: quien juega
     editando = { gira() { arrastra = null; propio = !!ajustes?.controles?.tactil?.sitios?.[lado()]; acomodar(); mide(); pon(); } };
   }
   function tactil(b) {
-    visible = b;
+    visible = b; try { window.UmbralApp?.carrera?.(!!b); } catch {} // la app solo se queda los botones de volumen mientras se corre
     if (capa) capa.hidden = !b;
     if (!b) soltarTactil();
   }
@@ -143,7 +151,7 @@ export function crearControles(ajustes, alAprender) { // alAprender: quien juega
     e.armas = duo ? [] : [...new Set([...tac, ...golpes])].filter((k) => k.startsWith('arma:')).map((k) => k.slice(5));
     e.atras = mantenida('atras') || boton(4) > 0.5;
     const camara = nuevo(12), volver = nuevo(8), pausa = nuevo(9);
-    e.camara = pulsada('camara') || camara;
+    e.camara = pulsada('camara') || camara || golpes.has('vol+'); e.camaraAtras = golpes.has('vol-');
     e.volver = pulsada('volver') || volver;
     e.pausa = pulsada('pausa') || pausa;
     if (!duo || i) golpes.clear();

@@ -92,6 +92,13 @@ export function crearSonido(ajustes) {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.start(t); o.stop(t + dur + 0.02);
   }
+  // Motor cohete: chasquido de encendido, golpe grave, rugido de gases que se aleja (el filtro se cierra) y crepitar. Sin notas que suban o bajen: eso es lo que suena a juguete. fuerza: 1 misil, 1.4 tierra-aire
+  function cohete(d, t, dur, fuerza = 1) {
+    soplo(d, t, 0.05, 9000, 2500, 2.6 * fuerza, 'highpass'); soplo(d, t, 0.16, 5200, 700, 2.8 * fuerza, 'lowpass'); nota(d, t, 0.3, 95, 38, 1.1 * fuerza); nota(d, t, 0.22, 210, 70, 0.7 * fuerza, 'triangle'); // encendido: seco y con pegada
+    const cae = (u) => u < 0.45 ? 1 : 0.001 ** ((u - 0.45) / 0.55), rugir = (du, f0, f1, v, tipo, Q) => { const g = gan(0, d), f = filtro(tipo, f0, Q, g), s = nodo('createBufferSource', { buffer: G.ruido, loop: true }, f), a = t + 0.03; f.frequency.setValueAtTime(f0, a); f.frequency.exponentialRampToValueAtTime(f1, a + du); g.gain.setValueAtTime(v, a); g.gain.setValueAtTime(v, a + du * 0.45); g.gain.exponentialRampToValueAtTime(0.001, a + du); s.start(a, Math.random()); s.stop(a + du); }; // el motor empuja a fondo casi la mitad del tiempo y luego se aleja
+    rugir(dur, 3400, 240, 2.3 * fuerza, 'lowpass', 0.7); rugir(dur * 0.85, 900, 260, 1.9 * fuerza, 'bandpass', 0.6); rugir(dur * 0.6, 2600, 1100, 0.9 * fuerza, 'bandpass', 0.8); // ancho, y con medios para el altavoz de un teléfono
+    for (let i = 0, n = 11 * dur; i < n; i++) { const u = (i + Math.random()) / n; soplo(d, t + 0.06 + u * dur * 0.9, 0.035 + Math.random() * 0.03, 3800 + Math.random() * 3000, 1200, 1.1 * fuerza * cae(u), 'bandpass', 1.2); } // crepitar de los gases: se apaga con el rugido, nunca queda suelto
+  }
   const EF = {
     derrape: (d, t) => soplo(d, t, 0.25, 1900, 1500, 0.22, 'bandpass', 7),
     choque: (d, t) => { soplo(d, t, 0.3, 1400, 120, 0.9, 'lowpass'); nota(d, t, 0.22, 110, 40, 0.7, 'triangle'); },
@@ -99,10 +106,10 @@ export function crearSonido(ajustes) {
     ametralladora: (d, t) => { soplo(d, t, 0.09, 6000, 900, 2.4, 'lowpass'); soplo(d, t, 0.025, 7000, 3000, 2, 'highpass'); nota(d, t, 0.08, 320, 80, 1.1, 'square'); }, // seca: chasquido, golpe y nada de cola
     riel: (d, t) => { nota(d, t, 0.45, 2600, 90, 0.4, 'sawtooth'); soplo(d, t, 0.3, 6000, 800, 0.5, 'highpass'); },
     lanzallamas: (d, t) => soplo(d, t, 0.22, 900, 300, 0.35, 'lowpass'),
-    misil: (d, t) => { soplo(d, t, 0.25, 3000, 300, 2.6, 'lowpass'); nota(d, t, 0.45, 220, 520, 0.9, 'sawtooth'); soplo(d, t + 0.05, 0.9, 900, 3600, 2.2, 'bandpass', 2); nota(d, t + 0.08, 0.9, 2400, 800, 0.6); }, // salida y silbido; la explosión es la del impacto
-    enjambre: (d, t) => { for (let i = 0; i < 6; i++) { soplo(d, t + i * 0.06, 0.35, 900 + i * 200, 3600, 2.2, 'bandpass', 1.5); nota(d, t + i * 0.06, 0.3, 1900 + i * 120, 800, 0.4); } },
+    misil: (d, t) => cohete(d, t, 1.6), // la explosión es la del impacto
+    enjambre: (d, t) => { for (let i = 0; i < 6; i++) { const u = t + i * 0.075; soplo(d, u, 0.04, 8000, 2500, 1.8, 'highpass'); soplo(d, u, 0.5, 3000, 320, 1.7, 'lowpass', 0.7); soplo(d, u, 0.35, 1000, 300, 1.2, 'bandpass', 0.6); nota(d, u, 0.16, 150, 55, 0.6, 'triangle'); } }, // seis cohetes pequeños en ristra
     listo: (d, t) => { nota(d, t, 0.12, 1047, 1047, 1.4, 'triangle'); nota(d, t + 0.09, 0.4, 1568, 1568, 1.6, 'triangle'); }, // arma recargada
-    tierraaire: (d, t) => { soplo(d, t, 1.0, 380, 3600, 2.4, 'bandpass', 1.5); soplo(d, t, 0.25, 1800, 200, 2.6, 'lowpass'); nota(d, t, 0.5, 120, 520, 0.9, 'sawtooth'); },
+    tierraaire: (d, t) => { soplo(d, t, 0.09, 1600, 300, 2.2, 'lowpass'); nota(d, t, 0.14, 130, 60, 0.9); cohete(d, t + 0.11, 2.6, 1.4); }, // sale del tubo con un golpe de gas y enciende en el aire
     fijando: (d, t) => nota(d, t, 0.05, 1500, 1500, 0.14, 'square'), fijado: (d, t) => { for (let i = 0; i < 3; i++) nota(d, t + i * 0.07, 0.055, 2300, 2300, 0.2, 'square'); }, // tierra-aire: buscando, y ya lo tiene
     pulso: (d, t) => { nota(d, t, 0.7, 500, 35, 0.7); nota(d, t, 0.5, 1000, 70, 0.2, 'square'); },
     escudo: (d, t) => { nota(d, t, 0.6, 300, 900, 0.25, 'triangle'); nota(d, t + 0.05, 0.6, 450, 1350, 0.18); },
@@ -130,7 +137,7 @@ export function crearSonido(ajustes) {
     menu: (d, t) => nota(d, t, 0.06, 700, 900, 0.15, 'triangle'),
     comprar: (d, t) => { nota(d, t, 0.1, 660, 660, 0.25, 'triangle'); nota(d, t + 0.09, 0.2, 990, 990, 0.25, 'triangle'); }
   };
-  const AGACHA = { ametralladora: [0.35, 0.18], misil: [0.3, 0.8], enjambre: [0.3, 0.8], tierraaire: [0.3, 0.8], listo: [0.55, 0.35] }; // a cuánto baja el motor y cuánto rato
+  const AGACHA = { ametralladora: [0.35, 0.18], misil: [0.25, 1.2], enjambre: [0.3, 0.8], tierraaire: [0.22, 1.8], listo: [0.55, 0.35] }; // a cuánto baja el motor y cuánto rato
   let agachadoHasta = 0;
   // Derrumbes: el estruendo llega más tarde, más flojo y más sordo cuanto más lejos. Tope de voces para no saturar
   const ROMPE = {

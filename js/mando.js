@@ -71,7 +71,7 @@ let ult = '', tC = 0, tM = 0;
 (function late() {
   requestAnimationFrame(late); if (!jugando()) return; const e = controles.leer(), m = empaqueta(e), f = m.join(), ah = performance.now(); if (f !== ult) { ult = f; tC = ah; }
   if (ah - tM > (ah - tC < 80 ? 14 : 100)) { tM = ah; red.manda({ t: 'mi', e: m }); }
-  for (const o of ['camara', 'volver', 'pausa']) if (e[o]) red.manda({ t: 'mo', o });
+  for (const o of ['camara', 'camaraAtras', 'volver', 'pausa']) if (e[o]) red.manda({ t: 'mo', o });
 })();
 window.listo = true; if (Q.has('qa')) window.__mando = { red, get G() { return G; }, get E() { return E; } };
 if (codigo && nombre && mem('sessionStorage', 'umbral.mando.sala') === codigo) entra(); else pinta(); // al recargar, vuelve sin preguntar
